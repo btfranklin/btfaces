@@ -1,0 +1,18 @@
+BTFaces
+-------
+Copyright (c) 2026 B.T. Franklin. See LICENSE for the MIT license.
+
+The base mesh, topology and identity offsets derive from ICT Face Model
+Light, USC Institute for Creative Technologies, under the MIT license.
+See ICT-LICENSE.txt and ICT-CREDITS.txt. The compiler uses FaceXModel's
+generic_neutral_mesh.obj and identity000.obj through identity099.obj.
+https://github.com/USC-ICT/ICT-FaceKit/tree/da5f95a607f5e6b37755b38d3385d7f2853732e5
+
+The intermediate float32 basis used in this build has SHA-256
+58598f5afc2b190204ebcee3acf71c8f21e1950bc837f517f8af2b0e64a3794c
+The original grouped face list has SHA-256
+5ea3ef6bd8d5b4560a7c0f9d26514b34ad9ce549a6d41d39fe1ed26298e2b5d0
+
+Seedpath for Godot is a separate MIT dependency by B.T. Franklin.
+https://github.com/btfranklin/seedpath
+The add-on contains no FLAME, MakeHuman or game data.

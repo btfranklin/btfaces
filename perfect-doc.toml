@@ -1,0 +1,151 @@
+include = ["**/*.md", "**/*.markdown", "**/*.mdx", "**/*.okf"]
+exclude = [
+    "**/.git/**",
+    "**/node_modules/**",
+    "**/target/**",
+    "**/.venv/**",
+    "**/.pytest_cache/**",
+    "**/dist/**", "**/.godot/**", "**/.pdm-build/**", "**/.worktrees/**",
+]
+required_paths = []
+exceptions = []
+structured = []
+profiles = []
+
+[extensions]
+htm = "html"
+html = "html"
+markdown = "markdown"
+md = "markdown"
+mdx = "mdx"
+okf = "markdown"
+
+[files]
+max_file_bytes = 16777216
+max_total_bytes = 268435456
+max_files = 100000
+max_depth = 64
+follow_symlinks = false
+allow_empty = false
+portable_names = false
+detect_case_collisions = true
+detect_unicode_collisions = true
+hidden_characters = false
+merge_conflicts = true
+html_encoding = "utf-8"
+
+[markdown]
+dialect = "gfm"
+anchors = "github"
+explicit_heading_ids = false
+single_h1 = false
+no_heading_skips = false
+nonempty_headings = false
+nonempty_sections = false
+closed_fences = false
+table_columns = false
+undefined_references = false
+unused_definitions = false
+wiki_links = false
+includes = false
+directives = false
+allowed_languages = []
+require_language = false
+structured_examples = false
+bibliography = []
+toc = false
+
+[markdown.example_schemas]
+
+[html]
+mode = "auto"
+conformance = true
+accessibility = true
+require_lang = false
+require_main = false
+allow_custom_elements = true
+allowed_elements = []
+obsolete_elements = false
+
+[frontmatter]
+required = false
+format = "auto"
+required_fields = []
+allowed_fields = []
+forbidden_fields = []
+unique_fields = []
+link_fields = []
+date_order = []
+
+[links]
+index_files = [
+    "index.md",
+    "README.md",
+    "index.html",
+    "index.okf",
+]
+allowed_schemes = [
+    "http",
+    "https",
+    "mailto",
+    "tel",
+    "data",
+    "ftp",
+]
+allow_outside_root = false
+strict_case = true
+template_references = true
+
+[routes]
+enabled = false
+base = "/"
+directory_urls = true
+html_extension = false
+require_output = false
+
+[routes.redirects]
+
+[routes.preserved_anchors]
+
+[collection]
+entrypoints = []
+require_reachable = false
+navigation = []
+require_navigation_coverage = false
+include_max_depth = 32
+orphan_assets = false
+
+[assets]
+validate_images = true
+validate_svg = true
+validate_css = true
+integrity = true
+image_dimensions = false
+max_pixels = 100000000
+sitemap = []
+
+[network]
+enabled = false
+required = true
+timeout_seconds = 15
+concurrency = 4
+max_requests = 2000
+max_redirects = 8
+retries = 1
+host_delay_ms = 100
+max_body_bytes = 4194304
+check_fragments = false
+allowed_hosts = []
+excluded_hosts = []
+cache_ttl_seconds = 3600
+user_agent = "PerfectDoc/0.1.0"
+
+[network.auth_env]
+
+[rules]
+disable = []
+fail_on = "error"
+unused_exceptions = false
+inline_suppressions = true
+
+[rules.severity]
