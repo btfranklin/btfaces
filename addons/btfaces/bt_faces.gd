@@ -1,0 +1,128 @@
+class_name BTFaces
+extends RefCounted
+## Generate a neutral Godot head from a Seedpath person.
+## The nose points toward -Z. The origin is midway between the eyes.
+
+const Model := preload("internal/model.gd")
+const VERTICES := Model.COUNT
+const CONTROLS := [
+	"width", "length", "jaw", "chin", "cheeks", "spacing", "opening", "tilt",
+	"brow", "nose_length", "nose_width", "nose_tip", "mouth", "lips", "lip_gap"
+]
+const DETAILS := 20
+const FIELD_COUNT := Model.FIELDS
+# Bounds on measurements in cm, after the earlier controls have been applied.
+const LIMITS := {
+	"width": [12.8, 15.8], "length": [9.95, 12.75], "jaw": [10.25, 13.45],
+	"spacing": [5.63, 6.77], "opening": [.755, 1.055], "tilt": [-.22, .245],
+	"nose_width": [2.91, 4.64], "mouth": [4.13, 5.63], "lips": [.98, 2.13],
+	"lip_gap": [.046, .165]
+}
+
+static var _model: Model
+
+
+## Leave a value null for its seeded default. Zero is an explicit edit.
+class Controls extends RefCounted:
+	var width: Variant = null
+	var length: Variant = null
+	var jaw: Variant = null
+	var chin: Variant = null
+	var cheeks: Variant = null
+	var spacing: Variant = null
+	var opening: Variant = null
+	var tilt: Variant = null
+	var brow: Variant = null
+	var nose_length: Variant = null
+	var nose_width: Variant = null
+	var nose_tip: Variant = null
+	var mouth: Variant = null
+	var lips: Variant = null
+	var lip_gap: Variant = null
+
+
+func _init() -> void:
+	if _model == null:
+		var model := Model.new()
+		if model.decode(load("res://addons/btfaces/data/head.res")):
+			_model = model
+		else:
+			push_error("BTFaces could not verify the installed model.")
+
+
+func _sample(channel: Seedpath.Seed) -> float:
+	var stream := channel.random()
+	var a := (stream.uint32() + .5) / 4294967296.0
+	var b := (stream.uint32() + .5) / 4294967296.0
+	return sqrt(-2.0 * log(a)) * cos(TAU * b)
+
+
+## Optional controls range from -2.1 to 2.1. Bounded controls target a
+## position within their measurement range. Others set a conditional weight.
+func get_weights(person: Seedpath.Seed, controls: Controls = null) -> PackedFloat32Array:
+	if _model == null:
+		return PackedFloat32Array()
+	var edits := {}
+	if controls != null:
+		for key in CONTROLS:
+			var value: Variant = controls.get(key)
+			if value == null:
+				continue
+			if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(value):
+				return PackedFloat32Array()
+			edits[key] = value
+	if person == null:
+		return PackedFloat32Array()
+	var face := person.child("face")
+	var anatomy := face.child("anatomy")
+	var detail := face.child("detail")
+	var w := PackedFloat32Array()
+	w.resize(FIELD_COUNT)
+	for i in DETAILS:
+		w[CONTROLS.size() + i] = clampf(_sample(detail.child(i)), -2.25, 2.25)
+	for i in CONTROLS.size():
+		var key: String = CONTROLS[i]
+		var value := 2.1 * tanh(_sample(anatomy.child(key)) * .62)
+		if key == "opening":
+			value = -.64 + value * .67
+		if key == "lip_gap":
+			value = -.24 + value * .48
+		w[i] = clampf(edits.get(key, value), -2.1, 2.1)
+		if LIMITS.has(key):
+			var row: Array = _model.responses[key]
+			var current: float = row[0]
+			for j in FIELD_COUNT:
+				current += row[j + 1] * w[j]
+			var target := clampf(current, LIMITS[key][0], LIMITS[key][1])
+			if edits.has(key):
+				target = lerpf(LIMITS[key][0], LIMITS[key][1], (w[i] + 2.1) / 4.2)
+			w[i] += (target - current) / row[i + 1]
+	return w
+
+
+## Return current slider positions, including the effects of earlier controls.
+func get_control_values(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
+	var weights := get_weights(person, controls)
+	var values := {}
+	if weights.is_empty():
+		return values
+	for i in CONTROLS.size():
+		var key: String = CONTROLS[i]
+		if not LIMITS.has(key):
+			values[key] = weights[i]
+			continue
+		var row: Array = _model.responses[key]
+		var measured: float = row[0]
+		for j in FIELD_COUNT:
+			measured += row[j + 1] * weights[j]
+		var ratio := inverse_lerp(LIMITS[key][0], LIMITS[key][1], measured)
+		values[key] = clampf(ratio * 4.2 - 2.1, -2.1, 2.1)
+	return values
+
+
+## Return a new position array in meters in the original vertex order.
+func generate_vertices(person: Seedpath.Seed, controls: Controls = null) -> PackedVector3Array:
+	var weights := get_weights(person, controls)
+	if weights.is_empty():
+		return PackedVector3Array()
+	return _model.vertices(weights)

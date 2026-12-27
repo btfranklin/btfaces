@@ -1,0 +1,66 @@
+name: Import the verified reference model
+on:
+    push:
+        branches: [main]
+        paths: [".github/workflows/import.yml"]
+permissions:
+    contents: write
+    actions: read
+jobs:
+    verify:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+            - uses: actions/download-artifact@v8
+              with:
+                  github-token: ${{ github.token }}
+                  run-id: 52158442022
+                  name: verified-head
+                  path: addons/btfaces/data
+            - name: Install the official Godot editor
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  ENGINE: "4.7"
+              run: |
+                  version="$ENGINE"
+                  if [[ "$ENGINE" == *.x ]]; then
+                      minor="${ENGINE%.x}"
+                      version=$(git ls-remote --tags --refs https://github.com/godotengine/godot-builds.git "${minor}*-stable" |
+                          awk -F/ '{print $NF}' | sed -nE 's/^([0-9]+\.[0-9]+(\.[0-9]+)?)-stable$/\1/p' |
+                          awk -F. -v minor="$minor" '$1 "." $2 == minor' | sort -V | tail -1)
+                      test -n "$version"
+                  fi
+                  mkdir "$RUNNER_TEMP/godot"
+                  cd "$RUNNER_TEMP/godot"
+                  asset="Godot_v${version}-stable_linux.x86_64.zip"
+                  gh release download "${version}-stable" --repo godotengine/godot-builds -p "$asset" -p SHA512-SUMS.txt
+                  sha512sum --check --ignore-missing SHA512-SUMS.txt
+                  unzip -q "$asset"
+                  mv "${asset%.zip}" godot
+                  echo "$PWD" >> "$GITHUB_PATH"
+            - name: Store checked files as Git blobs for review
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  for file in addons/btfaces/data/head.res; do
+                      sha=$(jq -n --rawfile data <(base64 -w0 "$file") '{content:$data,encoding:"base64"}' | gh api "repos/$GITHUB_REPOSITORY/git/blobs" -X POST --input - --jq .sha)
+                      test "$sha" = "$(git hash-object "$file")"
+                      echo "Checked $file $sha"
+                  done
+            - name: Compare each vertex with the original generator
+              run: |
+                  python3 tools/setup.py
+                  godot --headless --import
+                  godot --headless --script tests/reference.gd
+                  godot --headless --script tests/run.gd
+            - name: Store checked files as Git fixtures for review
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  for file in tests/weights.json; do
+                      sha=$(jq -n --rawfile data <(base64 -w0 "$file") '{content:$data,encoding:"base64"}' | gh api "repos/$GITHUB_REPOSITORY/git/blobs" -X POST --input - --jq .sha)
+                      test "$sha" = "$(git hash-object "$file")"
+                      echo "Checked $file $sha"
+                  done
