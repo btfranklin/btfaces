@@ -36,17 +36,22 @@ that main has no branch protection. Upload the
 [social preview](../.github/social%20preview/btfaces_social_preview.jpg) under
 repository settings.
 
+Set `OPENAI_API_KEY` in the repository's Actions secrets. Run the
+[Create Draft Release workflow](../.github/workflows/create-draft-release.yml)
+manually to check that the secret is available. This check also runs when
+the workflow changes on main. It never prints the key or creates a release.
+
 ## Future release
 
 1. Confirm the main branch checks on Godot 4.7, the newest stable 4.7 patch
    and the newest stable 4.8 patch. Review the [installation guide](../addons/btfaces/README.md).
-2. When approved, push a public tag of the form `vX.Y.Z`. The
-   [draft workflow](../.github/workflows/prepare-draft.yml) reruns
-   the matrix, collects commit subjects since the previous tag and bundles the verified
-   `btfaces-godot-X.Y.Z.zip` from the 4.8 job with `notes.md` as the
-   `draft-materials` artifact. The workflow has read-only repository access.
-   Download the artifact. Create a GitHub draft for that tag, paste the notes
-   and attach the unchanged inner ZIP.
+2. When approved, push a public tag of the form `vX.Y.Z`. Only a tag push
+   starts the release jobs. After the matrix passes, the release job uses
+   [Release Notes Scribe](https://github.com/btfranklin/release-notes-scribe)
+   to generate notes from the repository changes and GitHub release notes.
+   It creates a GitHub draft and attaches the verified
+   `btfaces-godot-X.Y.Z.zip` from the 4.8 job. Only the release job has
+   write access to repository contents.
 3. Check the draft text and inspect the attached ZIP. Test that exact
    archive in an empty project with Seedpath installed separately. Publish
    only after review. Follow the [Store checklist](store.md) separately.
