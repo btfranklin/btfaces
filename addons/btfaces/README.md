@@ -1,0 +1,35 @@
+# BTFaces for Godot
+
+Generate a neutral human head from a Seedpath identity in Godot 4.7 or later.
+Install [Seedpath 0.1.0 or later](https://github.com/btfranklin/seedpath/releases)
+in `res://addons/seedpath` and this folder in `res://addons/btfaces`. Open the
+project in the editor to register both classes. No plugin activation is needed.
+
+Attach this script to a Node3D in a lit scene. A camera at (0, 0, -0.6) looking
+toward the origin with a 40 degree field of view will see the face.
+
+```gdscript
+extends Node3D
+
+func _ready() -> void:
+    var person := Seedpath.create(2857927792).child("person", "port/08")
+    var controls := BTFaces.Controls.new()
+    controls.jaw = 1.2
+    controls.nose_tip = -0.4
+    var head := BTFaces.new().generate(person, controls)
+    if head:
+        add_child(head)
+```
+
+Omit controls to use the generated defaults. Coordinates are meters, with +Y
+up and the nose toward -Z. Call `generate_mesh` to cache an ArrayMesh, or
+`generate_vertices` for 24,591 original-order positions. Generation runs on
+the calling thread. Build once per identity and reuse.
+
+Read the [API](https://github.com/btfranklin/btfaces/blob/main/spec/API.md)
+and [control guide](https://github.com/btfranklin/btfaces/blob/main/docs/controls.md).
+The complete repository includes a runnable workshop.
+
+Keep the [MIT license](LICENSE), [ICT license](ICT-LICENSE.txt) and
+[ICT credits](ICT-CREDITS.txt) with redistributed copies, including game credits
+or accompanying notices when distributing generated assets.

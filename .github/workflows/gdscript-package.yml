@@ -51,8 +51,14 @@ jobs:
                   dirname "$(find "$PWD" -type f -name perfect-doc -print -quit)" >> "$GITHUB_PATH"
             - name: Install Seedpath
               run: python3 tools/setup.py
-            - name: Verify mesh geometry
+            - name: Test, package, and run an exported game
               run: |
-                  perfect-doc --no-banner check . --offline
-                  godot --headless --import
-                  timeout 90 godot --headless --script tests/run.gd
+                  args=(--output dist)
+                  if [[ "$GITHUB_REF_TYPE" == tag ]]; then args+=(--tag "$GITHUB_REF_NAME"); fi
+                  python3 tools/check.py "${args[@]}"
+            - uses: actions/upload-artifact@v7
+              if: github.ref_type == 'tag' && matrix.engine == '4.8.x'
+              with:
+                  name: godot-distribution
+                  path: dist/*.zip
+                  if-no-files-found: error

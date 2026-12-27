@@ -70,7 +70,7 @@ func _initialize() -> void:
 		smallest = minf(smallest, rms)
 		largest = maxf(largest, rms)
 	print("Facial RMS distance from port/00 in meters ", smallest, " to ", largest)
-	check(smallest > .0005 and largest < .025, "Unexpected variation")
+	check(smallest > .005 and largest < .014, "Unexpected variation")
 	if not failed:
 		print("BTFaces tests passed")
 	quit(1 if failed else 0)

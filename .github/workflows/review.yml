@@ -39,6 +39,7 @@ jobs:
                   python3 tools/setup.py
                   mkdir -p docs/images
                   godot --headless --import
+                  godot --headless --script tools/benchmark.gd
                   LIBGL_ALWAYS_SOFTWARE=1 timeout 120 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --script tools/capture.gd 2>&1 | tee "$RUNNER_TEMP/render.log"
                   ! grep -Ei 'ERROR:|leaked|resources still in use' "$RUNNER_TEMP/render.log"
             - uses: actions/upload-artifact@v7
