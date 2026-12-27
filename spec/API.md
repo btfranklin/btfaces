@@ -1,0 +1,48 @@
+# Public API
+
+Install the two folders as described in the [quick start](../README.md).
+Create a generator with `BTFaces.new()`. Pass a `Seedpath.Seed` representing
+a person. Each method accepts an optional `BTFaces.Controls` argument after
+the person. Methods run synchronously. Construct and use generators on the
+main thread. The shared model initializes on first use.
+
+| Call | Return value |
+| --- | --- |
+| `generate(person, controls)` | A new MeshInstance3D with a shaded mesh |
+| `generate_mesh(person, controls)` | An indexed ArrayMesh with five material slots |
+| `generate_vertices(person, controls)` | PackedVector3Array in source order, in meters |
+| `get_weights(person, controls)` | PackedFloat32Array of 15 conditional and 20 detail coefficients |
+| `get_control_values(person, controls)` | Dictionary of effective slider positions by control name |
+| `export_obj(path, person, controls)` | Godot Error, with OK on success |
+
+Nodes belong to the caller. Add the node to the tree or free it. Meshes,
+materials and arrays can be changed separately for each generated head.
+A shader program is shared. Set material parameters on the instance.
+To override a surface without changing a cached mesh, use the node.
+
+```gdscript
+var skin := head.mesh.surface_find_by_name("Skin")
+head.set_surface_override_material(skin, my_material)
+```
+
+The other surface names are `Mouth`, `Teeth`, `Eyes` and `Irises`. Set the
+`iris` shader parameter on both eye materials for a consistent tint.
+The skin uses vertex colors. Eye UVs are local iris coordinates. There is
+no general-purpose skin unwrap. Surface arrays index their own vertices.
+Use `generate_vertices` for the original vertex order.
+
+## Edits and invalid input
+
+Use the [15 named properties](../docs/controls.md) on `BTFaces.Controls.new()`.
+Godot scalar floats cannot represent an unset value. Each property is a
+nullable Variant that accepts finite integers or floats. Values clamp to
+[-2.1, 2.1]. Assign null to remove an edit. Zero explicitly targets the center.
+A missing person or invalid edit returns an empty array or dictionary, null
+for a node or mesh, or ERR_INVALID_PARAMETER for OBJ. Invalid model data
+raises a Godot error during initialization and generation returns no result.
+
+OBJ export replaces a writable file. Use a user-selected path or `user://`.
+An empty path returns ERR_INVALID_PARAMETER. Open and write errors are
+returned to the caller. The file keeps source polygon groups and embeds
+license notices. It contains positions and faces without a material library,
+rig or texture maps. See the [coordinate contract](BEHAVIOR.md).

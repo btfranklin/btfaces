@@ -1,0 +1,41 @@
+# Architecture and performance
+
+The [public generator](../addons/btfaces/bt_faces.gd) takes a Seedpath node and
+optional edits. It samples coefficients, applies the landmark response table
+and evaluates a weighted sum of displacement fields. The
+[decoder](../addons/btfaces/internal/model.gd) verifies the source bytes
+and expands the compact fields once. The [model guide](model.md) explains
+their construction.
+
+The [surface builder](../addons/btfaces/internal/surfaces.gd) prepares a
+local index map for each of five surfaces. The face and rear skull share a
+skin surface so normals are smooth at their join. Every polygon becomes a
+triangle fan with reversed winding for Godot. The builder sums face normals
+weighted by area and normalizes the result. Reference-space skin colors and
+eye coordinates follow the deformed geometry.
+
+The [workshop](../examples/face_workshop/main.tscn) lives outside the add-on.
+It creates a wireframe inspection mesh on demand and builds the gallery one
+head per frame. The shaded preview uses the materials shipped to consumers.
+
+![Workshop wireframe inspection](images/wire.jpg)
+
+## Budgeting generation
+
+The packaged model takes about 1.8 MB on disk. In a
+[Godot 4.7 headless run](https://github.com/btfranklin/btfaces/actions/runs/52159394417)
+on Linux x64, the first mesh including initialization took 157 ms. The
+median of 25 warm builds was 29 ms. The Godot static allocator grew by
+15,206,840 bytes with the first mesh alive. This excludes GPU memory and
+does not predict frame time on another device. Run the benchmark separately
+from correctness tests after setup and import.
+
+```sh
+godot --headless --script tools/benchmark.gd
+```
+
+Generate people during loading or between scenes. Cache the ArrayMesh by
+identity and edits and assign it to as many MeshInstance3D nodes as needed.
+Use per-node overrides for material differences. Release unused cached
+meshes by dropping references. Store the seed and controls for a compact
+save. For numerical work use raw positions to skip normals and materials.

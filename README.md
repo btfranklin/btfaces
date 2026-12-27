@@ -1,3 +1,84 @@
 # BTFaces
 
-Deterministic human head generation for Godot 4.7 and later. The runtime uses GDScript and [Seedpath](https://github.com/btfranklin/seedpath). See the [MIT license](LICENSE) and [model credits](addons/btfaces/ICT-CREDITS.txt).
+![BTFaces. Two procedural Godot heads in clay and wireframe](.github/social%20preview/btfaces_social_preview.jpg)
+
+[![Godot checks](https://github.com/btfranklin/btfaces/actions/workflows/gdscript-package.yml/badge.svg)](https://github.com/btfranklin/btfaces/actions/workflows/gdscript-package.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-80dfc6)](LICENSE)
+
+BTFaces generates neutral human heads in **Godot 4.7 or later**. Give it a
+[Seedpath](https://github.com/btfranklin/seedpath) identity, then keep the generated
+features or adjust any of 15 anatomical controls. Every head has 24,591 vertices
+and 48,836 triangles. The runtime uses GDScript and a Godot eye shader.
+
+## Try the workshop
+
+```sh
+git clone https://github.com/btfranklin/btfaces.git
+cd btfaces
+python3 tools/setup.py
+godot --headless --import
+godot
+```
+
+You can also open `project.godot` in the editor after installing Seedpath and
+press F5. Drag to orbit, scroll to zoom and click a slider's numeric value to
+restore the generated feature. Click **Copy example** to take the current
+identity and edits into a game. **Export OBJ** saves geometry and license notices.
+
+![The workshop showing port/08 and its anatomical controls](docs/images/workshop.jpg)
+
+## Add a head to a game
+
+1. Install [Seedpath for Godot](https://github.com/btfranklin/seedpath/releases) 0.1.0
+   or later. Keep an existing compatible installation.
+2. Copy `addons/btfaces` into the same project's `addons` folder. You can also
+   extract the BTFaces add-on ZIP from a successful
+   [package run](https://github.com/btfranklin/btfaces/actions/workflows/gdscript-package.yml)
+   into your project root. Unpack the Actions download first to find the inner ZIP.
+3. Open the project in Godot to register the classes. No autoload or plugin
+   activation is required. Attach this script to a Node3D in a lit scene.
+
+```gdscript
+extends Node3D
+
+func _ready() -> void:
+    var faces := BTFaces.new()
+    var person := Seedpath.create(2857927792).child("person", "captain")
+    var head := faces.generate(person)
+    if head:
+        add_child(head)
+```
+
+The origin is halfway between the eyes. A camera at (0, 0, -0.6) looking at
+the origin sees the front. For an edited head, pass an optional controls object.
+
+```gdscript
+var controls := BTFaces.Controls.new()
+controls.jaw = 1.2
+controls.nose_tip = -0.4
+var mesh := faces.generate_mesh(person, controls)
+```
+
+## How it works
+
+BTFaces starts with the MIT-licensed ICT Face Model Light. A mathematical
+decomposition separates 15 measured changes from 20 smaller variations. A
+broad change such as face width influences the narrower choices that follow.
+Changing lip height preserves the earlier jaw measurement. Independent
+Seedpath channels keep unrelated random choices from changing the person.
+
+The reference gallery uses world seed `2857927792` and IDs `port/00` through
+`port/24`. Click any portrait to inspect it.
+
+![All 25 reference identities in the gallery](docs/images/gallery.jpg)
+
+Read the [documentation index](docs/README.md), [public API](spec/API.md)
+and [control guide](docs/controls.md). The [add-on guide](addons/btfaces/README.md)
+travels with the distribution.
+
+## License
+
+BTFaces is [MIT licensed](LICENSE) by B.T. Franklin. Preserve the
+[USC ICT license](addons/btfaces/ICT-LICENSE.txt) and
+[contributor credits](addons/btfaces/ICT-CREDITS.txt) with the model and its
+derivatives. See [model provenance](docs/model.md) for source and modifications.

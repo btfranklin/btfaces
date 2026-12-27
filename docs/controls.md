@@ -1,0 +1,34 @@
+# Anatomical controls
+
+Set one or more properties on `BTFaces.Controls.new()` and pass the object
+after the person. Each slider runs from −2.1 to +2.1. For measured controls
+these endpoints map to the listed limits in centimeters. Zero targets the
+midpoint. For other controls the slider sets a conditional coefficient.
+A positive value increases the indicated measurement.
+
+| Property | Measurement | Range or effect |
+| --- | --- | --- |
+| width | Face width | 12.8–15.8 |
+| length | Eye line to chin | 9.95–12.75 |
+| jaw | Jaw breadth | 10.25–13.45 |
+| chin | Chin projection | Further forward |
+| cheeks | Cheek prominence | Further forward |
+| spacing | Eye spacing | 5.63–6.77 |
+| opening | Eyelid separation | 0.755–1.055 |
+| tilt | Outer relative to inner eye height | −0.22–0.245 |
+| brow | Brow projection | Further forward |
+| nose_length | Eye line to nose tip | Longer |
+| nose_width | Nostril span | 2.91–4.64 |
+| nose_tip | Nasal projection | Further forward |
+| mouth | Mouth breadth | 4.13–5.63 |
+| lips | Combined lip height | 0.98–2.13 |
+| lip_gap | Lip separation | 0.046–0.165 |
+
+Read these rows in evaluation order. Wide structural changes can move later
+features. Later controls preserve earlier measurements to quantization
+precision. Limits describe this generator's tuning, not population norms.
+
+In the workshop, a highlighted number marks an edit. Click the number to
+clear that edit or use **Reset all**. A new identity clears the edits. **Previous**
+and **Next** cycle through the 25 port IDs at the current seed. **Random**
+changes the seed. The reference gallery always uses the original world.

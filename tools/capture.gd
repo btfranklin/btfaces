@@ -10,13 +10,12 @@ func _shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()
 	print(name, " ", img.get_size())
-	img.save_jpg("res://docs/images/" + name + ".jpg", .94)
 	if name == "banner":
 		img = img.get_region(Rect2i(0, 0, 1280, 640))
-		img.save_jpg("res://docs/images/banner.jpg", .94)
-	var data := Marshalls.raw_to_base64(img.save_jpg_to_buffer(.91))
-	for i in range(0, data.length(), 3000):
-		print("Preview-", name, " ", data.substr(i, 3000))
+	var path := "res://docs/images/" + name + ".jpg"
+	if img.save_jpg(path, .91) != OK:
+		push_error("Could not save " + path)
+		quit(1)
 
 
 func _capture() -> void:

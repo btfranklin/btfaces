@@ -1,0 +1,33 @@
+# Generation contract
+
+A person can come from any stable Seedpath hierarchy. The workshop uses
+`Seedpath.create(world).child("person", id)`. Store the exact seed and ID
+or restore the same node with `Seedpath.from_hash(person.hex)`. Store edits
+separately. The identity hash does not include edits.
+
+Each of the 15 controls samples `person.child("face", "anatomy", key)`.
+Each residual uses `person.child("face", "detail", i)` for integer i from
+0 to 19. Two uniform draws from the node's own stream feed a Box–Muller
+transform. Detail samples clamp to ±2.25. Anatomical values use a bounded
+hyperbolic tangent and conditional landmark limits. Eyelid and lip openings
+have separate centers and spreads. Read [controls](../docs/controls.md)
+for the distinction between measurements and coefficients.
+
+Drawing from unrelated streams, changing generation order and creating a
+new generator leave the result unchanged. Within one build, identical calls
+return equal positions. Across supported standard precision builds, compare
+coefficients within 0.00002 and original transformed positions within
+0.000001 m. Floating-point variation makes bytewise comparisons across
+platforms inappropriate.
+
+All 24,591 XYZ positions are in meters. The origin is the midpoint of the
+bounding-box centers of the rigid eye assemblies. Subtract that midpoint
+in source centimeters, then multiply components by (-0.01, 0.01, -0.01).
+Up is +Y and forward is -Z. The mesh has 48,836 clockwise triangles.
+OBJ uses counterclockwise source polygons with the same transformed positions.
+
+The reference cast is world 2857927792, with 25 consecutive two-digit IDs
+beginning at `port/00`. The suite checks original coefficients, model byte
+digests and face variation. For the extraction, the
+[full vertex comparison](https://github.com/btfranklin/btfaces/actions/runs/52158661741)
+measured zero maximum displacement over 614,775 points.

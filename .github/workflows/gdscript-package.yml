@@ -50,14 +50,16 @@ jobs:
                   tar -xzf *.tar.gz
                   dirname "$(find "$PWD" -type f -name perfect-doc -print -quit)" >> "$GITHUB_PATH"
             - name: Install Seedpath
-              run: python3 tools/setup.py
+              run: |
+                  python3 -m py_compile tools/*.py tools/model/*.py
+                  python3 tools/setup.py
             - name: Test, package, and run an exported game
               run: |
                   args=(--output dist)
                   if [[ "$GITHUB_REF_TYPE" == tag ]]; then args+=(--tag "$GITHUB_REF_NAME"); fi
                   python3 tools/check.py "${args[@]}"
             - uses: actions/upload-artifact@v7
-              if: github.ref_type == 'tag' && matrix.engine == '4.8.x'
+              if: matrix.engine == '4.8.x'
               with:
                   name: godot-distribution
                   path: dist/*.zip
