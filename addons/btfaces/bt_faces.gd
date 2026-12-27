@@ -3,6 +3,7 @@ extends RefCounted
 ## Generate a neutral Godot head from a Seedpath person.
 ## The nose points toward -Z. The origin is midway between the eyes.
 
+const Surfaces := preload("internal/surfaces.gd")
 const Model := preload("internal/model.gd")
 const VERTICES := Model.COUNT
 const CONTROLS := [
@@ -20,6 +21,7 @@ const LIMITS := {
 }
 
 static var _model: Model
+static var _surfaces: Surfaces
 
 
 ## Leave a value null for its seeded default. Zero is an explicit edit.
@@ -126,3 +128,41 @@ func generate_vertices(person: Seedpath.Seed, controls: Controls = null) -> Pack
 	if weights.is_empty():
 		return PackedVector3Array()
 	return _model.vertices(weights)
+
+
+## Build a new, indexed mesh. Each call owns its materials.
+func generate_mesh(person: Seedpath.Seed, controls: Controls = null) -> ArrayMesh:
+	var points := generate_vertices(person, controls)
+	if points.is_empty():
+		return null
+	if _surfaces == null:
+		_surfaces = Surfaces.new(_model)
+	return _surfaces.build(points)
+
+
+## The caller owns the returned node and must add it to a tree or free it.
+func generate(person: Seedpath.Seed, controls: Controls = null) -> MeshInstance3D:
+	var mesh := generate_mesh(person, controls)
+	if mesh == null:
+		return null
+	var head := MeshInstance3D.new()
+	head.mesh = mesh
+	return head
+
+
+## Export the original polygon groups in meters with attribution.
+func export_obj(path: String, person: Seedpath.Seed, controls: Controls = null) -> Error:
+	var points := generate_vertices(person, controls)
+	if points.is_empty() or path.is_empty():
+		return ERR_INVALID_PARAMETER
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if not file:
+		return FileAccess.get_open_error()
+	file.store_line("# BTFaces | meters | +Y up | -Z forward")
+	for line in _model.notice.split("\n"):
+		file.store_line("# " + line)
+	for p in points:
+		file.store_line("v %.9f %.9f %.9f" % [p.x, p.y, p.z])
+	file.store_string(_model.faces)
+	file.flush()
+	return file.get_error()

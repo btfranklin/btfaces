@@ -57,7 +57,69 @@ func _initialize() -> void:
 		edited.set(key, null)
 		check(faces.get_weights(first, edited) == faces.get_weights(first), "Reset")
 	check(not BTFaces.Model.new().decode(Resource.new()), "Invalid model")
+	_test_mesh(faces, first, heads[0])
+	var asset := FileAccess.open("res://addons/btfaces/data/head.res", FileAccess.READ)
+	check(asset.get_length() < 5 * 1024 * 1024, "Packed model exceeds 5 MiB")
+	var smallest := INF
+	var largest := 0.0
+	for i in range(1, 25):
+		var d := 0.0
+		for j in 9409:
+			d += heads[i][j].distance_squared_to(heads[0][j])
+		var rms := sqrt(d / 9409.0)
+		smallest = minf(smallest, rms)
+		largest = maxf(largest, rms)
+	print("Facial RMS distance from port/00 in meters ", smallest, " to ", largest)
+	check(smallest > .0005 and largest < .025, "Unexpected variation")
 	if not failed:
 		print("BTFaces tests passed")
 	quit(1 if failed else 0)
 
+
+
+func _test_mesh(faces: BTFaces, person: Seedpath.Seed, points: PackedVector3Array) -> void:
+	var mesh := faces.generate_mesh(person)
+	var second := BTFaces.new().generate(person)
+	var names := ["Skin", "Mouth", "Teeth", "Eyes", "Irises"]
+	check(mesh.get_surface_count() == 5 and mesh != second.mesh, "Independent meshes")
+	var count := 0
+	var triangles := 0
+	for i in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(i)
+		var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		check(mesh.surface_get_name(i) == names[i], "Surface name")
+		check(mesh.surface_get_material(i) != null and mesh.surface_get_material(i) != second.mesh.surface_get_material(i), "Shared material")
+		check(normals.size() == positions.size() and indices.size() % 3 == 0, "Mesh dimensions")
+		count += positions.size()
+		triangles += indices.size() / 3
+		for index in indices:
+			if index < 0 or index >= positions.size() or not normals[index].is_normalized():
+				check(false, "Invalid normal or index")
+				break
+		var aligned := 0
+		for j in range(0, indices.size(), 3):
+			var a := indices[j]
+			var b := indices[j+1]
+			var c := indices[j+2]
+			var n := (positions[c] - positions[a]).cross(positions[b] - positions[a])
+			if n.dot(normals[a] + normals[b] + normals[c]) > 0:
+				aligned += 1
+		check(aligned > indices.size() * 0.30, "Incorrect winding")
+		if i == 0:
+			var tip := 0
+			for j in positions.size():
+				if positions[j].z < positions[tip].z:
+					tip = j
+			check(normals[tip].z < -0.3, "Nose normals point inward")
+	print("Mesh vertices ", count, " triangles ", triangles)
+	check(count == 24591 and triangles == 48836, "Topology")
+	second.free()
+	check(faces.generate(null) == null and faces.generate_mesh(null) == null, "Null person")
+	check(faces.export_obj("",person) == ERR_INVALID_PARAMETER, "Empty path")
+	var path := "user://btfaces-%d.obj" % OS.get_process_id()
+	check(faces.export_obj(path, person) == OK, "OBJ error")
+	var obj := FileAccess.get_file_as_string(path)
+	check(obj.count("\nv ") == points.size() and obj.contains("USC Institute") and obj.contains("g M_Face"), "OBJ contents")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

@@ -1,0 +1,58 @@
+name: GDScript package
+
+on:
+    workflow_call:
+    push:
+        branches: [main]
+    pull_request:
+        branches: [main]
+
+permissions:
+    contents: read
+
+jobs:
+    package:
+        runs-on: ubuntu-latest
+        strategy:
+            matrix:
+                engine: ["4.7", "4.7.x", "4.8.x"]
+        steps:
+            - uses: actions/checkout@v7
+            - name: Install the official Godot editor
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  ENGINE: ${{ matrix.engine }}
+              run: |
+                  version="$ENGINE"
+                  if [[ "$ENGINE" == *.x ]]; then
+                      minor="${ENGINE%.x}"
+                      version=$(git ls-remote --tags --refs https://github.com/godotengine/godot-builds.git "${minor}*-stable" |
+                          awk -F/ '{print $NF}' | sed -nE 's/^([0-9]+\.[0-9]+(\.[0-9]+)?)-stable$/\1/p' |
+                          awk -F. -v minor="$minor" '$1 "." $2 == minor' | sort -V | tail -1)
+                      test -n "$version"
+                  fi
+                  mkdir "$RUNNER_TEMP/godot"
+                  cd "$RUNNER_TEMP/godot"
+                  asset="Godot_v${version}-stable_linux.x86_64.zip"
+                  gh release download "${version}-stable" --repo godotengine/godot-builds -p "$asset" -p SHA512-SUMS.txt
+                  sha512sum --check --ignore-missing SHA512-SUMS.txt
+                  unzip -q "$asset"
+                  mv "${asset%.zip}" godot
+                  echo "$PWD" >> "$GITHUB_PATH"
+            - name: Install Perfect Doc
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  mkdir "$RUNNER_TEMP/doc"
+                  cd "$RUNNER_TEMP/doc"
+                  gh release download -R btfranklin/perfect-doc -p '*x86_64-unknown-linux-gnu.tar.gz' -p SHA256SUMS
+                  sha256sum -c --ignore-missing SHA256SUMS
+                  tar -xzf *.tar.gz
+                  dirname "$(find "$PWD" -type f -name perfect-doc -print -quit)" >> "$GITHUB_PATH"
+            - name: Install Seedpath
+              run: python3 tools/setup.py
+            - name: Verify mesh geometry
+              run: |
+                  perfect-doc --no-banner check . --offline
+                  godot --headless --import
+                  timeout 90 godot --headless --script tests/run.gd
