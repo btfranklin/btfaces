@@ -1,0 +1,45 @@
+name: Verify model reconstruction
+
+on:
+    workflow_dispatch:
+    push:
+        branches: [main]
+        paths: ["tools/model/**"]
+
+permissions:
+    contents: read
+
+jobs:
+    reconstruct:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - name: Get the original MIT model and the Godot editor
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  cd "$RUNNER_TEMP"
+                  curl -fLsS --retry 3 -o ict.zip https://codeload.github.com/USC-ICT/ICT-FaceKit/zip/da5f95a607f5e6b37755b38d3385d7f2853732e5
+                  asset="Godot_v4.7-stable_linux.x86_64.zip"
+                  gh release download 4.7-stable --repo godotengine/godot-builds -p "$asset" -p SHA512-SUMS.txt
+                  sha512sum --check --ignore-missing SHA512-SUMS.txt
+                  unzip -q "$asset"
+                  mv "${asset%.zip}" godot
+                  echo "$PWD" >> "$GITHUB_PATH"
+            - name: Compile and verify the original model data
+              env:
+                  OPENBLAS_NUM_THREADS: "1"
+              run: |
+                  python3 -m pip install numpy
+                  mkdir -p "$RUNNER_TEMP/build" addons/btfaces/data
+                  cd "$RUNNER_TEMP/build"
+                  python3 "$GITHUB_WORKSPACE/tools/model/import_ict.py" ../ict.zip source
+                  python3 "$GITHUB_WORKSPACE/tools/model/compile_model.py" source
+                  sha256sum -c "$GITHUB_WORKSPACE/tools/model/checksums.txt"
+                  godot --headless --path "$GITHUB_WORKSPACE" --script tools/model/pack.gd -- "$PWD"
+                  test "$(stat -c %s "$GITHUB_WORKSPACE/addons/btfaces/data/head.res")" -lt 5242880
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: verified-head
+                  path: addons/btfaces/data/head.res
+                  if-no-files-found: error
