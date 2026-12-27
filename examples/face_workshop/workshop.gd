@@ -1,0 +1,357 @@
+extends Control
+
+const Studio := preload("studio.gd")
+const WORLD := 2857927792
+const DARK := Color("10151d")
+const PANEL := Color("1b222e")
+const INK := Color("edf1f5")
+const MUTED := Color("acb8ca")
+const TEAL := Color("80dfc6")
+const LABELS := ["Face width", "Face length", "Jaw width", "Chin", "Cheeks",
+	"Eye spacing", "Opening", "Tilt", "Brow", "Nose length", "Nose width",
+	"Nose tip", "Mouth width", "Lip height", "Lip gap"]
+
+var studio := Studio.new()
+var gallery := Studio.new(true)
+var faces := BTFaces.new()
+var edits := BTFaces.Controls.new()
+var person: Seedpath.Seed
+var world := WORLD
+var identity := "port/00"
+var seed_box := LineEdit.new()
+var id_box := LineEdit.new()
+var status := Label.new()
+var info := Label.new()
+var code := TextEdit.new()
+var slider_list: Array[HSlider] = []
+var readouts: Array[Button] = []
+var modes: Array[Button] = []
+var gallery_button: Button
+var gallery_layer := Control.new()
+var gallery_hint: Label
+var lighting := HSlider.new()
+var dialog := FileDialog.new()
+var dirty := false
+
+
+func _ready() -> void:
+	DisplayServer.window_set_min_size(Vector2i(1080, 700))
+	var bg := ColorRect.new()
+	bg.color = DARK
+	add_child(bg)
+	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var page := VBoxContainer.new()
+	add_child(page)
+	page.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 20)
+	page.add_theme_constant_override("separation", 16)
+	var header := _row(page)
+	_label(header, "BTFaces", 28, TEAL)
+	_label(header, "   /   Face Workshop", 20).size_flags_horizontal = SIZE_EXPAND_FILL
+	gallery_button = _button(header, "Reference gallery   ·   25", _toggle_gallery)
+	_button(header, "Export OBJ", _export, true)
+	var body := _row(page)
+	body.size_flags_vertical = SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 16)
+	_identity_panel(_panel(body, 276))
+	var middle := VBoxContainer.new()
+	middle.size_flags_horizontal = SIZE_EXPAND_FILL
+	middle.add_theme_constant_override("separation", 12)
+	body.add_child(middle)
+	_stage(middle)
+	_controls(_panel(body, 334))
+	add_child(dialog)
+	dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+	dialog.access = FileDialog.ACCESS_FILESYSTEM
+	dialog.filters = PackedStringArray(["*.obj ; Wavefront OBJ"])
+	dialog.file_selected.connect(_save)
+	_select(world, identity)
+
+
+func _style(color: Color, padding := 8) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(7)
+	style.set_content_margin_all(padding)
+	return style
+
+
+func _row(parent: Node) -> HBoxContainer:
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	parent.add_child(box)
+	return box
+
+
+func _panel(parent: Node, width: float) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _style(PANEL, 16))
+	panel.custom_minimum_size.x = width
+	parent.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	panel.add_child(column)
+	return column
+
+
+func _label(parent: Node, caption: String, size := 15, color := INK) -> Label:
+	var label := Label.new()
+	label.text = caption
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	parent.add_child(label)
+	return label
+
+
+func _button(parent: Node, caption: String, action: Callable, primary := false) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.add_theme_font_size_override("font_size", 14)
+	button.add_theme_stylebox_override("normal", _style(TEAL if primary else Color("2c3749")))
+	button.add_theme_stylebox_override("hover", _style(Color("b6f3df") if primary else Color("41536a")))
+	button.add_theme_stylebox_override("pressed", _style(Color("506578")))
+	button.add_theme_color_override("font_color", DARK if primary else INK)
+	button.add_theme_color_override("font_hover_color", DARK if primary else TEAL)
+	button.pressed.connect(action)
+	parent.add_child(button)
+	return button
+
+
+func _identity_panel(column: VBoxContainer) -> void:
+	_label(column, "Identity", 20)
+	for field in [seed_box, id_box]:
+		_label(column, "World seed" if field == seed_box else "Person ID", 14, MUTED)
+		column.add_child(field)
+		field.add_theme_stylebox_override("normal", _style(DARK, 10))
+		field.text_submitted.connect(func(_text): _apply())
+	_button(column, "Generate", _apply, true)
+	var nav := _row(column)
+	_button(nav, "Previous", _move.bind(-1)).size_flags_horizontal = SIZE_EXPAND_FILL
+	_button(nav, "Next", _move.bind(1)).size_flags_horizontal = SIZE_EXPAND_FILL
+	_button(nav, "Random", _random)
+	_label(column, "Seedpath", 15, MUTED)
+	info.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	info.add_theme_font_size_override("font_size", 13)
+	column.add_child(info)
+	_button(column, "Copy identity hash", _copy_hash)
+	_label(column, "GDScript", 15, MUTED)
+	code.editable = false
+	code.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	code.size_flags_vertical = SIZE_EXPAND_FILL
+	code.add_theme_stylebox_override("normal", _style(DARK))
+	code.add_theme_font_size_override("font_size", 13)
+	column.add_child(code)
+	_button(column, "Copy example", _copy_code)
+	status.add_theme_color_override("font_color", TEAL)
+	status.add_theme_font_size_override("font_size", 13)
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(status)
+
+
+func _stage(column: VBoxContainer) -> void:
+	var top := _row(column)
+	for i in 3:
+		modes.append(_button(top, ["Shaded", "Clay", "Wireframe"][i], _mode.bind(i)))
+	_mode(0)
+	_label(top, "", 14).size_flags_horizontal = SIZE_EXPAND_FILL
+	_button(top, "Reset view", _reset)
+	var frame := PanelContainer.new()
+	frame.size_flags_vertical = SIZE_EXPAND_FILL
+	frame.add_theme_stylebox_override("panel", _style(Color("252e3b"), 0))
+	column.add_child(frame)
+	frame.add_child(studio)
+	frame.add_child(gallery_layer)
+	gallery_layer.hide()
+	gallery_layer.add_child(gallery)
+	gallery.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	gallery.mouse_filter = MOUSE_FILTER_IGNORE
+	gallery_layer.gui_input.connect(_pick)
+	gallery_layer.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	gallery_hint = _label(column, "Drag to orbit    /    Scroll to zoom", 14, MUTED)
+	gallery_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var views := _row(column)
+	views.alignment = BoxContainer.ALIGNMENT_CENTER
+	for i in 3:
+		_button(views, ["Front", "Three-quarter", "Profile"][i], _orient.bind(i))
+	var light := _row(column)
+	_label(light, "Key light", 14, MUTED)
+	lighting.min_value = -95
+	lighting.max_value = 95
+	lighting.value = 32
+	lighting.size_flags_horizontal = SIZE_EXPAND_FILL
+	lighting.value_changed.connect(studio.light_angle)
+	lighting.value_changed.connect(gallery.light_angle)
+	light.add_child(lighting)
+
+
+func _controls(column: VBoxContainer) -> void:
+	var top := _row(column)
+	_label(top, "Anatomy", 20).size_flags_horizontal = SIZE_EXPAND_FILL
+	_button(top, "Reset all", _clear)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	column.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	scroll.add_child(list)
+	for i in BTFaces.CONTROLS.size():
+		if i in [0, 5, 9, 12]:
+			_label(list, {0:"STRUCTURE",5:"EYES",9:"NOSE",12:"MOUTH"}[i], 12, TEAL)
+		var row := _row(list)
+		_label(row, LABELS[i], 14).custom_minimum_size.x = 92
+		var slider := HSlider.new()
+		slider.min_value = -2.1
+		slider.max_value = 2.1
+		slider.step = 0.01
+		slider.size_flags_horizontal = SIZE_EXPAND_FILL
+		slider.size_flags_vertical = SIZE_SHRINK_CENTER
+		slider.value_changed.connect(_edit.bind(i))
+		row.add_child(slider)
+		slider_list.append(slider)
+		var reset := _button(row, "", _restore.bind(i))
+		reset.custom_minimum_size.x = 65
+		reset.tooltip_text = "Restore generated " + LABELS[i].to_lower()
+		readouts.append(reset)
+	_label(column, "Click a value to reset it.", 13, MUTED)
+
+
+func _apply() -> void:
+	if not seed_box.text.is_valid_int() or id_box.text.strip_edges().is_empty():
+		status.text = "Enter an integer seed and a person ID."
+		return
+	_select(seed_box.text.to_int(), id_box.text)
+
+
+func _move(direction: int) -> void:
+	var index := identity.trim_prefix("port/").to_int() if identity.begins_with("port/") else -1
+	_select(world, "port/%02d" % posmod(index + direction, 25))
+
+
+func _random() -> void:
+	_select(randi(), identity)
+
+
+func _select(value: int, id: String) -> void:
+	world = value
+	identity = id
+	person = Seedpath.create(world).child("person", id)
+	seed_box.text = str(world)
+	id_box.text = id
+	info.text = person.hex
+	if gallery_layer.visible:
+		_toggle_gallery()
+	_clear()
+
+
+func _clear() -> void:
+	edits = BTFaces.Controls.new()
+	_render()
+
+
+func _edit(value: float, i: int) -> void:
+	edits.set(BTFaces.CONTROLS[i], value)
+	dirty = true
+
+
+func _restore(i: int) -> void:
+	edits.set(BTFaces.CONTROLS[i], null)
+	_render()
+
+
+func _render() -> void:
+	dirty = false
+	var start := Time.get_ticks_usec()
+	var head := faces.generate(person, edits)
+	if not head:
+		status.text = "Generation failed. Check model files."
+		return
+	var ms := (Time.get_ticks_usec() - start) / 1000.0
+	studio.replace_head(head)
+	var positions := faces.get_control_values(person, edits)
+	var snippet := "var faces := BTFaces.new()\nvar person := Seedpath.create(%d).child(\"person\", %s)\n" % [world, JSON.stringify(identity)]
+	snippet += "var controls := BTFaces.Controls.new()\n"
+	for i in BTFaces.CONTROLS.size():
+		var key: String = BTFaces.CONTROLS[i]
+		var changed: bool = edits.get(key) != null
+		if changed:
+			snippet += "controls.%s = %.2f\n" % [key, edits.get(key)]
+		slider_list[i].set_value_no_signal(positions[key])
+		readouts[i].text = "%+.2f" % positions[key]
+		readouts[i].add_theme_color_override("font_color", TEAL if changed else MUTED)
+	code.text = snippet + "add_child(faces.generate(person, controls))"
+	status.text = "%.1f ms   /   %d vertices\n%d triangles" % [ms, BTFaces.VERTICES, studio.original.get_faces().size()/3]
+
+
+func _copy_hash() -> void:
+	DisplayServer.clipboard_set(person.hex)
+	status.text = "Identity hash copied."
+
+
+func _copy_code() -> void:
+	DisplayServer.clipboard_set(code.text)
+	status.text = "Example copied."
+
+
+func _export() -> void:
+	dialog.current_file = identity.validate_filename() + ".obj"
+	dialog.popup_centered_ratio(0.7)
+
+
+func _save(path: String) -> void:
+	var result := faces.export_obj(path, person, edits)
+	status.text = "Saved " + path.get_file() if result == OK else error_string(result)
+
+
+func _mode(index: int) -> void:
+	studio.set_mode(index)
+	for i in 3:
+		modes[i].add_theme_color_override("font_color", TEAL if i == index else MUTED)
+
+
+func _orient(index: int) -> void:
+	studio.orient(index)
+
+
+func _reset() -> void:
+	studio.orient(1, true)
+	lighting.value = 32
+
+
+func _toggle_gallery() -> void:
+	var showing := not gallery_layer.visible
+	gallery_layer.visible = showing
+	studio.visible = not showing
+	gallery_button.text = "Return to head" if showing else "Reference gallery   ·   25"
+	gallery_hint.text = "Choose a reference head to edit" if showing else "Drag to orbit    /    Scroll to zoom"
+	for field in slider_list + readouts + modes:
+		if field is HSlider:
+			field.editable = not showing
+		else:
+			field.disabled = showing
+	gallery.refresh()
+	studio.refresh()
+
+
+func _pick(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var p: Vector2 = (event.position - gallery_layer.size * 0.5) / gallery_layer.size.y * gallery.camera.size / Studio.CELL
+		var col := roundi(p.x / Studio.GALLERY_RATIO) + 2
+		var row := roundi(p.y) + 2
+		var i := row * 5 + col
+		if col in range(5) and row in range(5) and i < gallery.pivot.get_child_count():
+			_select(WORLD, "port/%02d" % i)
+
+
+func _process(_delta: float) -> void:
+	if dirty:
+		_render()
+	if gallery_layer.visible:
+		var span := 5.0 * Studio.CELL * maxf(1.0, Studio.GALLERY_RATIO * gallery_layer.size.y / maxf(1.0, gallery_layer.size.x))
+		if not is_equal_approx(gallery.camera.size, span):
+			gallery.camera.size = span
+			gallery.refresh()
+		var i := gallery.pivot.get_child_count()
+		if i < 25:
+			var p := Seedpath.create(WORLD).child("person", "port/%02d" % i)
+			gallery.add_portrait(faces.generate(p), i)

@@ -1,0 +1,48 @@
+name: Review the workshop
+on:
+    push:
+        branches: [main]
+        paths: ["tools/capture.gd", "examples/**", ".github/workflows/review.yml", "addons/btfaces/**"]
+permissions:
+    contents: read
+jobs:
+    capture:
+        runs-on: ubuntu-latest
+        timeout-minutes: 6
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+            - name: Install the official Godot editor
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  ENGINE: "4.7"
+              run: |
+                  version="$ENGINE"
+                  if [[ "$ENGINE" == *.x ]]; then
+                      minor="${ENGINE%.x}"
+                      version=$(git ls-remote --tags --refs https://github.com/godotengine/godot-builds.git "${minor}*-stable" |
+                          awk -F/ '{print $NF}' | sed -nE 's/^([0-9]+\.[0-9]+(\.[0-9]+)?)-stable$/\1/p' |
+                          awk -F. -v minor="$minor" '$1 "." $2 == minor' | sort -V | tail -1)
+                      test -n "$version"
+                  fi
+                  mkdir "$RUNNER_TEMP/godot"
+                  cd "$RUNNER_TEMP/godot"
+                  asset="Godot_v${version}-stable_linux.x86_64.zip"
+                  gh release download "${version}-stable" --repo godotengine/godot-builds -p "$asset" -p SHA512-SUMS.txt
+                  sha512sum --check --ignore-missing SHA512-SUMS.txt
+                  unzip -q "$asset"
+                  mv "${asset%.zip}" godot
+                  echo "$PWD" >> "$GITHUB_PATH"
+            - name: Render the workshop
+              run: |
+                  python3 tools/setup.py
+                  mkdir -p docs/images
+                  godot --headless --import
+                  LIBGL_ALWAYS_SOFTWARE=1 timeout 120 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --script tools/capture.gd 2>&1 | tee "$RUNNER_TEMP/render.log"
+                  ! grep -Ei 'ERROR:|leaked|resources still in use' "$RUNNER_TEMP/render.log"
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: workshop-previews
+                  path: docs/images/*.jpg
+                  if-no-files-found: error
