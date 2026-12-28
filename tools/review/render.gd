@@ -33,10 +33,10 @@ func inspect(person: Seedpath.Seed, views: Dictionary) -> void:
 		for key in settings.edits:
 			controls.set(key, settings.edits[key])
 		stage.replace_head(generator.generate(person, controls))
-		stage.set_mode(0)
+		stage.set_mode(int(settings.get("mode", 0)))
 		stage.camera.size = settings.height_m
 		stage.pivot.rotation = Vector3(0, settings.yaw, 0)
-		stage.pivot.position = Vector3(0, Studio.CENTER_Y + settings.shift_y, 0)
+		stage.pivot.position = Vector3(settings.get("shift_x", 0), Studio.CENTER_Y + settings.shift_y, 0)
 		stage.light_angle(settings.key_degrees)
 		await shot(view, Vector2i(settings.size[0], settings.size[1]))
 

@@ -57,6 +57,7 @@ func _initialize() -> void:
 		edited.set(key, null)
 		check(faces.get_weights(first, edited) == faces.get_weights(first), "Reset")
 	check(not BTFaces.Model.new().decode(Resource.new()), "Invalid model")
+	_test_traits(faces, first)
 	_test_mesh(faces, first, heads[0])
 	_check_population(faces, root)
 	var asset := FileAccess.open("res://addons/btfaces/data/head.res", FileAccess.READ)
@@ -123,6 +124,14 @@ func _test_mesh(faces: BTFaces, person: Seedpath.Seed, points: PackedVector3Arra
 	check(faces.export_obj(path, person) == OK, "OBJ error")
 	var obj := FileAccess.get_file_as_string(path)
 	check(obj.count("\nv ") == points.size() and obj.contains("USC Institute") and obj.contains("g M_Face"), "OBJ contents")
+	var i := 0
+	for line in obj.split("\n"):
+		if line.begins_with("v "):
+			var v := line.substr(2).split_floats(" ")
+			if Vector3(v[0], v[1], v[2]).distance_to(points[i]) > .000001:
+				check(false, "OBJ vertex %d" % i)
+				break
+			i += 1
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
@@ -155,3 +164,39 @@ func _check_population(faces: BTFaces, people: Seedpath.Seed) -> void:
 					break
 				# Quantized displacement fields leave small cross-responses.
 				check(absf(actual[earlier] - base[earlier]) < .12, earlier + " drift from " + key)
+
+func _test_traits(faces: BTFaces, person: Seedpath.Seed) -> void:
+	var edits := BTFaces.Controls.new()
+	var traits := faces.get_traits(person)
+	var weights := faces.get_weights(person)
+	var current := faces.generate_vertices(person)
+	check(faces.get_traits(null).is_empty(), "Null traits")
+	check(traits == BTFaces.new().get_traits(Seedpath.from_hash(person.hex)), "Trait replay")
+	for key in BTFaces.TRAITS:
+		var bounds: Array = BTFaces.TRAITS[key]
+		for invalid in [NAN, INF, -INF, true, "1"]:
+			edits.set(key, invalid)
+			check(faces.get_traits(person, edits).is_empty() and faces.generate(person, edits) == null, "Invalid " + key)
+		for value in [-500, 0, 500]:
+			edits.set(key, value)
+			var expected := traits.duplicate()
+			expected[key] = clampf(value, bounds[0], bounds[1])
+			check(faces.get_traits(person, edits) == expected, "Trait edit " + key)
+			check(faces.get_weights(person, edits) == weights, "Trait changed weights " + key)
+		edits.set(key, null)
+		check(faces.generate_vertices(person, edits) == current, "Reset " + key)
+	edits.age_years = 35
+	var base := faces._model.vertices(weights)
+	faces._lids.fit(faces._model, base)
+	check(faces.generate_vertices(person, edits) == base, "Age at reference")
+	var last := -INF
+	for years in range(18, 86):
+		edits.age_years = years
+		var points := faces.generate_vertices(person, edits)
+		var cheek := points[1163].z
+		check(cheek >= last and (years == 18 or cheek - last < .00015), "Cheek at age %d" % years)
+		for i in [4841, 21451, 23021]:
+			check(points[i].distance_to(base[i]) < .00002, "Protected landmark %d age %d" % [i, years])
+		last = cheek
+	edits.age_years = traits.age_years
+	check(faces.generate_vertices(person, edits) == current, "Age restored")

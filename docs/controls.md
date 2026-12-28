@@ -36,3 +36,13 @@ In the workshop, a highlighted number marks an edit. Click the number to
 clear that edit or use **Reset all**. A new identity clears the edits. **Previous**
 and **Next** cycle through the 25 port IDs at the current seed. **Random**
 changes the seed. The reference gallery always uses the original world.
+
+## Traits
+
+The **Traits** section follows the 15 anatomy sliders. Use
+`faces.get_traits(person, controls)` for the effective values. Each trait
+has its own range. Read or edit it independently of the base measurements.
+
+- `age_years` accepts fractional years from 18 to 85. At 35 the age offsets
+  are zero. To age someone over time, keep their Seedpath identity and
+  change this property. Their regional aging rates stay the same.

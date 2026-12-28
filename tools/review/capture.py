@@ -37,6 +37,13 @@ def eye_views():
     return views
 
 
+def age_views():
+    return {f"age{years}{suffix}": dict(size=[480, 522], height_m=.32, shift_x=.029,
+                                      shift_y=.033, yaw=-.49, key_degrees=32, mode=mode,
+                                      edits={"age_years": years})
+            for years in (20, 35, 55, 75) for mode, suffix in enumerate(("", "-clay"))}
+
+
 def describe(project, output, label, graphics, diagnostics):
     cast = json.loads((output / "identities.json").read_text())
     if list(cast) != [f"port/{i:02}" for i in range(25)]:
@@ -75,8 +82,11 @@ def main():
     parser.add_argument("--label", required=True)
     parser.add_argument("--source", type=Path, default=ROOT, help="Checkout with Seedpath installed")
     parser.add_argument("--eyes", action="store_true", help="Include paired eye views and lid extremes")
+    parser.add_argument("--ages", action="store_true", help="Compare shaded and clay adult ages")
     args = parser.parse_args()
     diagnostics = eye_views() if args.eyes else {}
+    if args.ages:
+        diagnostics.update(age_views())
     output = args.output.resolve()
     output.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix="btfaces-render-") as tmp:

@@ -5,6 +5,8 @@ extends RefCounted
 
 const Surfaces := preload("internal/surfaces.gd")
 const Model := preload("internal/model.gd")
+const Aging := preload("internal/aging.gd")
+const TRAITS := {"age_years": [18.0, 85.0]}
 const Lids := preload("internal/lids.gd")
 const VERTICES := Model.COUNT
 const CONTROLS := [
@@ -28,6 +30,7 @@ const CONTRAST := {
 }
 
 static var _model: Model
+static var _aging: Aging
 static var _lids: Lids
 static var _surfaces: Surfaces
 
@@ -49,6 +52,7 @@ class Controls extends RefCounted:
 	var mouth: Variant = null
 	var lips: Variant = null
 	var lip_gap: Variant = null
+	var age_years: Variant = null
 
 
 func _init() -> void:
@@ -67,22 +71,40 @@ func _sample(channel: Seedpath.Seed) -> float:
 	return sqrt(-2.0 * log(a)) * cos(TAU * b)
 
 
+func _valid(person: Seedpath.Seed, controls: Controls) -> bool:
+	if person == null or _model == null:
+		return false
+	if controls != null:
+		for key in CONTROLS + TRAITS.keys():
+			var value: Variant = controls.get(key)
+			if value != null and (typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(value)):
+				return false
+	return true
+
+
+## Effective traits are independent of the 35 base weights.
+func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
+	if not _valid(person, controls):
+		return {}
+	var age := person.child("face", "age", "years").random()
+	var traits := {"age_years": 18.0 + 67.0 * age.uint32() / 4294967296.0}
+	if controls != null:
+		for key in TRAITS:
+			if controls.get(key) != null:
+				traits[key] = clampf(controls.get(key), TRAITS[key][0], TRAITS[key][1])
+	return traits
+
+
 ## Optional controls range from -2.1 to 2.1. Bounded controls target a
 ## position within their measurement range. Others set a conditional weight.
 func get_weights(person: Seedpath.Seed, controls: Controls = null) -> PackedFloat32Array:
-	if _model == null:
+	if not _valid(person, controls):
 		return PackedFloat32Array()
 	var edits := {}
 	if controls != null:
 		for key in CONTROLS:
-			var value: Variant = controls.get(key)
-			if value == null:
-				continue
-			if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(value):
-				return PackedFloat32Array()
-			edits[key] = value
-	if person == null:
-		return PackedFloat32Array()
+			if controls.get(key) != null:
+				edits[key] = controls.get(key)
 	var face := person.child("face")
 	var anatomy := face.child("anatomy")
 	var detail := face.child("detail")
@@ -146,7 +168,9 @@ func generate_vertices(person: Seedpath.Seed, controls: Controls = null) -> Pack
 		return PackedVector3Array()
 	if _lids == null:
 		_lids = Lids.new(_model)
+		_aging = Aging.new(_model.rest)
 	var points := _model.vertices(weights)
+	_aging.apply(points, person.child("face", "age"), get_traits(person, controls).age_years)
 	_lids.fit(_model, points)
 	return points
 

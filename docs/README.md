@@ -4,7 +4,7 @@
 - [Add-on quick start](../addons/btfaces/README.md)
 - [Public API and ownership](../spec/API.md)
 - [Determinism and geometry contract](../spec/BEHAVIOR.md)
-- [Anatomical controls](controls.md)
+- [Anatomical controls and traits](controls.md)
 - [Architecture and performance](architecture.md)
 - [Model sources and reconstruction](model.md)
 - [Render and measure the reference cast](comparisons.md)

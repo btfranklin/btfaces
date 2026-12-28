@@ -69,3 +69,10 @@ graphics synchronization contribute to the result.
 ```sh
 godot --audio-driver Dummy --disable-vsync --resolution 96x96 --script tools/review/frames.gd
 ```
+
+## Adult ages
+
+Use `--ages` on a checkout with age controls. The extra shaded and clay
+views render each person at 20, 35, 55 and 75. These closer crops use a
+fixed 0.32 m span. Inspect both 25-row sheets and the individual PNGs.
+The capture also records resolved defaults in `traits.json`.

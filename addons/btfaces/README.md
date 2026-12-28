@@ -14,6 +14,7 @@ extends Node3D
 func _ready() -> void:
     var person := Seedpath.create(2857927792).child("person", "port/08")
     var controls := BTFaces.Controls.new()
+    controls.age_years = 54
     controls.jaw = 1.2
     controls.nose_tip = -0.4
     var head := BTFaces.new().generate(person, controls)
@@ -21,7 +22,11 @@ func _ready() -> void:
         add_child(head)
 ```
 
-Omit controls to use the generated defaults. Coordinates are meters, with +Y
+Omit controls to use the generated defaults. Read effective adult age
+(18–85 years) with `BTFaces.new().get_traits(person, controls).age_years`.
+Age 35 preserves the original soft tissue shape.
+
+Coordinates are meters, with +Y
 up and the nose toward -Z. Call `generate_mesh` to cache an ArrayMesh, or
 `generate_vertices` for 24,591 original-order positions. Generation runs on
 the calling thread. Build once per identity and reuse.

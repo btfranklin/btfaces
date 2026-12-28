@@ -12,7 +12,8 @@ main thread. The shared model initializes on first use.
 | `generate_mesh(person, controls)` | An indexed ArrayMesh with five material slots |
 | `generate_vertices(person, controls)` | PackedVector3Array in source order, in meters |
 | `get_weights(person, controls)` | PackedFloat32Array of 15 conditional and 20 detail coefficients |
-| `get_control_values(person, controls)` | Dictionary of effective slider positions by control name |
+| `get_control_values(person, controls)` | Dictionary of 15 effective anatomical slider positions |
+| `get_traits(person, controls)` | Dictionary of resolved traits including unedited defaults |
 | `export_obj(path, person, controls)` | Godot Error, with OK on success |
 
 Nodes belong to the caller. Add the node to the tree or free it. Meshes,
@@ -34,10 +35,12 @@ Use `generate_vertices` for the original vertex order.
 
 ## Edits and invalid input
 
-Use the [15 named properties](../docs/controls.md) on `BTFaces.Controls.new()`.
+Use the [anatomy and trait properties](../docs/controls.md) on `BTFaces.Controls.new()`.
 Godot scalar floats cannot represent an unset value. Each property is a
-nullable Variant that accepts finite integers or floats. Values clamp to
-[-2.1, 2.1]. Assign null to remove an edit. Zero explicitly targets the center.
+nullable Variant that accepts finite integers or floats. Anatomy clamps to
+[-2.1, 2.1]. The trait `age_years` clamps to 18–85. Assign null to
+remove an edit. Zero explicitly requests a value and is subject to clamping.
+Traits leave weights and anatomical slider readback unchanged.
 A missing person or invalid edit returns an empty array or dictionary, null
 for a node or mesh, or ERR_INVALID_PARAMETER for OBJ. Invalid model data
 raises a Godot error during initialization and generation returns no result.

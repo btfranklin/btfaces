@@ -42,3 +42,9 @@ without moving the globes. The same correction reaches OBJ, raw positions
 and the indexed mesh. This changes eyelid geometry on existing identities
 without changing their weights. [Contact tests](../tests/eyes.gd) check
 the central rim separately from the intentional overlap at the corners.
+
+Age is uniform over [18, 85) from `face/age/years`. Keys `cheeks`, `eyes`
+and `lower` under `face/age` give independent rates from 0.75 to 1.25.
+Each uses one unsigned 32-bit draw divided by 2³². The age offsets apply
+after the base shape and before the final lid fit. Existing seeds acquire
+a generated age. An explicit 35 reproduces the shape before aging.

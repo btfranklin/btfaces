@@ -59,3 +59,15 @@ where the rim turns beyond the projected globe. The inner edge continues
 behind the surface. UV2 carries the wet edge and tear duct masks. The
 eye shader filters fine iris detail as it shrinks and uses scene lights
 for highlights.
+
+## Adult aging
+
+The [age masks](../addons/btfaces/internal/aging.gd) use millimeters on
+the centered reference head. Cache three sparse displacement fields once.
+Each uses a smooth 18–85 year progression centered at 35. Eye changes
+start earlier and the jaw and throat change later. The signed offsets
+reduce temple and cheek volume, lower the cheek pad, deepen its boundary,
+shape the upper lid and under-eye trough, thin the lips and soften the jaw.
+The masks fade before the neck join and protect the nose tip, inner mouth
+and lid margins. These are artistic approximations. The ICT basis supplies
+identity variation without longitudinal observations of aging.

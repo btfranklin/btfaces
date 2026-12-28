@@ -9,7 +9,8 @@ const MUTED := Color("acb8ca")
 const TEAL := Color("80dfc6")
 const LABELS := ["Face width", "Face length", "Jaw width", "Chin", "Cheeks",
 	"Eye spacing", "Opening", "Tilt", "Brow", "Nose length", "Nose width",
-	"Nose tip", "Mouth width", "Lip height", "Lip gap"]
+	"Nose tip", "Mouth width", "Lip height", "Lip gap", "Age (years)"]
+var keys := BTFaces.CONTROLS + BTFaces.TRAITS.keys()
 
 var studio := Studio.new()
 var gallery := Studio.new(true)
@@ -195,14 +196,15 @@ func _controls(column: VBoxContainer) -> void:
 	list.size_flags_horizontal = SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 8)
 	scroll.add_child(list)
-	for i in BTFaces.CONTROLS.size():
-		if i in [0, 5, 9, 12]:
-			_label(list, {0:"STRUCTURE",5:"EYES",9:"NOSE",12:"MOUTH"}[i], 12, TEAL)
+	for i in keys.size():
+		if i in [0, 5, 9, 12, 15]:
+			_label(list, {0:"STRUCTURE",5:"EYES",9:"NOSE",12:"MOUTH",15:"TRAITS"}[i], 12, TEAL)
 		var row := _row(list)
 		_label(row, LABELS[i], 14).custom_minimum_size.x = 92
 		var slider := HSlider.new()
-		slider.min_value = -2.1
-		slider.max_value = 2.1
+		var bounds: Array = BTFaces.TRAITS.get(keys[i], [-2.1, 2.1])
+		slider.min_value = bounds[0]
+		slider.max_value = bounds[1]
 		slider.step = 0.01
 		slider.size_flags_horizontal = SIZE_EXPAND_FILL
 		slider.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -250,12 +252,12 @@ func _clear() -> void:
 
 
 func _edit(value: float, i: int) -> void:
-	edits.set(BTFaces.CONTROLS[i], value)
+	edits.set(keys[i], value)
 	dirty = true
 
 
 func _restore(i: int) -> void:
-	edits.set(BTFaces.CONTROLS[i], null)
+	edits.set(keys[i], null)
 	_render()
 
 
@@ -269,15 +271,16 @@ func _render() -> void:
 	var ms := (Time.get_ticks_usec() - start) / 1000.0
 	studio.replace_head(head)
 	var positions := faces.get_control_values(person, edits)
+	positions.merge(faces.get_traits(person, edits))
 	var snippet := "var faces := BTFaces.new()\nvar person := Seedpath.create(%d).child(\"person\", %s)\n" % [world, JSON.stringify(identity)]
 	snippet += "var controls := BTFaces.Controls.new()\n"
-	for i in BTFaces.CONTROLS.size():
-		var key: String = BTFaces.CONTROLS[i]
+	for i in keys.size():
+		var key: String = keys[i]
 		var changed: bool = edits.get(key) != null
 		if changed:
 			snippet += "controls.%s = %.2f\n" % [key, edits.get(key)]
 		slider_list[i].set_value_no_signal(positions[key])
-		readouts[i].text = "%+.2f" % positions[key]
+		readouts[i].text = ("%.2f" if key in BTFaces.TRAITS else "%+.2f") % positions[key]
 		readouts[i].add_theme_color_override("font_color", TEAL if changed else MUTED)
 	code.text = snippet + "add_child(faces.generate(person, controls))"
 	status.text = "%.1f ms   /   %d vertices\n%d triangles" % [ms, BTFaces.VERTICES, studio.original.get_faces().size()/3]

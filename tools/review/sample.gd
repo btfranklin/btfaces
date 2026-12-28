@@ -8,6 +8,7 @@ func _initialize() -> void:
 	var people := Seedpath.create(2857927792).child("person")
 	var values := []
 	var weights := []
+	var traits := {}
 	var ids := {}
 	var vertices := FileAccess.open(out.path_join("vertices.bin"), FileAccess.WRITE)
 	var neutral := FileAccess.open(out.path_join("reference.bin"), FileAccess.WRITE)
@@ -20,11 +21,13 @@ func _initialize() -> void:
 		var points := generator.generate_vertices(person)
 		assert(points.size() == 24591)
 		vertices.store_buffer(points.to_byte_array())
+		if generator.has_method("get_traits"):
+			traits[id] = generator.call("get_traits", person)
 		values.append(generator.get_control_values(person))
 		if i < 25:
 			ids[id] = person.hex
 			weights.append(Array(generator.get_weights(person)))
-	for item in [["identities", ids], ["values", values], ["weights", weights]]:
+	for item in [["traits", traits], ["identities", ids], ["values", values], ["weights", weights]]:
 		var file := FileAccess.open(out.path_join(item[0] + ".json"), FileAccess.WRITE)
 		file.store_line(JSON.stringify(item[1], "", true, true))
 	print("Sampled 125 heads")

@@ -3,7 +3,13 @@ extends Node3D
 
 func _ready() -> void:
 	var person := Seedpath.create(42).child("person", "captain")
-	var head := BTFaces.new().generate(person)
+	var faces := BTFaces.new()
+	var edits := BTFaces.Controls.new()
+	edits.age_years = 73
+	if faces.get_traits(person, edits).age_years != 73:
+		get_tree().quit(1)
+		return
+	var head := faces.generate(person, edits)
 	if not head:
 		get_tree().quit(1)
 		return

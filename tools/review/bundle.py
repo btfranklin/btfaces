@@ -157,6 +157,23 @@ def closest(root, stages):
     return sheets
 
 
+def progression(root, stage, name, views, captions, width=240):
+    """One row per ID, with consistent column labels across the cast."""
+    w, h = stage["views"][views[0]]
+    height = round(width * h / w)
+    sheet = Image.new("RGB", (94 + len(views) * (width + 6), 56 + 25 * (height + 6)), PAPER)
+    for col, (view, caption) in enumerate(zip(views, captions, strict=True)):
+        x = 88 + col * (width + 6)
+        label(sheet, (x, 14), caption, 17, MINT)
+        for row, filename in enumerate(CAST):
+            y = 50 + row * (height + 6)
+            if not col:
+                label(sheet, (12, y + height // 2), f"port/{row:02}")
+            photo(sheet, root / stage["folder"] / view / filename, x, y, width)
+    sheet.save(root / name)
+    return name
+
+
 def build(root, sources):
     baseline = json.loads((sources[0] / "manifest.json").read_text())
     stages = [stage(src, root / f"stage-{i:02}", baseline) for i, src in enumerate(sources)]
@@ -168,6 +185,13 @@ def build(root, sources):
         grid(root, stages[-2:], view, root / name)
         sheets.append(name)
     sheets.extend(closest(root, stages[-2:]))
+    candidate = stages[-1]
+    if "age20" in candidate["views"]:
+        for suffix in ("", "-clay"):
+            ages = (20, 35, 55, 75)
+            sheets.append(progression(root, candidate, f"ages{suffix}.png",
+                                      [f"age{age}{suffix}" for age in ages],
+                                      [f"{age} years{suffix.replace('-', ' / ')}" for age in ages]))
     data = {"stages": stages, "sheets": sheets}
     template = (HERE / "viewer.html").read_text(encoding="utf-8")
     # Embed the list so a browser opening file:// never needs a fetch or server.

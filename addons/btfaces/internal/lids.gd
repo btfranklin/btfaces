@@ -20,9 +20,7 @@ var factors := PackedVector2Array()
 var moisture := {}
 
 func _init(model) -> void:
-	var weights := PackedFloat32Array()
-	weights.resize(model.fields.size())
-	var neutral: PackedVector3Array = model.vertices(weights)
+	var neutral: PackedVector3Array = model.rest
 	for start in START:
 		centers.append(model._eye(neutral, start))
 	# Both assemblies translate rigidly. Index the actual front surface

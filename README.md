@@ -7,7 +7,7 @@
 
 BTFaces generates neutral human heads in **Godot 4.7 or later**. Give it a
 [Seedpath](https://github.com/btfranklin/seedpath) identity, then keep the generated
-features or adjust any of 15 anatomical controls. Every head has 24,591 vertices
+features, set adult age or adjust any of 15 anatomical controls. Every head has 24,591 vertices
 and 48,836 triangles. The runtime uses GDScript and a Godot shaders for eyes and skin.
 
 ## Try the workshop
@@ -54,6 +54,7 @@ the origin sees the front. For an edited head, pass an optional controls object.
 
 ```gdscript
 var controls := BTFaces.Controls.new()
+controls.age_years = 54
 controls.jaw = 1.2
 controls.nose_tip = -0.4
 var mesh := faces.generate_mesh(person, controls)

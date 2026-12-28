@@ -9,6 +9,7 @@ const CHECKSUMS := {
 	"landmarks": "450d8e735d85be87409a5270121a7989928a3e5d7b0de7c44ef9b80949918c81",
 }
 var reference: PackedVector3Array
+var rest: PackedVector3Array
 var fields: Array[PackedVector3Array] = []
 var responses: Dictionary
 var faces: String
@@ -44,6 +45,7 @@ func decode(data: Resource) -> bool:
 			field[j] = Vector3(packed[offset] - 128, packed[offset + 1] - 128, packed[offset + 2] - 128) * scale
 			offset += 3
 		fields.append(field)
+	rest = _center(reference.duplicate())
 	return true
 
 
@@ -54,6 +56,10 @@ func vertices(weights: PackedFloat32Array) -> PackedVector3Array:
 		var scale := weights[i]
 		for j in COUNT:
 			points[j] += field[j] * scale
+	return _center(points)
+
+
+func _center(points: PackedVector3Array) -> PackedVector3Array:
 	var center := (_eye(points, 21451) + _eye(points, 23021)) * 0.5
 	# A half turn about Y keeps handedness and turns the nose toward -Z.
 	for j in COUNT:
