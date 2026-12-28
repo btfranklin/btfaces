@@ -27,7 +27,8 @@ head.set_surface_override_material(skin, my_material)
 
 The other surface names are `Mouth`, `Teeth`, `Eyes` and `Irises`. Set the
 `iris` shader parameter on both eye materials for a consistent tint.
-The skin uses vertex colors. Eye UVs are local iris coordinates. There is
+The skin uses vertex colors and UV2 for lid moisture and tear duct masks.
+Eye UVs are local iris coordinates. There is
 no general-purpose skin unwrap. Surface arrays index their own vertices.
 Use `generate_vertices` for the original vertex order.
 

@@ -51,3 +51,21 @@ nearest match, the five closest pairs and slider limit counts. The optional
 the individuality experiment. Omit it when testing effects that should
 leave shape unchanged. These measures differ from the unaligned distance
 from one head in the runtime test. They do not predict recognition.
+
+## Eyes and rendering cost
+
+Add `--eyes` to both capture commands to render the eye strip under left
+and right key lights from three angles. Two additional views test narrow
+and wide openings with opposite tilt edits. Each crop is a new 960 × 336
+render at a fixed camera height of 44 mm. Only the diagnostic views use
+edits. The manifest lists them.
+
+Run the following on the same display, using the same editor and renderer
+for each checkout. Compare the median wall time between completed draws
+for one head and a 25-person gallery. The fixed viewport is 800 × 870.
+The script skips five warm-up draws and measures 12 more. Host work and
+graphics synchronization contribute to the result.
+
+```sh
+godot --audio-driver Dummy --disable-vsync --resolution 96x96 --script tools/review/frames.gd
+```

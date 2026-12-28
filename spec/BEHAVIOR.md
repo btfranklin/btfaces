@@ -35,3 +35,10 @@ beginning at `port/00`. The suite checks the current coefficients, model byte
 digests and face variation. For the extraction, the
 [full vertex comparison](https://github.com/btfranklin/btfaces/actions/runs/52158661741)
 measured zero maximum displacement over 614,775 points.
+
+The generated iris tint uses `person.child("face", "eyes", "iris")`.
+After the base weights are applied, the lid fit changes nearby skin depth
+without moving the globes. The same correction reaches OBJ, raw positions
+and the indexed mesh. This changes eyelid geometry on existing identities
+without changing their weights. [Contact tests](../tests/eyes.gd) check
+the central rim separately from the intentional overlap at the corners.

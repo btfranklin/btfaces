@@ -24,7 +24,20 @@ def fingerprint(root):
     return sha256("".join(f"{p.relative_to(root)} {digest(p)}\n" for p in files).encode()).hexdigest()
 
 
-def describe(project, output, label, graphics):
+def eye_views():
+    def crop(yaw, key, **edits):
+        return dict(size=[960, 336], height_m=.044, shift_y=-.026, yaw=yaw,
+                    key_degrees=key, edits=edits)
+
+    views = {f"eyes-{view}-key-{side}": crop(yaw, key)
+             for view, yaw in (("front", 0), ("left", -.49), ("right", .49))
+             for side, key in (("left", -42), ("right", 42))}
+    views["eyes-narrow"] = crop(0, 32, opening=-2.1, tilt=-2.1)
+    views["eyes-wide"] = crop(0, 32, opening=2.1, tilt=2.1)
+    return views
+
+
+def describe(project, output, label, graphics, diagnostics):
     cast = json.loads((output / "identities.json").read_text())
     if list(cast) != [f"port/{i:02}" for i in range(25)]:
         raise ValueError("Incomplete reference cast")
@@ -39,9 +52,12 @@ def describe(project, output, label, graphics):
         rig=dict(studio=digest(project / "examples/face_workshop/studio.gd"),
                  background="232d3a", height_m=0.42, yaw=[0, -0.49, -1.57079633],
                  msaa=2, key_degrees=32, shift_x=[0,.029,.062], shift_y=.046),
-        world=2857927792, identities=cast, edits={},
+        world=2857927792, identities=cast, edits={}, diagnostics=diagnostics,
         frames={str(p.relative_to(output)): digest(p) for p in sorted(output.glob("*/*.png"))},
     )
+    for view in diagnostics:
+        if any(f"{view}/port-{i:02}.png" not in manifest["frames"] for i in range(25)):
+            raise ValueError(f"Incomplete diagnostic {view}")
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
@@ -58,7 +74,9 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--label", required=True)
     parser.add_argument("--source", type=Path, default=ROOT, help="Checkout with Seedpath installed")
+    parser.add_argument("--eyes", action="store_true", help="Include paired eye views and lid extremes")
     args = parser.parse_args()
+    diagnostics = eye_views() if args.eyes else {}
     output = args.output.resolve()
     output.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix="btfaces-render-") as tmp:
@@ -72,11 +90,11 @@ def main():
         run(project, "--headless", "--import")
         run(project, "--headless", "--script", "sample.gd", "--", str(output))
         graphics = run(project, "--audio-driver", "Dummy", "--resolution", "96x96",
-                       "--script", "render.gd", "--", str(output))
+                       "--script", "render.gd", "--", str(output), json.dumps(diagnostics))
         print(graphics)
         if graphics.count("Captured port/") != 25:
             raise SystemExit("Incomplete render")
-        describe(project, output, args.label, graphics)
+        describe(project, output, args.label, graphics, diagnostics)
 
 
 if __name__ == "__main__":

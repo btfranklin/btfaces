@@ -87,6 +87,7 @@ def main():
         )
         godot(project, "--import")
         print(godot(project, "--script", "res://tests/run.gd", marker="BTFaces tests passed"))
+        print(godot(project, "--script", "res://tests/eyes.gd", marker="Eye contact passed"))
         godot(project, "--script", "res://tests/workshop.gd", marker="Workshop checks passed")
         archive = build_zip(project, work, args.tag)
         verify_install(archive, work)

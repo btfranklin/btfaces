@@ -26,9 +26,25 @@ func shot(view: String, size: Vector2i) -> void:
 		push_error("Failed to capture ", view, " ", index)
 		quit(1)
 
+func inspect(person: Seedpath.Seed, views: Dictionary) -> void:
+	for view in views:
+		var settings: Dictionary = views[view]
+		var controls := BTFaces.Controls.new()
+		for key in settings.edits:
+			controls.set(key, settings.edits[key])
+		stage.replace_head(generator.generate(person, controls))
+		stage.set_mode(0)
+		stage.camera.size = settings.height_m
+		stage.pivot.rotation = Vector3(0, settings.yaw, 0)
+		stage.pivot.position = Vector3(0, Studio.CENTER_Y + settings.shift_y, 0)
+		stage.light_angle(settings.key_degrees)
+		await shot(view, Vector2i(settings.size[0], settings.size[1]))
+
+
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
 	out = args[0]
+	var diagnostics: Dictionary = JSON.parse_string(args[1]) if args.size() > 1 else {}
 	stage = Studio.new()
 	stage.stretch = false
 	stage.viewport.transparent_bg = false
@@ -39,6 +55,7 @@ func run() -> void:
 	for i in 25:
 		index = i
 		var person := people.child("port/%02d" % i)
+		stage.light_angle(32)
 		stage.replace_head(generator.generate(person))
 		for view in VIEWS:
 			var settings: Array = VIEWS[view]
@@ -47,6 +64,7 @@ func run() -> void:
 			stage.pivot.position = Vector3([0.0, .029, .062][settings[1]], Studio.CENTER_Y + .046, 0)
 			stage.set_mode(settings[2])
 			await shot(view, settings[0])
+		await inspect(person, diagnostics)
 		print("Captured port/%02d" % i)
 	stage.queue_free()
 	await process_frame

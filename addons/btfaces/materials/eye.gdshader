@@ -1,16 +1,28 @@
 shader_type spatial;
 
+// Both slots use the same projected coordinates, in iris radii.
 uniform vec3 iris : source_color = vec3(0.36, 0.245, 0.16);
 
 void fragment() {
-	// UV is the projection of the original eye measured in iris radii.
-	float r = length(UV);
-	float angle = atan(UV.y, UV.x + 0.000001);
-	float fibers = sin(63.0 * angle + sin(12.0 * angle) * 4.0 + r);
-	vec3 pigment = iris * (0.9 + 0.18 * fibers + 0.18 * cos(angle * 103.0));
-	pigment *= 1.0 - 0.7 * smoothstep(0.78, 0.98, r);
-	pigment = mix(vec3(0.004), pigment, smoothstep(0.38, 0.43, r));
-	ALBEDO = mix(pigment, vec3(0.74, 0.685, 0.62), smoothstep(0.99, 1.04, r));
-	ROUGHNESS = 0.2;
-	SPECULAR = 0.36;
+	float radius = length(UV);
+	float pixel = max(fwidth(radius), 0.002);
+	float iris_mask = 1.0 - smoothstep(0.96 - pixel, 1.04 + pixel, radius);
+	// Parallax inside the cornea. The limbus stays attached to its rim.
+	vec2 p = UV - VIEW.xy * 0.12 * max(0.0, 1.0 - radius);
+	float r = length(p);
+	float angle = atan(p.y, p.x + 0.00001);
+	float fine = 1.0 - smoothstep(0.025, 0.13, pixel);
+	float fiber = sin(angle * 46.0 + sin(angle * 13.0) * 3.0 + 4.0 * r);
+	float rays = sin(angle * 102.0 + fiber * 2.0);
+	vec3 pigment = iris * (1.05 + fine * (0.19 * fiber + 0.10 * rays));
+	pigment *= 1.0 - 0.66 * smoothstep(0.75, 1.01, radius);
+	pigment = mix(vec3(0.018, 0.012, 0.011), pigment, smoothstep(0.38 - pixel, 0.42 + pixel, r));
+	float edge = smoothstep(1.25, 2.35, abs(UV.x));
+	vec3 white = mix(vec3(0.68, 0.655, 0.605), vec3(0.58, 0.36, 0.31), edge);
+	// The upper lid shades the eye. Only the scene lights supply highlights.
+	float shade = 1.0 - 0.48 * smoothstep(-0.12, 0.90, UV.y);
+	shade *= 1.0 - 0.21 * smoothstep(0.9, 2.15, abs(UV.x));
+	ALBEDO = mix(white, pigment, iris_mask) * shade;
+	ROUGHNESS = mix(0.27, 0.16, iris_mask) + 0.13 * (1.0 - fine);
+	SPECULAR = 0.53;
 }

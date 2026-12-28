@@ -42,3 +42,20 @@ identity and edits and assign it to as many MeshInstance3D nodes as needed.
 Use per-node overrides for material differences. Release unused cached
 meshes by dropping references. Store the seed and controls for a compact
 save. For numerical work use raw positions to skip normals and materials.
+
+## Lid contact
+
+The [lid fitter](../addons/btfaces/internal/lids.gd) projects a 46-point
+rim on each side onto the actual sclera and iris triangles. One shared
+triangle mesh in millimeters avoids losing hits on tiny triangles. The
+centers follow the rigid eye assemblies. Each reference skin vertex within
+6 mm of a rim binds to its nearest segment. Its two endpoint corrections
+blend along the edge and fall off toward the surrounding skin.
+
+Only depth changes. At the center, the outer edge sits 1.05 mm ahead of
+the upper globe surface and 0.65 mm ahead of the lower surface. Limit
+movement to 2.5 mm out or 3.5 mm in. Fade the fit toward the corners
+where the rim turns beyond the projected globe. The inner edge continues
+behind the surface. UV2 carries the wet edge and tear duct masks. The
+eye shader filters fine iris detail as it shrinks and uses scene lights
+for highlights.

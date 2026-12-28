@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Model := preload("model.gd")
+const SkinShader := preload("../materials/skin.gdshader")
 const Eye := preload("../materials/eye.gdshader")
 const GROUPS := {
 	"M_Face": 0, "M_BackHead": 0, "M_GumsTongue": 1, "M_Teeth": 2,
@@ -14,6 +15,7 @@ class Surface:
 	var indices := PackedInt32Array()
 	var colors := PackedColorArray()
 	var uv := PackedVector2Array()
+	var moisture := PackedVector2Array()
 
 	func arrays(points: PackedVector3Array) -> Array:
 		var vertices := PackedVector3Array()
@@ -38,6 +40,8 @@ class Surface:
 		result[Mesh.ARRAY_INDEX] = indices
 		if not colors.is_empty():
 			result[Mesh.ARRAY_COLOR] = colors
+		if not moisture.is_empty():
+			result[Mesh.ARRAY_TEX_UV2] = moisture
 		if not uv.is_empty():
 			result[Mesh.ARRAY_TEX_UV] = uv
 		return result
@@ -46,7 +50,7 @@ class Surface:
 var surfaces: Array[Surface] = []
 
 
-func _init(model: Model) -> void:
+func _init(model: Model, lids) -> void:
 	var lookup := []
 	for name in NAMES:
 		surfaces.append(Surface.new())
@@ -72,6 +76,7 @@ func _init(model: Model) -> void:
 	var left := model._eye(model.reference, 21451)
 	var right := model._eye(model.reference, 23021)
 	for i in surfaces[0].source:
+		surfaces[0].moisture.append(lids.moisture.get(i, Vector2.ZERO))
 		surfaces[0].colors.append(_pigment(model.reference[i] - (left + right) * 0.5))
 	for surface in [surfaces[3], surfaces[4]]:
 		for i in surface.source:
@@ -94,23 +99,26 @@ func _pigment(p: Vector3) -> Color:
 	return skin.lerp(Color("ad5252"), tint)
 
 
-func _material(i: int) -> Material:
+func _material(i: int, iris: Color) -> Material:
+	if i == 0:
+		var skin := ShaderMaterial.new()
+		skin.shader = SkinShader
+		return skin
 	if i >= 3:
 		var eye := ShaderMaterial.new()
 		eye.shader = Eye
+		eye.set_shader_parameter("iris", iris)
 		return eye
 	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = i == 0
-	mat.vertex_color_is_srgb = true
 	mat.albedo_color = [Color.WHITE, Color("803339"), Color("e8decd")][i]
 	mat.roughness = 0.49 if i == 2 else 0.78
 	return mat
 
 
-func build(points: PackedVector3Array) -> ArrayMesh:
+func build(points: PackedVector3Array, iris: Color) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	for i in surfaces.size():
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surfaces[i].arrays(points))
 		mesh.surface_set_name(i, NAMES[i])
-		mesh.surface_set_material(i, _material(i))
+		mesh.surface_set_material(i, _material(i, iris))
 	return mesh
