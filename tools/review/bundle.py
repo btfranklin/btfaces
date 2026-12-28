@@ -225,8 +225,13 @@ def build(root, sources):
         sheets.append(progression(root, candidate, "features.png",
                                   ["detail-lid", "detail-cheek", "detail-nose", "detail-lips"],
                                   ["Eyelid", "Cheek", "Nose", "Lips"]))
-        if len(stages) == 6:
-            sheets.extend(history(root, stages))
+    if "rim-front-both" in candidate["views"]:
+        for angle in ("front", "side"):
+            sheets.append(progression(root, candidate, f"brows-{angle}.png",
+                                      [f"rim-{angle}-{part}" for part in ("brows", "lashes", "both")],
+                                      ["Brows", "Lashes", "Both"], width=350))
+    if len(stages) == 6:
+        sheets.extend(history(root, stages))
     data = {"stages": stages, "sheets": sheets}
     template = (HERE / "viewer.html").read_text(encoding="utf-8")
     # Embed the list so a browser opening file:// never needs a fetch or server.

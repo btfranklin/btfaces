@@ -51,6 +51,21 @@ func displacement(person: Seedpath.Seed, controls: BTFaces.Controls, factor: flo
 	stage.subject.mesh = mesh
 
 
+# The same harness must also run against the unmodified baseline add-on.
+func portrait(person: Seedpath.Seed, controls: BTFaces.Controls = null) -> MeshInstance3D:
+	if generator.has_method("generate_portrait"):
+		return generator.call("generate_portrait", person, controls)
+	return generator.generate(person, controls)
+
+
+func present(mode: int, hidden: Array = []) -> void:
+	stage.set_mode(mode)
+	if stage.subject.has_method("set_grooming"):
+		stage.subject.call("set_grooming", mode == 0)
+		for layer in ["brows", "lashes"]:
+			stage.subject.call("set_layer", layer, not hidden.has(layer))
+
+
 func inspect(person: Seedpath.Seed, views: Dictionary) -> void:
 	var previous: Variant = null
 	for view in views:
@@ -59,9 +74,9 @@ func inspect(person: Seedpath.Seed, views: Dictionary) -> void:
 		for key in settings.edits:
 			controls.set(key, settings.edits[key])
 		if previous != settings.edits or settings.has("magnification"):
-			stage.replace_head(generator.generate(person, controls))
+			stage.replace_head(portrait(person, controls))
 		previous = settings.edits
-		stage.set_mode(int(settings.get("mode", 0)))
+		present(int(settings.get("mode", 0)), settings.get("hidden", []))
 		if settings.has("magnification"):
 			displacement(person, controls, settings.magnification)
 		stage.camera.size = settings.height_m
@@ -84,6 +99,7 @@ func run() -> void:
 	stage.camera.environment.background_color = Color("232d3a")
 	root.add_child(stage)
 	await process_frame
+	print("Construction ", "generate_portrait" if generator.has_method("generate_portrait") else "generate")
 	var people := Seedpath.create(2857927792).child("person")
 	for i in 25:
 		index = i
@@ -92,13 +108,13 @@ func run() -> void:
 		stage.key_light.light_energy = 1.28
 		stage.camera.environment.ambient_light_energy = .38
 		stage.light_angle(32)
-		stage.replace_head(generator.generate(person))
+		stage.replace_head(portrait(person))
 		for view in VIEWS:
 			var settings: Array = VIEWS[view]
 			stage.orient(settings[1], true)
 			# Fixed offsets keep the longest neck and the back of the head in frame.
 			stage.pivot.position = Vector3([0.0, .029, .062][settings[1]], Studio.CENTER_Y + .046, 0)
-			stage.set_mode(settings[2])
+			present(settings[2])
 			await shot(view, settings[0])
 		await inspect(person, diagnostics)
 		print("Captured port/%02d" % i)

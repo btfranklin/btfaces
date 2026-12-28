@@ -7,7 +7,12 @@ const Surfaces := preload("internal/surfaces.gd")
 const Model := preload("internal/model.gd")
 const Asymmetry := preload("internal/asymmetry.gd")
 const Aging := preload("internal/aging.gd")
-const TRAITS := {"age_years": [18.0, 85.0], "asymmetry": [0.0, 1.0], "skin_tone": [0.0, 1.0]}
+const Groom := preload("internal/groom.gd")
+const Portrait := preload("portrait.gd")
+const TRAITS := {
+	"age_years": [18.0, 85.0], "asymmetry": [0.0, 1.0], "skin_tone": [0.0, 1.0],
+	"brow_density": [0.0, 1.0], "brow_arch": [0.0, 1.0], "lash_length": [0.0, 1.0],
+}
 const Lids := preload("internal/lids.gd")
 const VERTICES := Model.COUNT
 const CONTROLS := [
@@ -35,6 +40,7 @@ static var _asymmetry: Asymmetry
 static var _aging: Aging
 static var _lids: Lids
 static var _surfaces: Surfaces
+static var _groom: Groom
 
 
 ## Leave a value null for its seeded default. Zero is an explicit edit.
@@ -57,6 +63,9 @@ class Controls extends RefCounted:
 	var age_years: Variant = null
 	var asymmetry: Variant = null
 	var skin_tone: Variant = null
+	var brow_density: Variant = null
+	var brow_arch: Variant = null
+	var lash_length: Variant = null
 
 
 func _init() -> void:
@@ -86,6 +95,10 @@ func _valid(person: Seedpath.Seed, controls: Controls) -> bool:
 	return true
 
 
+static func _unit(channel: Seedpath.Seed, key: String) -> float:
+	return channel.child(key).random().uint32() / 4294967296.0
+
+
 ## Effective traits are independent of the 35 base weights.
 func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 	if not _valid(person, controls):
@@ -93,7 +106,12 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 	var age := person.child("face", "age", "years").random()
 	var strength := person.child("face", "asymmetry", "strength").random()
 	var tone := person.child("face", "skin", "tone").random()
-	var traits := {"skin_tone": tone.uint32() / 4294967296.0,
+	var brows := person.child("face", "brows")
+	var traits := {
+			"brow_density": .32 + .66 * _unit(brows, "density"),
+			"brow_arch": .08 + .84 * _unit(brows, "arch"),
+			"lash_length": .35 + .6 * _unit(person.child("face", "lashes"), "length"),
+			"skin_tone": tone.uint32() / 4294967296.0,
 			"asymmetry": .55 + .4 * strength.uint32() / 4294967296.0,
 			"age_years": 18.0 + 67.0 * age.uint32() / 4294967296.0}
 	if controls != null:
@@ -194,11 +212,15 @@ func generate_mesh(person: Seedpath.Seed, controls: Controls = null) -> ArrayMes
 	var points := generate_vertices(person, controls)
 	if points.is_empty():
 		return null
+	return _mesh(points, person, get_traits(person, controls))
+
+
+func _mesh(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary) -> ArrayMesh:
 	if _surfaces == null:
 		_surfaces = Surfaces.new(_model, _lids)
 	var pigments := ["513323", "76462c", "936538", "635335", "546245", "4c646d", "597c90"]
 	var index := person.child("face", "eyes", "iris").random().below(pigments.size())
-	return _surfaces.build(points, Color(pigments[index]), person.child("face", "skin"), get_traits(person, controls))
+	return _surfaces.build(points, Color(pigments[index]), person.child("face", "skin"), traits)
 
 
 ## The caller owns the returned node and must add it to a tree or free it.
@@ -209,6 +231,18 @@ func generate(person: Seedpath.Seed, controls: Controls = null) -> MeshInstance3
 	var head := MeshInstance3D.new()
 	head.mesh = mesh
 	return head
+
+
+## Optional groomed portrait. The caller owns the entire subtree.
+func generate_portrait(person: Seedpath.Seed, controls: Controls = null) -> Portrait:
+	var points := generate_vertices(person, controls)
+	if points.is_empty():
+		return null
+	var traits := get_traits(person, controls)
+	var head := _mesh(points, person, traits)
+	if _groom == null:
+		_groom = Groom.new(_model, _lids, _surfaces)
+	return Portrait.new(head, _groom.build(points, person, traits))
 
 
 ## Export the original polygon groups in meters with attribution.

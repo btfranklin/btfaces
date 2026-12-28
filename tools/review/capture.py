@@ -37,6 +37,21 @@ def eye_views():
     return views
 
 
+def brow_views():
+    views = eye_views()
+    # Wider field around the arch than the lid contact crops.
+    for label, layer in (("brows", "lashes"), ("lashes", "brows"), ("both", None)):
+        for angle, key in ((0, -42), (-.49, 42)):
+            view = "front" if angle == 0 else "side"
+            views[f"rim-{view}-{label}"] = dict(
+                size=[800, 320], height_m=.056, shift_y=-.034, yaw=angle,
+                key_degrees=key, edits={}, hidden=[layer] if layer else [])
+    for i in range(5):
+        views[f"turn-{i}"] = dict(size=[320, 144], height_m=.062, shift_y=-.034,
+                                  yaw=-.2 + .1*i, key_degrees=32, edits={})
+    return views
+
+
 def age_views():
     return {f"age{years}{suffix}": dict(size=[480, 522], height_m=.32, shift_x=.029,
                                       shift_y=.033, yaw=-.49, key_degrees=32, mode=mode,
@@ -89,6 +104,8 @@ def describe(project, output, label, graphics, diagnostics):
         rig=dict(studio=digest(project / "examples/face_workshop/studio.gd"),
                  background="232d3a", height_m=0.42, yaw=[0, -0.49, -1.57079633],
                  msaa=2, key_degrees=32, shift_x=[0,.029,.062], shift_y=.046),
+        construction="generate_portrait" if "Construction generate_portrait" in graphics else "generate",
+        pose="neutral", detail="full", grooming="seeded" if "Construction generate_portrait" in graphics else "none",
         world=2857927792, identities=cast, edits={}, diagnostics=diagnostics,
         frames={str(p.relative_to(output)): digest(p) for p in sorted(output.glob("*/*.png"))},
     )
@@ -111,12 +128,15 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--label", required=True)
     parser.add_argument("--source", type=Path, default=ROOT, help="Checkout with Seedpath installed")
+    parser.add_argument("--brows", action="store_true", help="Include eye crops, isolated layers and turn")
     parser.add_argument("--eyes", action="store_true", help="Include paired eye views and lid extremes")
     parser.add_argument("--ages", action="store_true", help="Compare shaded and clay adult ages")
     parser.add_argument("--asymmetry", action="store_true", help="Include front, mirror and displacement views")
     parser.add_argument("--skin", action="store_true", help="Lighting, detail, orbit and tone views")
     args = parser.parse_args()
     diagnostics = eye_views() if args.eyes else {}
+    if args.brows:
+        diagnostics.update(brow_views())
     if args.ages:
         diagnostics.update(age_views())
     if args.asymmetry:
@@ -129,8 +149,13 @@ def main():
         project = Path(tmp)
         for name in ("addons", "tests"):
             shutil.copytree(args.source / name, project / name)
-        shutil.copy2(ROOT / "project.godot", project)
-        shutil.copytree(ROOT / "examples", project / "examples")
+        # The current workshop can reference APIs absent from older snapshots.
+        config = (ROOT / "project.godot").read_text()
+        (project / "project.godot").write_text(re.sub(r"(?m)^run/main_scene=.*$", "", config))
+        studio = Path("examples/face_workshop")
+        (project / studio).mkdir(parents=True)
+        for name in ("studio.gd", "wire.gdshader"):
+            shutil.copy2(ROOT / studio / name, project / studio / name)
         for name in ("sample.gd", "render.gd"):
             shutil.copy2(HERE / name, project)
         run(project, "--headless", "--import")

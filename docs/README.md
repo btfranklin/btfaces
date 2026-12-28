@@ -12,7 +12,7 @@
 - [Godot Asset Store listing and installation](store.md)
 - [Five improvements to generated faces](face-design.md) records the completed
   design, acceptance criteria and 25-person review procedure.
-- [Recognizable portraits in motion](portrait-design.md) proposes the next
-  five tranches and their 25-person reviews. Start with the
+- [Recognizable portraits in motion](portrait-design.md) covers five tranches
+  and their 25-person reviews. Start with the
   [Goal prompt](portrait-design.md#goal-prompt).
 - [Future work](future.md)

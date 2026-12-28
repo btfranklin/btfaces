@@ -62,3 +62,9 @@ Under `face/skin`, the independent keys `tone`, `undertone`, `freckling`,
 follows the effective age with a smooth transition from 24 to 85.
 Existing seeds gain their own skin material. Pigmentation has no effect
 on weights, positions, clay geometry or OBJ output.
+
+Brow shape and density use `face/brows`. Lash length uses `face/lashes`.
+Each candidate has a stable side and index within its region. A density
+change filters candidates without moving retained roots. Pigment uses
+`face/hair/pigment`. Grooming affects only portraits. The neutral mesh,
+original-order positions, OBJ, coefficients and identity hash stay the same.

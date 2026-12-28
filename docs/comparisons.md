@@ -99,3 +99,13 @@ For a separate check on a graphical display, run
 with a fresh output path. Inspect the resulting image. This renders the
 exported consumer with its own camera and light after checking that its
 geometry and skin parameters match those from the installed ZIP.
+
+## Portrait grooming
+
+Use `--brows` for the eye views, separate brow and lash layers under
+opposing lights and a five-step turn. Shaded captures use the public
+portrait when available. Clay always hides attachments. The manifest
+records the construction path. Supply six ordered captures to include
+the history sheet with any final diagnostic set. Follow the
+[portrait review procedure](portrait-design.md#rendered-comparison)
+for the baseline and stage-specific comparisons.

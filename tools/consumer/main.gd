@@ -7,11 +7,13 @@ func _ready() -> void:
 	var edits := BTFaces.Controls.new()
 	edits.age_years = 73
 	edits.asymmetry = .85
+	edits.brow_density = .75
+	edits.lash_length = .6
 	var traits := faces.get_traits(person, edits)
 	if traits.age_years != 73 or traits.asymmetry != .85 or not traits.has("skin_tone"):
 		get_tree().quit(1)
 		return
-	var head := faces.generate(person, edits)
+	var head := faces.generate_portrait(person, edits)
 	if not head:
 		get_tree().quit(1)
 		return
@@ -45,6 +47,19 @@ func _ready() -> void:
 			digest.update(rest.to_byte_array())
 		digest.update(points.to_byte_array())
 		digest.update(indices.to_byte_array())
+	for layer in ["brows", "lashes"]:
+		var child := head.get_node_or_null(layer) as MeshInstance3D
+		if not child or not child.visible or not child.mesh is ArrayMesh or child.mesh.get_surface_count() == 0:
+			get_tree().quit(1)
+			return
+		digest.update(layer.to_utf8_buffer())
+		for i in child.mesh.get_surface_count():
+			var arrays := child.mesh.surface_get_arrays(i)
+			if arrays[Mesh.ARRAY_VERTEX].is_empty() or not child.mesh.surface_get_material(i):
+				get_tree().quit(1)
+				return
+			for slot in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_INDEX, Mesh.ARRAY_COLOR]:
+				digest.update(var_to_bytes(arrays[slot]))
 	print("BTFaces mesh ", digest.finish().hex_encode())
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():

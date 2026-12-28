@@ -60,6 +60,7 @@ func _initialize() -> void:
 	_test_traits(faces, first)
 	_test_skin(faces, first)
 	_test_mesh(faces, first, heads[0])
+	_test_portraits(faces, root, heads)
 	_check_population(faces, root)
 	var asset := FileAccess.open("res://addons/btfaces/data/head.res", FileAccess.READ)
 	check(asset.get_length() < 5 * 1024 * 1024, "Packed model exceeds 5 MiB")
@@ -178,6 +179,7 @@ func _test_traits(faces: BTFaces, person: Seedpath.Seed) -> void:
 		for invalid in [NAN, INF, -INF, true, "1"]:
 			edits.set(key, invalid)
 			check(faces.get_traits(person, edits).is_empty() and faces.generate(person, edits) == null, "Invalid " + key)
+			check(faces.generate_portrait(person, edits) == null, "Invalid portrait " + key)
 		for value in [-500, 0, 500]:
 			edits.set(key, value)
 			var expected := traits.duplicate()
@@ -243,3 +245,95 @@ func _test_skin(faces: BTFaces, person: Seedpath.Seed) -> void:
 	check(aged.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0] == rest, "Skin moved with edits")
 	for key in ["undertone", "freckling", "marks", "grain", "lines"]:
 		check(aged.surface_get_material(0).get_shader_parameter(key) == other.get_shader_parameter(key), "Changed " + key)
+
+
+func _test_portraits(faces: BTFaces, people: Seedpath.Seed, heads: Array[PackedVector3Array]) -> void:
+	check(faces.generate_portrait(null) == null, "Missing portrait identity")
+	var person := people.child("port/00")
+	var head := faces.generate_portrait(person)
+	var brows := head.get_node("brows") as MeshInstance3D
+	var lashes := head.get_node("lashes") as MeshInstance3D
+	check(brows.visible and lashes.visible, "Hidden portrait features")
+	head.set_layer("brows", false)
+	check(not brows.visible and lashes.visible, "Independent brow visibility")
+	head.set_grooming(false)
+	check(not brows.visible and not lashes.visible, "Hidden grooming")
+	var skin := head.mesh.surface_get_material(0)
+	check(skin.get_shader_parameter("drawn_brow") == 1.0, "Bare skin brow shading")
+	head.set_grooming(true)
+	check(not brows.visible and lashes.visible, "Lost per-layer settings")
+	head.set_layer("brows", true)
+	check(skin.get_shader_parameter("drawn_brow") < 1.0, "Duplicate brow shading")
+	var other := faces.generate_portrait(people.child("port/01"))
+	person.child("name").random().uint32()
+	var replay := BTFaces.new().generate_portrait(Seedpath.from_hash(person.hex))
+	for layer in ["brows", "lashes"]:
+		var first := head.get_node(layer) as MeshInstance3D
+		var copy := replay.get_node(layer) as MeshInstance3D
+		var second := other.get_node(layer) as MeshInstance3D
+		check(first.mesh != copy.mesh and first.mesh.surface_get_material(0) != copy.mesh.surface_get_material(0),
+				layer + " shared mutable storage")
+		var arrays := first.mesh.surface_get_arrays(0)
+		check(arrays == copy.mesh.surface_get_arrays(0), layer + " changed after restoring identity")
+		check(arrays != second.mesh.surface_get_arrays(0), layer + " repeated across people")
+	replay.free()
+	other.free()
+	var edits := BTFaces.Controls.new()
+	edits.brow_density = 0
+	var edited := faces.generate_portrait(person, edits)
+	check(not edited.has_node("brows") and edited.get_node("lashes").mesh.surface_get_arrays(0)
+			== lashes.mesh.surface_get_arrays(0), "Zero brow density changed lashes")
+	edited.free()
+	edits.brow_density = null
+	edits.lash_length = 0
+	edited = faces.generate_portrait(person, edits)
+	check(not edited.has_node("lashes") and edited.get_node("brows").mesh.surface_get_arrays(0)
+			== brows.mesh.surface_get_arrays(0), "Zero lash length changed brows")
+	edited.free()
+	edits.brow_density = 1.0
+	edited = faces.generate_portrait(person, edits)
+	var full: PackedVector3Array = edited.get_node("brows").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var seeded: PackedVector3Array = brows.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var kept := 0
+	for vertex in full:
+		if kept < seeded.size() and vertex == seeded[kept]:
+			kept += 1
+	check(full.size() > seeded.size() and kept == seeded.size(), "Density moved existing brow hairs")
+	edited.free()
+	head.free()
+	edits.brow_arch = 1.0
+	check(faces.generate_vertices(person, edits) == heads[0], "Grooming changed neutral anatomy")
+	for i in heads.size():
+		_check_roots(faces, people, "port/%02d" % i, heads[i])
+	for i in 2:
+		var id := "check/%03d" % i
+		edits.brow_arch = i
+		edits.lash_length = 1
+		edits.tilt = -2.1 if i else 2.1
+		edits.opening = -edits.tilt
+		edits.age_years = 85 if i else 18
+		edits.asymmetry = 1
+		_check_roots(faces, people, id, faces.generate_vertices(people.child(id), edits), edits)
+
+
+func _check_roots(faces: BTFaces, people: Seedpath.Seed, id: String, points: PackedVector3Array,
+		edits: BTFaces.Controls = null) -> void:
+	var person := people.child(id)
+	var audit := {"inspect": true}
+	var layers := faces._groom.build(points, person, faces.get_traits(person, edits), audit)
+	check(audit.root_mm < .001 and audit.weight_error < .00001 and audit.min_weight >= -.001,
+			id + " invalid attachment " + str(audit))
+	check(is_finite(audit.lash_mm) and audit.lash_mm >= .05, id + " lash clearance " + str(audit.lash_mm))
+	for key in ["brows", "lashes"]:
+		var mesh: ArrayMesh = layers[key]
+		check(mesh.get_surface_count() == 1, id + " expected one batch for " + key)
+		var arrays := mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		check(indices.size() > 0 and indices.size() % 3 == 0 and normals.size() == vertices.size(),
+				id + " invalid mesh size " + key)
+		for index in indices:
+			if index < 0 or index >= vertices.size() or not vertices[index].is_finite() or not normals[index].is_normalized():
+				check(false, "%s %s invalid strand vertex %d" % [id, key, index])
+				break

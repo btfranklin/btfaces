@@ -3,6 +3,7 @@ shader_type spatial;
 // The same program shades every person. All distances use reference millimeters.
 uniform vec3 pigment : source_color;
 uniform float maturity;
+uniform float drawn_brow = 1.0;
 uniform float undertone;
 uniform float freckling;
 uniform float marks;
@@ -67,7 +68,7 @@ void fragment() {
 	skin *= 1.0 + 0.065 * broad + (0.047 + 0.034*maturity) * mottling;
 	float blood = 0.95*cheek + 0.7*nose + ear;
 	skin *= 1.0 + vec3(0.012,-0.095,-0.069) * blood;
-	skin *= 1.0 - vec3(0.17,0.24,0.22)*socket - vec3(0.1,0.15,0.07)*under - 0.21*brow;
+	skin *= 1.0 - vec3(0.17,0.24,0.22)*socket - vec3(0.1,0.15,0.07)*under - 0.21*brow*drawn_brow;
 	vec3 vermilion = pigment * vec3(0.87,0.67,0.76) + vec3(0.024,0.006,0.012);
 	skin = mix(skin, vermilion * (0.97 + 0.07*mottling + 0.015*sin(q.x*3.0+5.0*broad+3.0*mottling)*fine), lip);
 	skin = mix(skin, vec3(0.56,0.215,0.18), UV2.y * 0.68);

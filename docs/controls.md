@@ -52,3 +52,14 @@ has its own range. Read or edit it independently of the base measurements.
 - `skin_tone` selects continuous pigmentation from 0 (lighter) to 1
   (deeper). It changes only the skin material. Shape, age, undertone
   and the placement of small marks remain independent.
+
+## Grooming
+
+The shaded workshop portrait and gallery use `generate_portrait`.
+Toggle **Brows** and **Lashes** independently. Clay and wireframe hide
+both. Copy the example to reproduce the current edits and layer choices.
+Each numeric property below accepts 0–1 and appears in `get_traits`.
+
+- `brow_density` filters the hairs along the brow. Zero removes them.
+- `brow_arch` raises the arch independently of anatomical `brow` depth.
+- `lash_length` scales the upper and lower lashes. Zero removes them.

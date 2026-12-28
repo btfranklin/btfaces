@@ -9,6 +9,7 @@ main thread. The shared model initializes on first use.
 | Call | Return value |
 | --- | --- |
 | `generate(person, controls)` | A new MeshInstance3D with a shaded mesh |
+| `generate_portrait(person, controls)` | A MeshInstance3D with optional child meshes |
 | `generate_mesh(person, controls)` | An indexed ArrayMesh with five material slots |
 | `generate_vertices(person, controls)` | PackedVector3Array in source order, in meters |
 | `get_weights(person, controls)` | PackedFloat32Array of 15 conditional and 20 detail coefficients |
@@ -35,6 +36,16 @@ accepts `pigment` as a color and `maturity`, `undertone`, `freckling`,
 Eye UVs are local iris coordinates. There is
 no general-purpose skin unwrap. Surface arrays index their own vertices.
 Use `generate_vertices` for the original vertex order.
+
+## Portrait layers
+
+The portrait is the head node. Add it to a scene or free it with its children.
+`set_layer("brows", false)` and `set_layer("lashes", false)` hide individual
+layers. Pass true to restore them. A missing layer is ignored.
+`set_grooming(false)` temporarily hides all attachments for inspection.
+`set_grooming(true)` restores the individual choices. Only a visible brow
+layer reduces the skin shader's `drawn_brow` parameter. Every generated
+portrait owns its mesh, attachment meshes and mutable materials.
 
 ## Edits and invalid input
 

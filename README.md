@@ -8,7 +8,8 @@
 BTFaces generates neutral human heads in **Godot 4.7 or later**. Give it a
 [Seedpath](https://github.com/btfranklin/seedpath) identity, then keep the generated
 features or adjust adult age, asymmetry, skin tone and 15 anatomical
-controls. Every head has 24,591 vertices and 48,836 triangles. The runtime
+controls. Use `generate_portrait` to add procedural eyebrows and lashes.
+The neutral head has 24,591 vertices and 48,836 triangles. The runtime
 uses GDScript and Godot shaders for eyes and skin.
 
 ## Try the workshop

@@ -117,3 +117,14 @@ backlight contribution follows the incident light around the cheek, ear
 and nose. This approximates scattering without a screen-space pass.
 All heads share one shader program. Each has independent parameters and
 requires no generated texture.
+
+## Portrait attachments
+
+The [portrait](../addons/btfaces/portrait.gd) uses the ordinary head mesh.
+The [grooming builder](../addons/btfaces/internal/groom.gd) projects brow
+guides onto reference triangles and applies their barycentric weights to
+the same triangles after deformation. Lash roots interpolate the fitted
+rim. Each layer batches tapered strips with vertex colors into one surface.
+The first portrait initializes the shared reference index. The plain head
+skips that work. The [benchmarks](comparisons.md#eyes-and-rendering-cost)
+include the cost of drawing visible attachments.

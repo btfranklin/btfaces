@@ -17,7 +17,7 @@ func _ready() -> void:
     controls.age_years = 54
     controls.jaw = 1.2
     controls.nose_tip = -0.4
-    var head := BTFaces.new().generate(person, controls)
+    var head := BTFaces.new().generate_portrait(person, controls)
     if head:
         add_child(head)
 ```
@@ -29,6 +29,11 @@ differences. Age 35 and asymmetry 0 preserve the shape before both edits.
 
 Use `controls.skin_tone` from 0 (lighter) to 1 (deeper) for pigmentation.
 It changes only the skin material. Other controls still work independently.
+
+The portrait has independent brow and lash meshes. Set `brow_density`,
+`brow_arch` and `lash_length` from 0 to 1. Zero density or length omits
+that layer. Hide a layer temporarily with `head.set_layer("brows", false)`
+or `head.set_layer("lashes", false)`. Use `generate` for the plain head.
 
 Coordinates are meters, with +Y up and the nose toward -Z. Call `generate_mesh` to cache an ArrayMesh, or
 `generate_vertices` for 24,591 original-order positions. Generation runs on

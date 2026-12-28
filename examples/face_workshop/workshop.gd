@@ -8,8 +8,9 @@ const INK := Color("edf1f5")
 const MUTED := Color("acb8ca")
 const TEAL := Color("80dfc6")
 const LABELS := ["Face width", "Face length", "Jaw width", "Chin", "Cheeks",
-	"Eye spacing", "Opening", "Tilt", "Brow", "Nose length", "Nose width",
-	"Nose tip", "Mouth width", "Lip height", "Lip gap", "Age (years)", "Asymmetry", "Skin tone"]
+	"Eye spacing", "Opening", "Tilt", "Brow ridge", "Nose length", "Nose width",
+	"Nose tip", "Mouth width", "Lip height", "Lip gap", "Age (years)", "Asymmetry", "Skin tone",
+	"Brow density", "Brow arch", "Lash length"]
 var keys := BTFaces.CONTROLS + BTFaces.TRAITS.keys()
 
 var studio := Studio.new()
@@ -27,6 +28,7 @@ var code := TextEdit.new()
 var slider_list: Array[HSlider] = []
 var readouts: Array[Button] = []
 var modes: Array[Button] = []
+var layers: Dictionary[String, CheckBox] = {}
 var gallery_button: Button
 var gallery_layer := Control.new()
 var gallery_hint: Label
@@ -49,7 +51,7 @@ func _ready() -> void:
 	_label(header, "BTFaces", 28, TEAL)
 	_label(header, "   /   Face Workshop", 20).size_flags_horizontal = SIZE_EXPAND_FILL
 	gallery_button = _button(header, "Reference gallery   ·   25", _toggle_gallery)
-	_button(header, "Export OBJ", _export, true)
+	_button(header, "Export OBJ", _export, true).tooltip_text = "Export the neutral head without grooming"
 	var body := _row(page)
 	body.size_flags_vertical = SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 16)
@@ -188,6 +190,16 @@ func _controls(column: VBoxContainer) -> void:
 	var top := _row(column)
 	_label(top, "Anatomy", 20).size_flags_horizontal = SIZE_EXPAND_FILL
 	_button(top, "Reset all", _clear)
+	var visibility := _row(column)
+	_label(visibility, "Show", 14, MUTED)
+	for layer in ["brows", "lashes"]:
+		var box := CheckBox.new()
+		box.text = layer.capitalize()
+		box.button_pressed = true
+		box.tooltip_text = "Toggle %s in the shaded portrait" % layer
+		box.toggled.connect(_toggle_layer.bind(layer))
+		visibility.add_child(box)
+		layers[layer] = box
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
@@ -197,8 +209,8 @@ func _controls(column: VBoxContainer) -> void:
 	list.add_theme_constant_override("separation", 8)
 	scroll.add_child(list)
 	for i in keys.size():
-		if i in [0, 5, 9, 12, 15]:
-			_label(list, {0:"STRUCTURE",5:"EYES",9:"NOSE",12:"MOUTH",15:"TRAITS"}[i], 12, TEAL)
+		if i in [0, 5, 9, 12, 15, 18]:
+			_label(list, {0:"STRUCTURE",5:"EYES",9:"NOSE",12:"MOUTH",15:"TRAITS",18:"GROOMING"}[i], 12, TEAL)
 		var row := _row(list)
 		_label(row, LABELS[i], 14).custom_minimum_size.x = 92
 		var slider := HSlider.new()
@@ -248,6 +260,8 @@ func _select(value: int, id: String) -> void:
 
 func _clear() -> void:
 	edits = BTFaces.Controls.new()
+	for box in layers.values():
+		box.set_pressed_no_signal(true)
 	_render()
 
 
@@ -264,26 +278,44 @@ func _restore(i: int) -> void:
 func _render() -> void:
 	dirty = false
 	var start := Time.get_ticks_usec()
-	var head := faces.generate(person, edits)
+	var head := faces.generate_portrait(person, edits)
 	if not head:
 		status.text = "Generation failed. Check model files."
 		return
 	var ms := (Time.get_ticks_usec() - start) / 1000.0
+	for layer in layers:
+		head.set_layer(layer, layers[layer].button_pressed)
+	head.set_grooming(studio.mode == 0)
 	studio.replace_head(head)
 	var positions := faces.get_control_values(person, edits)
 	positions.merge(faces.get_traits(person, edits))
-	var snippet := "var faces := BTFaces.new()\nvar person := Seedpath.create(%d).child(\"person\", %s)\n" % [world, JSON.stringify(identity)]
-	snippet += "var controls := BTFaces.Controls.new()\n"
 	for i in keys.size():
 		var key: String = keys[i]
 		var changed: bool = edits.get(key) != null
-		if changed:
-			snippet += "controls.%s = %.2f\n" % [key, edits.get(key)]
 		slider_list[i].set_value_no_signal(positions[key])
 		readouts[i].text = ("%.2f" if key in BTFaces.TRAITS else "%+.2f") % positions[key]
 		readouts[i].add_theme_color_override("font_color", TEAL if changed else MUTED)
-	code.text = snippet + "add_child(faces.generate(person, controls))"
-	status.text = "%.1f ms   /   %d vertices\n%d triangles" % [ms, BTFaces.VERTICES, studio.original.get_faces().size()/3]
+	_example()
+	status.text = "%.1f ms   /   Base mesh\n%d vertices   ·   %d triangles" % [ms, BTFaces.VERTICES, studio.original.get_faces().size()/3]
+
+
+func _toggle_layer(enabled: bool, layer: String) -> void:
+	studio.subject.set_layer(layer, enabled)
+	studio.refresh()
+	_example()
+
+
+func _example() -> void:
+	var snippet := "var faces := BTFaces.new()\nvar person := Seedpath.create(%d).child(\"person\", %s)\n" % [world, JSON.stringify(identity)]
+	snippet += "var controls := BTFaces.Controls.new()\n"
+	for key in keys:
+		if edits.get(key) != null:
+			snippet += "controls.%s = %.2f\n" % [key, edits.get(key)]
+	snippet += "var portrait := faces.generate_portrait(person, controls)\n"
+	for layer in layers:
+		if not layers[layer].button_pressed:
+			snippet += 'portrait.set_layer("%s", false)\n' % layer
+	code.text = snippet + "add_child(portrait)"
 
 
 func _copy_hash() -> void:
@@ -308,6 +340,10 @@ func _save(path: String) -> void:
 
 func _mode(index: int) -> void:
 	studio.set_mode(index)
+	if studio.subject:
+		studio.subject.set_grooming(index == 0)
+	for box in layers.values():
+		box.disabled = index != 0
 	for i in 3:
 		modes[i].add_theme_color_override("font_color", TEAL if i == index else MUTED)
 
@@ -332,6 +368,8 @@ func _toggle_gallery() -> void:
 			field.editable = not showing
 		else:
 			field.disabled = showing
+	for box in layers.values():
+		box.disabled = showing or studio.mode != 0
 	gallery.refresh()
 	studio.refresh()
 
@@ -357,4 +395,4 @@ func _process(_delta: float) -> void:
 		var i := gallery.pivot.get_child_count()
 		if i < 25:
 			var p := Seedpath.create(WORLD).child("person", "port/%02d" % i)
-			gallery.add_portrait(faces.generate(p), i)
+			gallery.add_portrait(faces.generate_portrait(p), i)
