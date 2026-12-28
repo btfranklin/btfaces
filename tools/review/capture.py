@@ -52,6 +52,26 @@ def brow_views():
     return views
 
 
+def hair_views():
+    views = {}
+    for angle, yaw, pitch in (("front", 0, 0), ("side", -1.5708, 0),
+                              ("rear", 3.14159, 0), ("crown", 0, -1.5708)):
+        for bare in (False, True):
+            name = "uncovered" if bare else "hair"
+            views[f"{name}-{angle}"] = dict(
+                size=[320, 348], height_m=.48, yaw=yaw, pitch=pitch, key_degrees=32, edits={},
+                shift_x=.062 if angle == "side" else 0,
+                shift_y=-.08 if pitch else .038, hidden=["scalp", "beard"] if bare else [])
+    for key in ("warm", "cool"):
+        views[key] = dict(skin_views()[key], size=[320, 348], height_m=.48, shift_y=.038)
+    for age in (20, 35, 55, 75):
+        views[f"hair-{age}"] = dict(size=[320, 348], height_m=.48, shift_x=.029,
+                                    shift_y=.038, yaw=-.49, key_degrees=32, edits={"age_years": age})
+    views["mustache"] = dict(size=[320, 348], height_m=.48, shift_y=.038, yaw=0,
+                             key_degrees=32, edits={"beard_style": "mustache"})
+    return views
+
+
 def age_views():
     return {f"age{years}{suffix}": dict(size=[480, 522], height_m=.32, shift_x=.029,
                                       shift_y=.033, yaw=-.49, key_degrees=32, mode=mode,
@@ -102,8 +122,8 @@ def describe(project, output, label, graphics, diagnostics):
         engine=subprocess.check_output([ENGINE, "--version"], text=True).strip(),
         renderer=next(line for line in graphics.splitlines() if "Using Device:" in line),
         rig=dict(studio=digest(project / "examples/face_workshop/studio.gd"),
-                 background="232d3a", height_m=0.42, yaw=[0, -0.49, -1.57079633],
-                 msaa=2, key_degrees=32, shift_x=[0,.029,.062], shift_y=.046),
+                 background="232d3a", height_m=0.48, yaw=[0, -0.49, -1.57079633],
+                 msaa=2, key_degrees=32, shift_x=[0,.029,.062], shift_y=.038),
         construction="generate_portrait" if "Construction generate_portrait" in graphics else "generate",
         pose="neutral", detail="full", grooming="seeded" if "Construction generate_portrait" in graphics else "none",
         world=2857927792, identities=cast, edits={}, diagnostics=diagnostics,
@@ -128,6 +148,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--label", required=True)
     parser.add_argument("--source", type=Path, default=ROOT, help="Checkout with Seedpath installed")
+    parser.add_argument("--hair", action="store_true", help="Hair, uncovered views and gray progression")
     parser.add_argument("--brows", action="store_true", help="Include eye crops, isolated layers and turn")
     parser.add_argument("--eyes", action="store_true", help="Include paired eye views and lid extremes")
     parser.add_argument("--ages", action="store_true", help="Compare shaded and clay adult ages")
@@ -135,6 +156,8 @@ def main():
     parser.add_argument("--skin", action="store_true", help="Lighting, detail, orbit and tone views")
     args = parser.parse_args()
     diagnostics = eye_views() if args.eyes else {}
+    if args.hair:
+        diagnostics.update(hair_views())
     if args.brows:
         diagnostics.update(brow_views())
     if args.ages:

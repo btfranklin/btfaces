@@ -8,10 +8,19 @@ const Model := preload("internal/model.gd")
 const Asymmetry := preload("internal/asymmetry.gd")
 const Aging := preload("internal/aging.gd")
 const Groom := preload("internal/groom.gd")
+const Scalp := preload("internal/scalp.gd")
+const Beard := preload("internal/beard.gd")
 const Portrait := preload("portrait.gd")
+const STYLES := {
+	"hair_style": ["bare", "crop", "swept", "parted", "curly"],
+	"beard_style": ["clean", "stubble", "mustache", "goatee", "sideburns", "full"],
+}
 const TRAITS := {
 	"age_years": [18.0, 85.0], "asymmetry": [0.0, 1.0], "skin_tone": [0.0, 1.0],
 	"brow_density": [0.0, 1.0], "brow_arch": [0.0, 1.0], "lash_length": [0.0, 1.0],
+	"hair_color": [0.0, 1.0], "gray_amount": [0.0, 1.0], "thinning": [0.0, 1.0],
+	"hairline": [0.0, 1.0], "curl": [0.0, 1.0], "beard_density": [0.0, 1.0],
+	"beard_length": [0.0, 1.0],
 }
 const Lids := preload("internal/lids.gd")
 const VERTICES := Model.COUNT
@@ -41,6 +50,8 @@ static var _aging: Aging
 static var _lids: Lids
 static var _surfaces: Surfaces
 static var _groom: Groom
+static var _scalp: Scalp
+static var _beard: Beard
 
 
 ## Leave a value null for its seeded default. Zero is an explicit edit.
@@ -66,6 +77,15 @@ class Controls extends RefCounted:
 	var brow_density: Variant = null
 	var brow_arch: Variant = null
 	var lash_length: Variant = null
+	var hair_style: Variant = null
+	var beard_style: Variant = null
+	var hair_color: Variant = null
+	var gray_amount: Variant = null
+	var thinning: Variant = null
+	var hairline: Variant = null
+	var curl: Variant = null
+	var beard_density: Variant = null
+	var beard_length: Variant = null
 
 
 func _init() -> void:
@@ -88,6 +108,10 @@ func _valid(person: Seedpath.Seed, controls: Controls) -> bool:
 	if person == null or _model == null:
 		return false
 	if controls != null:
+		for key in STYLES:
+			var style: Variant = controls.get(key)
+			if style != null and (typeof(style) != TYPE_STRING or not STYLES[key].has(style)):
+				return false
 		for key in CONTROLS + TRAITS.keys():
 			var value: Variant = controls.get(key)
 			if value != null and (typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(value)):
@@ -107,7 +131,19 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 	var strength := person.child("face", "asymmetry", "strength").random()
 	var tone := person.child("face", "skin", "tone").random()
 	var brows := person.child("face", "brows")
+	var hair := person.child("face", "hair")
+	var beard := person.child("face", "beard")
+	# Give a clean shave the same weight as all the other styles together.
+	var count := STYLES.beard_style.size() - 1
+	var beard_index := maxi(0, beard.child("style").random().below(count * 2) - count + 1)
 	var traits := {
+			"hair_style": STYLES.hair_style[hair.child("style").random().below(STYLES.hair_style.size())],
+			"beard_style": STYLES.beard_style[beard_index],
+			"hair_color": hair.child("pigment").random().random(),
+			"thinning": pow(_unit(hair, "thinning"), 3),
+			"hairline": _unit(hair, "hairline"), "curl": _unit(hair, "curl"),
+			"beard_density": .48 + .52 * _unit(beard, "density"),
+			"beard_length": .18 + .82 * _unit(beard, "length"),
 			"brow_density": .32 + .66 * _unit(brows, "density"),
 			"brow_arch": .08 + .84 * _unit(brows, "arch"),
 			"lash_length": .35 + .6 * _unit(person.child("face", "lashes"), "length"),
@@ -115,9 +151,16 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 			"asymmetry": .55 + .4 * strength.uint32() / 4294967296.0,
 			"age_years": 18.0 + 67.0 * age.uint32() / 4294967296.0}
 	if controls != null:
+		for key in STYLES:
+			if controls.get(key) != null:
+				traits[key] = controls.get(key)
 		for key in TRAITS:
 			if controls.get(key) != null:
 				traits[key] = clampf(controls.get(key), TRAITS[key][0], TRAITS[key][1])
+	if not traits.has("gray_amount"):
+		var onset := 22.0 + 37.0 * _unit(hair, "onset")
+		var span := 26.0 + 35.0 * _unit(hair, "span")
+		traits.gray_amount = smoothstep(onset, onset + span, traits.age_years)
 	return traits
 
 
@@ -242,7 +285,20 @@ func generate_portrait(person: Seedpath.Seed, controls: Controls = null) -> Port
 	var head := _mesh(points, person, traits)
 	if _groom == null:
 		_groom = Groom.new(_model, _lids, _surfaces)
-	return Portrait.new(head, _groom.build(points, person, traits))
+	var layers := _groom.build(points, person, traits)
+	if traits.hair_style != "bare":
+		if _scalp == null:
+			_scalp = Scalp.new(_model, _surfaces)
+		var scalp := _scalp.build(points, person, traits)
+		if scalp:
+			layers.scalp = scalp
+	if traits.beard_style != "clean" and traits.beard_density > 0:
+		if _beard == null:
+			_beard = Beard.new(_model, _surfaces)
+		var beard := _beard.build(points, person, traits)
+		if beard:
+			layers.beard = beard
+	return Portrait.new(head, layers)
 
 
 ## Export the original polygon groups in meters with attribution.

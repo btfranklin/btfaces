@@ -1,0 +1,233 @@
+extends RefCounted
+## The foundation is a subset of Skin, lifted along the skull. Each lock
+## starts at a barycentric point on a source triangle, in millimeters.
+const Pigment := preload("hair_color.gd")
+const Fibers := preload("scalp.gdshader")
+
+var scalp := PackedInt32Array()
+var triangles := PackedInt32Array()
+var rest := PackedVector3Array()
+var axes := PackedVector3Array()
+var counts := PackedInt32Array()
+
+
+func _init(model, surfaces) -> void:
+	var skin = surfaces.surfaces[0]
+	var lookup := {}
+	for i in range(0, skin.indices.size(), 3):
+		var a: int = skin.source[skin.indices[i]]
+		var p: Vector3 = model.rest[a] * 1000.0
+		if _edge(p, 0.0, 0.0) < -18.0:
+			continue
+		var start := triangles.size()
+		for j in 3:
+			var id: int = skin.source[skin.indices[i + j]]
+			if not lookup.has(id):
+				lookup[id] = scalp.size()
+				scalp.append(id)
+				var q: Vector3 = model.rest[id] * 1000.0
+				rest.append(q)
+				axes.append(_axis(q))
+			triangles.append(lookup[id])
+		var b := rest[triangles[start + 1]]
+		var c := rest[triangles[start + 2]]
+		# Stratify root sampling by reference area, never by deformed area.
+		var area := (b - p).cross(c - p).length() * .5
+		counts.append(maxi(1, roundi(area / 23.0)))
+
+
+static func _axis(p: Vector3) -> Vector3:
+	return Vector3(p.x * 1.36, maxf(-15, p.y - 19), (p.z - 74) * .91).normalized()
+
+
+# Forehead, widow's peak, temples, sideburn, upper ear and nape.
+static func _edge(p: Vector3, hairline: float, thinning: float) -> float:
+	var x := absf(p.x)
+	var temple := smoothstep(12, 46, x)
+	var border := 49.0 + 14.0 * hairline + (2.5 + hairline * 10.0) * temple
+	border -= (8.0 + 14.0 * hairline) * smoothstep(45, 65, x)
+	var retreat := 12.0 * hairline
+	border = lerpf(border, -21.0, smoothstep(3 + retreat, 42 + retreat, p.z))
+	border = lerpf(border, 7.0, smoothstep(51, 70, p.z))
+	border -= 64.0 * smoothstep(86, 138, p.z)
+	border += smoothstep(.85, 1.0, thinning) * 43.0
+	border += 17.0 * smoothstep(.45, .72, thinning) * (1.0 - smoothstep(22, 53, p.z))
+	var distance := p.y - border
+	# Expose crown and frontal scalp progressively, keeping a fringe.
+	var top := 143.0 - 134.0 * smoothstep(.31, .96, thinning)
+	var crown := top - p.y + .004 * pow(p.z - 49, 2.0)
+	crown += 1.7 * sin(.18 * p.x + .08 * p.z) + 1.3 * cos(.22 * p.z - .06 * p.x)
+	return minf(distance, crown)
+
+
+class Batch:
+	var positions := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var uv := PackedVector2Array()
+	var indices := PackedInt32Array()
+
+	func vertex(p: Vector3, n: Vector3, color: Color, tex: Vector2) -> void:
+		positions.append(p * .001)
+		normals.append(n)
+		colors.append(color)
+		uv.append(tex)
+
+	func mesh() -> ArrayMesh:
+		if indices.is_empty():
+			return null
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = positions
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_COLOR] = colors
+		arrays[Mesh.ARRAY_TEX_UV] = uv
+		arrays[Mesh.ARRAY_INDEX] = indices
+		var result := ArrayMesh.new()
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var mat := ShaderMaterial.new()
+		mat.shader = Fibers
+		result.surface_set_material(0, mat)
+		result.surface_set_name(0, "scalp")
+		return result
+
+
+class Style:
+	var crop: bool
+	var curly: bool
+	var parted: bool
+	var side: float
+	var curl: float
+	var part: float
+	var wave: float
+
+	func _init(traits: Dictionary, seed_node: Seedpath.Seed) -> void:
+		crop = traits.hair_style == "crop"
+		curly = traits.hair_style == "curly"
+		parted = traits.hair_style == "parted"
+		side = 1.0 if seed_node.child("sweep").random().below(2) else -1.0
+		curl = traits.curl
+		part = side * (10 + 26 * seed_node.child("part").random().random())
+		wave = seed_node.child("wave").random().random() * TAU
+
+	func top(p: Vector3) -> float:
+		return smoothstep(26, 91, p.y) * (1.0 - smoothstep(78, 152, p.z))
+
+	func height(p: Vector3, distance: float) -> float:
+		var h := 4.5 + top(p) * 12.0
+		if crop:
+			h = 1.6
+		if curly:
+			h *= 1.18
+		if parted:
+			h *= lerpf(.12 + .88 * smoothstep(0, 20, absf(p.x - part)), 1, smoothstep(76, 112, p.z))
+		h *= 1.0 + .17 * sin(.11 * p.x + wave) * cos(.087 * p.z + .075 * p.y)
+		return h * smoothstep(0, 20, distance)
+
+	func direction(p: Vector3, n: Vector3) -> Vector3:
+		var split := -side * .87
+		if parted:
+			split = 1.4 * tanh((p.x - part) / 4.0)
+		var whorl := Vector3(p.z - 103, 0, -p.x).normalized() * side
+		var flow := Vector3(0, -1, .17)
+		flow = flow.lerp(Vector3(split, .58, .86), top(p))
+		flow += whorl * .52 * smoothstep(54, 100, p.y)
+		flow += Vector3(0, 0, .4) * smoothstep(8, 55, p.y)
+		return flow.slide(n).normalized()
+
+
+func _lock(batch: Batch, root: Vector3, normal: Vector3, guide: Vector3, height: float,
+		style: Style, r: PackedByteArray, color: Color) -> void:
+	var across := normal.cross(guide).normalized()
+	var length := (6.0 if style.crop else 18.0 + 1.8 * height) * (.7 + r[2] / 510.0)
+	var radius := 1.24 + r[3] / 190.0
+	var phase := r[4] * TAU / 256.0
+	var step_count := 3 if style.crop else 5
+	var width := radius * (.7 if style.crop else 1.0)
+	var loft := height + (.2 if style.crop else 1.5) + r[5] / (190.0 if style.crop else 100.0)
+	var sway := (r[6] / 255.0 - .5) * .39
+	if style.curly:
+		length *= .40
+		loft += 2.0
+		step_count = 7
+	if root.y < .0 and root.z < 110:
+		length *= .62
+		width *= .65
+	if r[7] < 18:
+		width *= .19
+		loft *= 1.27
+	var seed_u := float(r[8])
+	for j in range(step_count + 1):
+		var t := float(j) / step_count
+		var angle := phase + t * (8.6 if style.curly else 3.0)
+		var radius_t := (3.8 if style.curly else 1.4) * (.5 + style.curl) * t
+		var along := length * t
+		if style.curly:
+			along += radius_t * cos(angle)
+		var lateral := along * sway + radius_t * sin(angle)
+		var lift := loft * (.18 + .85 * sin(t * 2.29)) - along * along / 178.0 + radius_t * cos(angle)
+		var center := root + normal * lift + guide * along + across * lateral
+		var axis := (normal + guide * (along / 84.0)).normalized()
+		var half_width := width * (1.0 - .94 * t * t) * (.30 if j == 0 else 1.0)
+		var start := batch.positions.size()
+		for sign_x in [-1, 1]:
+			var direction: Vector3 = (axis + across * (sign_x * .38)).normalized()
+			batch.vertex(center + across * (sign_x * half_width), direction, color,
+					Vector2(seed_u + sign_x * .48, t))
+		if j > 0:
+			for k in [-2, -1, 0, 0, -1, 1]:
+				batch.indices.append(start + k)
+
+
+func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary) -> ArrayMesh:
+	if traits.hair_style == "bare" or traits.thinning >= 1:
+		return null
+	var seed_node := person.child("face", "hair", "scalp")
+	var style := Style.new(traits, seed_node)
+	var batch := Batch.new()
+	var distances := PackedFloat32Array()
+	var heights := PackedFloat32Array()
+	var roots := PackedVector3Array()
+	var base := Pigment.sample(traits, .34, 1.0).lerp(Color("a39a91"), traits.gray_amount)
+	var ground := base.darkened(.32)
+	for i in scalp.size():
+		var p := rest[i]
+		var d := _edge(p, traits.hairline, traits.thinning)
+		var h := style.height(p, d)
+		var root := points[scalp[i]] * 1000.0
+		roots.append(root)
+		distances.append(d)
+		heights.append(h)
+		batch.vertex(root + axes[i] * (.26 + h * .12), axes[i], ground, Vector2(-d, -2))
+	for i in counts.size():
+		var a := triangles[3 * i]
+		var b := triangles[3 * i + 1]
+		var c := triangles[3 * i + 2]
+		if maxf(distances[a], maxf(distances[b], distances[c])) < -3:
+			continue
+		batch.indices.append(a)
+		batch.indices.append(b)
+		batch.indices.append(c)
+		var extra := 2 if rest[a].z < 48 and distances[a] < 9 else 1
+		for k in counts[i] * extra:
+			var r := seed_node.child(i * 1024 + k).bytes
+			var u := r[0] / 256.0
+			var v := r[1] / 256.0
+			if u + v > 1.0:
+				u = 1.0 - u
+				v = 1.0 - v
+			var w := 1.0 - u - v
+			var distance := distances[a] * u + distances[b] * v + distances[c] * w
+			if distance < r[9] / 58.0 - 2.8:
+				continue
+			var p := rest[a] * u + rest[b] * v + rest[c] * w
+			var root := roots[a] * u + roots[b] * v + roots[c] * w
+			var normal := (axes[a] * u + axes[b] * v + axes[c] * w).normalized()
+			var guide := style.direction(p, normal)
+			if p.z < 30 and p.y > 18:
+				guide = guide.lerp(Vector3(signf(p.x) * .14, 1, .5).slide(normal).normalized(), .66 * (1.0 - smoothstep(0, 20, distance))).normalized()
+			var height := heights[a] * u + heights[b] * v + heights[c] * w
+			var color := Pigment.sample(traits, r[10] / 256.0, r[11] / 256.0).lerp(base, .62)
+			color = color.darkened(r[12] / 1900.0)
+			_lock(batch, root, normal, guide, height, style, r, color)
+	return batch.mesh()

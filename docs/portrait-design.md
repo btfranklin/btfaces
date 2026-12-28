@@ -1,6 +1,6 @@
 # Recognizable portraits in motion
 
-**Implemented through tranche 1.** This plan starts with the faces produced by the
+**Implemented through tranche 2.** This plan starts with the faces produced by the
 [completed face design](face-design.md). The [API](../spec/API.md) and
 [generation contract](../spec/BEHAVIOR.md) describe the current library.
 Names and budgets below are design targets until their tranche ships.
@@ -139,7 +139,7 @@ machine's review folders or on a ZIP containing raw vertex files.
    completion and save lossless PNGs. Headless tests cover numeric behavior.
 2. Use the [studio](../examples/face_workshop/studio.gd) settings recorded
    by the [capture tool](../tools/review/capture.py). The orthographic span
-   is 0.42 m, three-quarter yaw −0.49 radians, key angle 32 degrees, backdrop
+   is 0.48 m from tranche 2 onward (0.42 m in the original capture), three-quarter yaw −0.49 radians, key angle 32 degrees, backdrop
    `#232d3a` and MSAA 2×. Hold the camera shifts, lights, exposure, renderer
    and engine fixed. Reserve room for hair. If clipping requires a wider
    frame, recapture every compared stage with one revised rig. Never fit

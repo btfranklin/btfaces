@@ -109,3 +109,9 @@ records the construction path. Supply six ordered captures to include
 the history sheet with any final diagnostic set. Follow the
 [portrait review procedure](portrait-design.md#rendered-comparison)
 for the baseline and stage-specific comparisons.
+
+Use `--hair` for front, side, rear and crown views with and without
+scalp and facial hair, two lighting checks, ages 20 through 75 and a
+mustache diagnostic. Starting with the hair review, use a 0.48 m camera
+span and 0.038 m vertical shift for the six core views to allow room
+above the crown. Recapture earlier stages with that same rig.

@@ -7,6 +7,9 @@ func _ready() -> void:
 	var edits := BTFaces.Controls.new()
 	edits.age_years = 73
 	edits.asymmetry = .85
+	edits.hair_style = "parted"
+	edits.beard_style = "full"
+	edits.thinning = .1
 	edits.brow_density = .75
 	edits.lash_length = .6
 	var traits := faces.get_traits(person, edits)
@@ -47,7 +50,7 @@ func _ready() -> void:
 			digest.update(rest.to_byte_array())
 		digest.update(points.to_byte_array())
 		digest.update(indices.to_byte_array())
-	for layer in ["brows", "lashes"]:
+	for layer in ["brows", "lashes", "scalp", "beard"]:
 		var child := head.get_node_or_null(layer) as MeshInstance3D
 		if not child or not child.visible or not child.mesh is ArrayMesh or child.mesh.get_surface_count() == 0:
 			get_tree().quit(1)

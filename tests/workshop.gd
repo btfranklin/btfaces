@@ -17,16 +17,57 @@ func _check_example(workshop: Control) -> void:
 	var portrait := sample.get_child(0) as MeshInstance3D
 	assert(portrait.mesh.get_faces() == workshop.studio.original.get_faces())
 	for layer in workshop.layers:
-		var copy := portrait.get_node(layer) as MeshInstance3D
-		var source := workshop.studio.subject.get_node(layer) as MeshInstance3D
-		assert(copy.visible == source.visible)
-		assert(copy.mesh.get_faces() == source.mesh.get_faces())
+		var copy := portrait.get_node_or_null(layer) as MeshInstance3D
+		var source := workshop.studio.subject.get_node_or_null(layer) as MeshInstance3D
+		assert((copy == null) == (source == null))
+		if copy:
+			assert(copy.visible == source.visible)
+			assert(copy.mesh.get_faces() == source.mesh.get_faces())
 	sample.free()
+
+
+func _check_grooming(workshop: Control) -> void:
+	workshop.tabs[1].pressed.emit()
+	assert(workshop.pages[1].visible and not workshop.pages[0].visible)
+	workshop.styles.hair_style.item_selected.emit(BTFaces.STYLES.hair_style.find("swept") + 1)
+	workshop.styles.beard_style.item_selected.emit(BTFaces.STYLES.beard_style.find("full") + 1)
+	workshop.slider_list[workshop.keys.find("thinning")].value = 0.1
+	workshop._render()
+	assert(workshop.code.text.contains('controls.hair_style = "swept"'))
+	assert(workshop.code.text.contains('controls.beard_style = "full"'))
+	workshop.layers.scalp.button_pressed = false
+	var portrait: MeshInstance3D = workshop.studio.subject
+	assert(not portrait.get_node("scalp").visible and portrait.get_node("beard").visible)
+	workshop.uncovered.button_pressed = true
+	assert(not portrait.get_node("beard").visible and workshop.layers.beard.disabled)
+	_check_example(workshop)
+	workshop.uncovered.button_pressed = false
+	assert(not portrait.get_node("scalp").visible and portrait.get_node("beard").visible)
+	workshop._mode(1)
+	assert(not portrait.get_node("beard").visible and workshop.uncovered.disabled)
+	workshop._mode(0)
+	assert(not portrait.get_node("scalp").visible and portrait.get_node("beard").visible)
+	for key in BTFaces.STYLES:
+		workshop.styles[key].item_selected.emit(1)
+	workshop._render()
+	assert(not workshop.studio.subject.has_node("scalp"))
+	assert(not workshop.studio.subject.has_node("beard"))
+	_check_example(workshop)
+	workshop.styles.hair_style.item_selected.emit(0)
+	workshop._render()
+	assert(workshop.edits.hair_style == null and workshop.edits.beard_style == "clean")
+	assert(workshop.styles.hair_style.selected == 0)
+	workshop._clear()
+	assert(workshop.styles.beard_style.selected == 0 and workshop.edits.beard_style == null)
+	assert(workshop.layers.scalp.button_pressed and not workshop.uncovered.button_pressed)
+	workshop.tabs[0].pressed.emit()
+	assert(workshop.pages[0].visible)
 
 
 func _run() -> void:
 	var workshop := preload("res://examples/face_workshop/main.tscn").instantiate()
 	root.add_child(workshop)
+	assert(is_equal_approx(workshop.studio.camera.size, .48))
 	workshop._select(2857927792, "demo")
 	workshop.slider_list[2].value = 1.5
 	await process_frame
@@ -49,6 +90,7 @@ func _run() -> void:
 		slider.value = slider.min_value
 		workshop._clear()
 		assert(workshop.edits.get(key) == null and slider.value == original)
+	_check_grooming(workshop)
 	var portrait: MeshInstance3D = workshop.studio.subject
 	workshop.layers.brows.button_pressed = false
 	assert(not portrait.get_node("brows").visible and portrait.get_node("lashes").visible)
@@ -78,13 +120,26 @@ func _run() -> void:
 	workshop._render()
 	assert(not workshop.studio.subject.get_node("brows").visible)
 	workshop._orient(2)
+	workshop._orient(3)
+	assert(is_equal_approx(absf(workshop.studio.pivot.rotation.y), PI))
+	workshop._orient(4)
+	assert(is_equal_approx(workshop.studio.pivot.rotation.x, -PI / 2.0))
+	workshop.studio.camera.size = .2
 	workshop._reset()
+	assert(is_equal_approx(workshop.studio.camera.size, .48))
 	workshop._toggle_gallery()
 	for i in 30:
 		await process_frame
 	assert(workshop.gallery.pivot.get_child_count() == 25)
 	assert(workshop.gallery.pivot.get_child(0).get_node("lashes").visible)
-	assert(workshop.layers.brows.disabled)
+	for head in workshop.gallery.pivot.get_children():
+		var scalp: MeshInstance3D = head.get_node_or_null("scalp")
+		if scalp:
+			var top := scalp.mesh.get_aabb().end.y
+			var camera: Camera3D = workshop.studio.camera
+			assert(top + workshop.studio.pivot.position.y + workshop.studio.subject.position.y < camera.position.y + camera.size / 2.0)
+			assert(head.position.y + top < workshop.gallery.camera.position.y + workshop.gallery.camera.size / 2.0)
+	assert(workshop.layers.brows.disabled and workshop.styles.beard_style.disabled)
 	var click := InputEventMouseButton.new()
 	click.pressed = true
 	click.button_index = MOUSE_BUTTON_LEFT

@@ -62,12 +62,12 @@ func present(mode: int, hidden: Array = []) -> void:
 	stage.set_mode(mode)
 	if stage.subject.has_method("set_grooming"):
 		stage.subject.call("set_grooming", mode == 0)
-		for layer in ["brows", "lashes"]:
+		for layer in ["brows", "lashes", "scalp", "beard"]:
 			stage.subject.call("set_layer", layer, not hidden.has(layer))
 
 
 func inspect(person: Seedpath.Seed, views: Dictionary) -> void:
-	var previous: Variant = null
+	var previous: Variant = {}
 	for view in views:
 		var settings: Dictionary = views[view]
 		var controls := BTFaces.Controls.new()
@@ -80,7 +80,7 @@ func inspect(person: Seedpath.Seed, views: Dictionary) -> void:
 		if settings.has("magnification"):
 			displacement(person, controls, settings.magnification)
 		stage.camera.size = settings.height_m
-		stage.pivot.rotation = Vector3(0, settings.yaw, 0)
+		stage.pivot.rotation = Vector3(settings.get("pitch", 0), settings.yaw, 0)
 		stage.pivot.position = Vector3(settings.get("shift_x", 0), Studio.CENTER_Y + settings.shift_y, 0)
 		stage.key_light.light_color = Color(settings.get("key_color", "ffebd6"))
 		stage.key_light.light_energy = settings.get("energy", 1.28)
@@ -112,8 +112,9 @@ func run() -> void:
 		for view in VIEWS:
 			var settings: Array = VIEWS[view]
 			stage.orient(settings[1], true)
+			stage.camera.size = .48
 			# Fixed offsets keep the longest neck and the back of the head in frame.
-			stage.pivot.position = Vector3([0.0, .029, .062][settings[1]], Studio.CENTER_Y + .046, 0)
+			stage.pivot.position = Vector3([0.0, .029, .062][settings[1]], Studio.CENTER_Y + .038, 0)
 			present(settings[2])
 			await shot(view, settings[0])
 		await inspect(person, diagnostics)

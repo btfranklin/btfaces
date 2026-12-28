@@ -68,3 +68,10 @@ Each candidate has a stable side and index within its region. A density
 change filters candidates without moving retained roots. Pigment uses
 `face/hair/pigment`. Grooming affects only portraits. The neutral mesh,
 original-order positions, OBJ, coefficients and identity hash stay the same.
+
+Scalp style, pigment, hairline, thinning, curl, gray onset and span use
+separate `face/hair` children. Beard style, density and length use
+`face/beard`. The candidate roots are fixed in reference triangles.
+An age edit changes the default gray fraction, leaving explicit gray
+edits, style and root choices intact. Brows retain their own aging rate.
+Changing beard style has no effect on scalp sampling, brows or anatomy.

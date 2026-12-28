@@ -2,6 +2,9 @@ extends Control
 
 const Studio := preload("studio.gd")
 const WORLD := 2857927792
+# Match the comparison framing, including the tallest hairstyles.
+const PORTRAIT_HEIGHT := .48
+const EYE_SHIFT := .038
 const DARK := Color("10151d")
 const PANEL := Color("1b222e")
 const INK := Color("edf1f5")
@@ -10,7 +13,13 @@ const TEAL := Color("80dfc6")
 const LABELS := ["Face width", "Face length", "Jaw width", "Chin", "Cheeks",
 	"Eye spacing", "Opening", "Tilt", "Brow ridge", "Nose length", "Nose width",
 	"Nose tip", "Mouth width", "Lip height", "Lip gap", "Age (years)", "Asymmetry", "Skin tone",
-	"Brow density", "Brow arch", "Lash length"]
+	"Brow density", "Brow arch", "Lash length", "Hair color", "Gray", "Thinning",
+	"Hairline", "Curl", "Density", "Length"]
+const SECTIONS := {
+	"width": "STRUCTURE", "spacing": "EYES", "nose_length": "NOSE", "mouth": "MOUTH",
+	"age_years": "TRAITS", "brow_density": "BROWS AND LASHES", "hair_color": "HAIR",
+	"beard_density": "FACIAL HAIR",
+}
 var keys := BTFaces.CONTROLS + BTFaces.TRAITS.keys()
 
 var studio := Studio.new()
@@ -29,6 +38,10 @@ var slider_list: Array[HSlider] = []
 var readouts: Array[Button] = []
 var modes: Array[Button] = []
 var layers: Dictionary[String, CheckBox] = {}
+var uncovered := CheckBox.new()
+var styles: Dictionary[String, OptionButton] = {}
+var tabs: Array[Button] = []
+var pages: Array[ScrollContainer] = []
 var gallery_button: Button
 var gallery_layer := Control.new()
 var gallery_hint: Label
@@ -162,6 +175,8 @@ func _stage(column: VBoxContainer) -> void:
 	frame.add_theme_stylebox_override("panel", _style(Color("252e3b"), 0))
 	column.add_child(frame)
 	frame.add_child(studio)
+	studio.pivot.position.y = Studio.CENTER_Y + EYE_SHIFT
+	studio.camera.size = PORTRAIT_HEIGHT
 	frame.add_child(gallery_layer)
 	gallery_layer.hide()
 	gallery_layer.add_child(gallery)
@@ -173,8 +188,8 @@ func _stage(column: VBoxContainer) -> void:
 	gallery_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var views := _row(column)
 	views.alignment = BoxContainer.ALIGNMENT_CENTER
-	for i in 3:
-		_button(views, ["Front", "Three-quarter", "Profile"][i], _orient.bind(i))
+	for i in 5:
+		_button(views, ["Front", "Three-quarter", "Profile", "Back", "Crown"][i], _orient.bind(i))
 	var light := _row(column)
 	_label(light, "Key light", 14, MUTED)
 	lighting.min_value = -95
@@ -186,31 +201,75 @@ func _stage(column: VBoxContainer) -> void:
 	light.add_child(lighting)
 
 
-func _controls(column: VBoxContainer) -> void:
-	var top := _row(column)
-	_label(top, "Anatomy", 20).size_flags_horizontal = SIZE_EXPAND_FILL
-	_button(top, "Reset all", _clear)
-	var visibility := _row(column)
-	_label(visibility, "Show", 14, MUTED)
-	for layer in ["brows", "lashes"]:
-		var box := CheckBox.new()
-		box.text = layer.capitalize()
-		box.button_pressed = true
-		box.tooltip_text = "Toggle %s in the shaded portrait" % layer
-		box.toggled.connect(_toggle_layer.bind(layer))
-		visibility.add_child(box)
-		layers[layer] = box
+func _page(column: VBoxContainer) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	column.add_child(scroll)
+	pages.append(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 8)
 	scroll.add_child(list)
+	return list
+
+
+func _tab(index: int) -> void:
+	for i in pages.size():
+		pages[i].visible = i == index
+		tabs[i].add_theme_color_override("font_color", TEAL if i == index else MUTED)
+
+
+func _grooming(list: VBoxContainer) -> void:
+	list.add_theme_constant_override("separation", 6)
+	uncovered.text = "Uncovered head"
+	uncovered.tooltip_text = "Hide all hair while keeping each layer selection"
+	uncovered.toggled.connect(_toggle_grooming)
+	list.add_child(uncovered)
+	var visibility := GridContainer.new()
+	visibility.columns = 2
+	list.add_child(visibility)
+	for layer in ["brows", "lashes", "scalp", "beard"]:
+		var box := CheckBox.new()
+		box.text = {"scalp": "Scalp hair", "beard": "Facial hair"}.get(layer, layer.capitalize())
+		box.button_pressed = true
+		box.size_flags_horizontal = SIZE_EXPAND_FILL
+		box.tooltip_text = "Toggle %s in the shaded portrait" % box.text.to_lower()
+		box.toggled.connect(_toggle_layer.bind(layer))
+		visibility.add_child(box)
+		layers[layer] = box
+	_label(list, "STYLE", 12, TEAL)
+	for key in BTFaces.STYLES:
+		var row := _row(list)
+		_label(row, "Scalp" if key == "hair_style" else "Facial hair", 14).custom_minimum_size.x = 92
+		var picker := OptionButton.new()
+		picker.size_flags_horizontal = SIZE_EXPAND_FILL
+		picker.fit_to_longest_item = false
+		picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		picker.add_theme_font_size_override("font_size", 14)
+		picker.add_item("Generated")
+		for style in BTFaces.STYLES[key]:
+			picker.add_item(style.capitalize())
+		picker.item_selected.connect(_edit_style.bind(key))
+		row.add_child(picker)
+		styles[key] = picker
+
+
+func _controls(column: VBoxContainer) -> void:
+	var top := _row(column)
+	for caption in ["Anatomy", "Grooming"]:
+		tabs.append(_button(top, caption, _tab.bind(tabs.size())))
+	_label(top, "").size_flags_horizontal = SIZE_EXPAND_FILL
+	_button(top, "Reset all", _clear)
+	var list := _page(column)
+	var grooming := _page(column)
+	_grooming(grooming)
+	_tab(0)
 	for i in keys.size():
-		if i in [0, 5, 9, 12, 15, 18]:
-			_label(list, {0:"STRUCTURE",5:"EYES",9:"NOSE",12:"MOUTH",15:"TRAITS",18:"GROOMING"}[i], 12, TEAL)
+		if keys[i] == "brow_density":
+			list = grooming
+		if keys[i] in SECTIONS:
+			_label(list, SECTIONS[keys[i]], 12, TEAL)
 		var row := _row(list)
 		_label(row, LABELS[i], 14).custom_minimum_size.x = 92
 		var slider := HSlider.new()
@@ -260,13 +319,20 @@ func _select(value: int, id: String) -> void:
 
 func _clear() -> void:
 	edits = BTFaces.Controls.new()
+	uncovered.set_pressed_no_signal(false)
 	for box in layers.values():
 		box.set_pressed_no_signal(true)
+	_visibility()
 	_render()
 
 
 func _edit(value: float, i: int) -> void:
 	edits.set(keys[i], value)
+	dirty = true
+
+
+func _edit_style(index: int, key: String) -> void:
+	edits.set(key, null if index == 0 else BTFaces.STYLES[key][index - 1])
 	dirty = true
 
 
@@ -285,10 +351,16 @@ func _render() -> void:
 	var ms := (Time.get_ticks_usec() - start) / 1000.0
 	for layer in layers:
 		head.set_layer(layer, layers[layer].button_pressed)
-	head.set_grooming(studio.mode == 0)
+	head.set_grooming(studio.mode == 0 and not uncovered.button_pressed)
 	studio.replace_head(head)
 	var positions := faces.get_control_values(person, edits)
 	positions.merge(faces.get_traits(person, edits))
+	var generated := faces.get_traits(person)
+	for key in styles:
+		var picker := styles[key]
+		picker.set_item_text(0, "Generated · " + generated[key].capitalize())
+		picker.select(0 if edits.get(key) == null else BTFaces.STYLES[key].find(edits.get(key)) + 1)
+		picker.add_theme_color_override("font_color", TEAL if picker.selected else INK)
 	for i in keys.size():
 		var key: String = keys[i]
 		var changed: bool = edits.get(key) != null
@@ -297,6 +369,19 @@ func _render() -> void:
 		readouts[i].add_theme_color_override("font_color", TEAL if changed else MUTED)
 	_example()
 	status.text = "%.1f ms   /   Base mesh\n%d vertices   ·   %d triangles" % [ms, BTFaces.VERTICES, studio.original.get_faces().size()/3]
+
+
+func _visibility() -> void:
+	uncovered.disabled = gallery_layer.visible or studio.mode != 0
+	for box in layers.values():
+		box.disabled = uncovered.disabled or uncovered.button_pressed
+
+
+func _toggle_grooming(hidden: bool) -> void:
+	_visibility()
+	studio.subject.set_grooming(not hidden and studio.mode == 0)
+	studio.refresh()
+	_example()
 
 
 func _toggle_layer(enabled: bool, layer: String) -> void:
@@ -311,10 +396,15 @@ func _example() -> void:
 	for key in keys:
 		if edits.get(key) != null:
 			snippet += "controls.%s = %.2f\n" % [key, edits.get(key)]
+	for key in styles:
+		if edits.get(key) != null:
+			snippet += "controls.%s = %s\n" % [key, JSON.stringify(edits.get(key))]
 	snippet += "var portrait := faces.generate_portrait(person, controls)\n"
 	for layer in layers:
 		if not layers[layer].button_pressed:
 			snippet += 'portrait.set_layer("%s", false)\n' % layer
+	if uncovered.button_pressed:
+		snippet += "portrait.set_grooming(false)\n"
 	code.text = snippet + "add_child(portrait)"
 
 
@@ -341,19 +431,23 @@ func _save(path: String) -> void:
 func _mode(index: int) -> void:
 	studio.set_mode(index)
 	if studio.subject:
-		studio.subject.set_grooming(index == 0)
-	for box in layers.values():
-		box.disabled = index != 0
+		studio.subject.set_grooming(index == 0 and not uncovered.button_pressed)
+	_visibility()
 	for i in 3:
 		modes[i].add_theme_color_override("font_color", TEAL if i == index else MUTED)
 
 
 func _orient(index: int) -> void:
-	studio.orient(index)
+	if index < Studio.VIEWS.size():
+		studio.orient(index)
+	else:
+		studio.pivot.rotation = Vector3(0, PI, 0) if index == 3 else Vector3(-PI / 2.0, 0, 0)
+		studio.refresh()
 
 
 func _reset() -> void:
-	studio.orient(1, true)
+	studio.orient(1)
+	studio.camera.size = PORTRAIT_HEIGHT
 	lighting.value = 32
 
 
@@ -368,15 +462,16 @@ func _toggle_gallery() -> void:
 			field.editable = not showing
 		else:
 			field.disabled = showing
-	for box in layers.values():
-		box.disabled = showing or studio.mode != 0
+	for picker in styles.values():
+		picker.disabled = showing
+	_visibility()
 	gallery.refresh()
 	studio.refresh()
 
 
 func _pick(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var p: Vector2 = (event.position - gallery_layer.size * 0.5) / gallery_layer.size.y * gallery.camera.size / Studio.CELL
+		var p: Vector2 = (event.position - gallery_layer.size * 0.5) / gallery_layer.size.y * gallery.camera.size / PORTRAIT_HEIGHT
 		var col := roundi(p.x / Studio.GALLERY_RATIO) + 2
 		var row := roundi(p.y) + 2
 		var i := row * 5 + col
@@ -388,11 +483,16 @@ func _process(_delta: float) -> void:
 	if dirty:
 		_render()
 	if gallery_layer.visible:
-		var span := 5.0 * Studio.CELL * maxf(1.0, Studio.GALLERY_RATIO * gallery_layer.size.y / maxf(1.0, gallery_layer.size.x))
+		var span := 5.0 * PORTRAIT_HEIGHT * maxf(1.0, Studio.GALLERY_RATIO * gallery_layer.size.y / maxf(1.0, gallery_layer.size.x))
 		if not is_equal_approx(gallery.camera.size, span):
 			gallery.camera.size = span
 			gallery.refresh()
 		var i := gallery.pivot.get_child_count()
 		if i < 25:
 			var p := Seedpath.create(WORLD).child("person", "port/%02d" % i)
-			gallery.add_portrait(faces.generate_portrait(p), i)
+			var head := faces.generate_portrait(p)
+			head.position.x = (2 - i % 5) * PORTRAIT_HEIGHT * Studio.GALLERY_RATIO
+			head.position.y = (2 - floori(i / 5.0)) * PORTRAIT_HEIGHT + EYE_SHIFT
+			head.rotation.y = Studio.VIEWS[1]
+			gallery.pivot.add_child(head)
+			gallery.refresh()

@@ -61,6 +61,7 @@ func _initialize() -> void:
 	_test_skin(faces, first)
 	_test_mesh(faces, first, heads[0])
 	_test_portraits(faces, root, heads)
+	_test_hair(faces, root)
 	_check_population(faces, root)
 	var asset := FileAccess.open("res://addons/btfaces/data/head.res", FileAccess.READ)
 	check(asset.get_length() < 5 * 1024 * 1024, "Packed model exceeds 5 MiB")
@@ -184,7 +185,11 @@ func _test_traits(faces: BTFaces, person: Seedpath.Seed) -> void:
 			edits.set(key, value)
 			var expected := traits.duplicate()
 			expected[key] = clampf(value, bounds[0], bounds[1])
-			check(faces.get_traits(person, edits) == expected, "Trait edit " + key)
+			var actual := faces.get_traits(person, edits)
+			if key == "age_years":
+				# Only the default gray fraction follows an edit to age.
+				expected.gray_amount = actual.gray_amount
+			check(actual == expected, "Trait edit " + key)
 			check(faces.get_weights(person, edits) == weights, "Trait changed weights " + key)
 		edits.set(key, null)
 		check(faces.generate_vertices(person, edits) == current, "Reset " + key)
@@ -337,3 +342,82 @@ func _check_roots(faces: BTFaces, people: Seedpath.Seed, id: String, points: Pac
 			if index < 0 or index >= vertices.size() or not vertices[index].is_finite() or not normals[index].is_normalized():
 				check(false, "%s %s invalid strand vertex %d" % [id, key, index])
 				break
+
+
+func _test_hair(faces: BTFaces, people: Seedpath.Seed) -> void:
+	var person := people.child("port/04")
+	var edits := BTFaces.Controls.new()
+	var defaults := faces.get_traits(person)
+	for key in BTFaces.STYLES:
+		for invalid in ["unknown", "", true, 1]:
+			edits.set(key, invalid)
+			check(faces.generate_portrait(person, edits) == null, "Invalid style " + key)
+		edits.set(key, null)
+		check(faces.get_traits(person, edits) == defaults, "Style reset " + key)
+	for i in 125:
+		var id := "port/%02d" % i if i < 25 else "check/%03d" % (i - 25)
+		var seed_node := people.child(id)
+		var previous := -1.0
+		var style: String = faces.get_traits(seed_node).hair_style
+		for age in [18, 35, 55, 75, 85]:
+			edits.age_years = age
+			var values := faces.get_traits(seed_node, edits)
+			check(values.gray_amount >= previous and values.gray_amount <= 1, "Gray progression " + id)
+			check(values.hair_style == style, "Age changed style " + id)
+			previous = values.gray_amount
+	edits.gray_amount = 0
+	edits.thinning = 0
+	edits.beard_density = .6
+	edits.hair_style = "parted"
+	check(faces.get_traits(person, edits).gray_amount == 0, "Explicit gray override")
+	var scalp := []
+	var brows := []
+	for style in BTFaces.STYLES.beard_style:
+		edits.beard_style = style
+		var head := faces.generate_portrait(person, edits)
+		var hair: Array = head.get_node("scalp").mesh.surface_get_arrays(0)
+		var arch: Array = head.get_node("brows").mesh.surface_get_arrays(0)
+		check(scalp.is_empty() or scalp == hair, "Beard changed scalp")
+		check(brows.is_empty() or brows == arch, "Beard changed brows")
+		scalp = hair
+		brows = arch
+		check(head.has_node("beard") == (style != "clean"), "Beard selection " + style)
+		_check_hair_meshes(head)
+		head.free()
+	var beard := []
+	for style in BTFaces.STYLES.hair_style:
+		edits.hair_style = style
+		var head := faces.generate_portrait(Seedpath.from_hash(person.hex), edits)
+		check(head.has_node("scalp") == (style != "bare"), "Hair selection " + style)
+		var chin: Array = head.get_node("beard").mesh.surface_get_arrays(0)
+		check(beard.is_empty() or beard == chin, "Hair changed beard")
+		beard = chin
+		_check_hair_meshes(head)
+		head.free()
+	edits.thinning = 1
+	edits.beard_density = 0
+	var bare := faces.generate_portrait(person, edits)
+	check(not bare.has_node("beard") and not bare.has_node("scalp"), "Bare head")
+	bare.free()
+
+
+func _check_hair_meshes(head: MeshInstance3D) -> void:
+	for layer in ["scalp", "beard"]:
+		var child := head.get_node_or_null(layer) as MeshInstance3D
+		if not child:
+			continue
+		var mesh := child.mesh
+		check(mesh.get_surface_count() > 0, "Missing surfaces " + layer)
+		for i in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(i)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			check(vertices.size() == normals.size(), "Invalid normals " + layer)
+			for j in vertices.size():
+				if not vertices[j].is_finite() or not normals[j].is_normalized():
+					check(false, "Invalid hair vertex %s %d" % [layer, j])
+					break
+			for j in arrays[Mesh.ARRAY_INDEX]:
+				if j < 0 or j >= vertices.size():
+					check(false, "Invalid hair index " + layer)
+					break

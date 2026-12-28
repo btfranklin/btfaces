@@ -128,3 +128,15 @@ rim. Each layer batches tapered strips with vertex colors into one surface.
 The first portrait initializes the shared reference index. The plain head
 skips that work. The [benchmarks](comparisons.md#eyes-and-rendering-cost)
 include the cost of drawing visible attachments.
+
+## Scalp and facial hair
+
+The [scalp](../addons/btfaces/internal/scalp.gd) and
+[beard](../addons/btfaces/internal/beard.gd) sample root triangles by
+reference area. The deformed positions supply each lock's starting point.
+The scalp combines a fitted foundation with tapered locks guided by the
+part, crown and skull surface. A filtered shader shades the fibers.
+Facial hair uses a close layer of stubble under longer strands. Both
+builders share a [pigment palette](../addons/btfaces/internal/hair_color.gd)
+and use fixed thresholds to turn individual hairs gray over time.
+The shared region tables initialize on demand.

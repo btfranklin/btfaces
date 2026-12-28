@@ -230,6 +230,14 @@ def build(root, sources):
             sheets.append(progression(root, candidate, f"brows-{angle}.png",
                                       [f"rim-{angle}-{part}" for part in ("brows", "lashes", "both")],
                                       ["Brows", "Lashes", "Both"], width=350))
+    if "hair-front" in candidate["views"]:
+        for layer in ("hair", "uncovered"):
+            angles = ["front", "side", "rear", "crown"]
+            sheets.append(progression(root, candidate, layer + ".png",
+                                      [layer + "-" + a for a in angles], [a.title() for a in angles]))
+        sheets.append(progression(root, candidate, "gray.png",
+                                  [f"hair-{a}" for a in (20, 35, 55, 75)],
+                                  ["20 years", "35 years", "55 years", "75 years"]))
     if len(stages) == 6:
         sheets.extend(history(root, stages))
     data = {"stages": stages, "sheets": sheets}

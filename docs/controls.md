@@ -63,3 +63,27 @@ Each numeric property below accepts 0–1 and appears in `get_traits`.
 - `brow_density` filters the hairs along the brow. Zero removes them.
 - `brow_arch` raises the arch independently of anatomical `brow` depth.
 - `lash_length` scales the upper and lower lashes. Zero removes them.
+
+## Hair styles
+
+In the workshop open **Grooming**. Select **Generated** to clear a style
+choice. Use the visibility controls to compare styles with the same bare
+head. Each style is a string on `BTFaces.Controls`. Set null for the
+identity's default. Read the resolved strings with `get_traits`.
+
+| Property | Choices |
+| --- | --- |
+| `hair_style` | `bare`, `crop`, `swept`, `parted`, `curly` |
+| `beard_style` | `clean`, `stubble`, `mustache`, `goatee`, `sideburns`, `full` |
+
+- `hair_color` ranges from dark to light. Brows use a darker range of
+  the same pigment input. `gray_amount` overrides the age-derived share
+  of gray scalp and facial hair.
+- `hairline` increases recession at the temples. `thinning` opens the crown
+  and removes scalp hair at 1. `curl` changes the bend in the locks.
+- `beard_density` controls coverage. Zero removes facial hair.
+  `beard_length` adjusts growth in the chosen region.
+
+All seven numeric controls range from 0 to 1. An uncovered scalp and
+a full beard can coexist. For example, set `controls.hair_style = "bare"`
+and `controls.beard_style = "full"` before calling `generate_portrait`.

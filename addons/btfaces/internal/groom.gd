@@ -186,7 +186,7 @@ func _lashes(batch: Strips, points: PackedVector3Array, seed_node: Seedpath.Seed
 func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary,
 		audit: Dictionary = {}) -> Dictionary:
 	var face := person.child("face")
-	var color := face.child("hair", "pigment").random().random()
+	var color: float = traits.hair_color
 	var gray := smoothstep(40, 92, traits.age_years) * .54
 	var pigment := Color("1d1310").lerp(Color("60381e"), color * color)
 	var brows := Strips.new()

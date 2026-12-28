@@ -41,7 +41,9 @@ Use `generate_vertices` for the original vertex order.
 
 The portrait is the head node. Add it to a scene or free it with its children.
 `set_layer("brows", false)` and `set_layer("lashes", false)` hide individual
-layers. Pass true to restore them. A missing layer is ignored.
+layers. Use the same method with `"scalp"` and `"beard"`. The
+[style choices](../docs/controls.md#hair-styles) accept a listed string
+or null. Invalid styles follow the invalid-edit rules. Pass true to restore them. A missing layer is ignored.
 `set_grooming(false)` temporarily hides all attachments for inspection.
 `set_grooming(true)` restores the individual choices. Only a visible brow
 layer reduces the skin shader's `drawn_brow` parameter. Every generated

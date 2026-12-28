@@ -30,7 +30,15 @@ differences. Age 35 and asymmetry 0 preserve the shape before both edits.
 Use `controls.skin_tone` from 0 (lighter) to 1 (deeper) for pigmentation.
 It changes only the skin material. Other controls still work independently.
 
-The portrait has independent brow and lash meshes. Set `brow_density`,
+Choose a `hair_style` of `"bare"`, `"crop"`, `"swept"`, `"parted"` or
+`"curly"`. Choose a `beard_style` of `"clean"`, `"stubble"`, `"mustache"`,
+`"goatee"`, `"sideburns"` or `"full"`. Assign null to restore a seeded
+style. The numeric controls `hair_color`, `gray_amount`, `thinning`,
+`hairline`, `curl`, `beard_length` and `beard_density` accept values from
+0 to 1. By default the gray fraction follows age. Hide either layer with
+`head.set_layer("scalp", false)` or `head.set_layer("beard", false)`.
+
+The portrait also has independent brow and lash meshes. Set `brow_density`,
 `brow_arch` and `lash_length` from 0 to 1. Zero density or length omits
 that layer. Hide a layer temporarily with `head.set_layer("brows", false)`
 or `head.set_layer("lashes", false)`. Use `generate` for the plain head.
