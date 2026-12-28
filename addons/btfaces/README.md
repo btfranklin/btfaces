@@ -24,7 +24,8 @@ func _ready() -> void:
 
 Omit controls to use the generated defaults. Read effective adult age
 (18–85 years) with `BTFaces.new().get_traits(person, controls).age_years`.
-Age 35 preserves the original soft tissue shape.
+Set `controls.asymmetry` from 0 to 1 to adjust the added left–right
+differences. Age 35 and asymmetry 0 preserve the shape before both edits.
 
 Coordinates are meters, with +Y
 up and the nose toward -Z. Call `generate_mesh` to cache an ArrayMesh, or

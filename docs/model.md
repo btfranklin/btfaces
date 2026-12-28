@@ -20,7 +20,11 @@ no FLAME assets or comparison portraits.
 4. Store the neutral positions as float32 and quantize each field with its
    own float32 scale and three biased bytes per vertex. Recalculate the
    landmark table after quantization.
-5. [Pack the resource](../tools/model/pack.gd) with topology, the response
+5. Reflect seven soft-tissue landmarks about the neutral nasal midline.
+   Require reciprocal nearest vertices within 0.06 mm and write the
+   [source pairs](../addons/btfaces/internal/probes.gd). These correspond
+   exactly in the source topology, including a self-pair at the nose.
+6. [Pack the resource](../tools/model/pack.gd) with topology, the response
    table and notices. Standard Godot resource exports include it without
    custom file filters. The runtime checks the three data hashes.
 
@@ -38,6 +42,7 @@ curl -fLsS -o ict.zip https://codeload.github.com/USC-ICT/ICT-FaceKit/zip/da5f95
 python3 "$root/tools/model/import_ict.py" ict.zip source
 OPENBLAS_NUM_THREADS=1 python3 "$root/tools/model/compile_model.py" source
 shasum -a 256 -c "$root/tools/model/checksums.txt"
+cmp probes.gd "$root/addons/btfaces/internal/probes.gd"
 godot --headless --path "$root" --script tools/model/pack.gd -- "$work"
 cd "$root"
 python3 tools/setup.py

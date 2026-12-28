@@ -192,6 +192,12 @@ def build(root, sources):
             sheets.append(progression(root, candidate, f"ages{suffix}.png",
                                       [f"age{age}{suffix}" for age in ages],
                                       [f"{age} years{suffix.replace('-', ' / ')}" for age in ages]))
+    if "balance-off" in candidate["views"]:
+        for suffix in ("", "-mirror"):
+            sheets.append(progression(root, candidate, f"balance{suffix}.png",
+                                      [f"balance-{key}{suffix}" for key in ("off", "seeded", "max")]
+                                      + ["displacement-8x"],
+                                      ["Off", "Seeded", "Maximum", "Front · motion ×8"]))
     data = {"stages": stages, "sheets": sheets}
     template = (HERE / "viewer.html").read_text(encoding="utf-8")
     # Embed the list so a browser opening file:// never needs a fetch or server.

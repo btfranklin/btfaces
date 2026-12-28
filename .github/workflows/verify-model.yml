@@ -36,6 +36,7 @@ jobs:
                   python3 "$GITHUB_WORKSPACE/tools/model/import_ict.py" ../ict.zip source
                   python3 "$GITHUB_WORKSPACE/tools/model/compile_model.py" source
                   sha256sum -c "$GITHUB_WORKSPACE/tools/model/checksums.txt"
+                  cmp probes.gd "$GITHUB_WORKSPACE/addons/btfaces/internal/probes.gd"
                   godot --headless --path "$GITHUB_WORKSPACE" --script tools/model/pack.gd -- "$PWD"
                   test "$(stat -c %s "$GITHUB_WORKSPACE/addons/btfaces/data/head.res")" -lt 5242880
             - uses: actions/upload-artifact@v7

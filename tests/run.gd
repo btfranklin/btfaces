@@ -185,6 +185,12 @@ func _test_traits(faces: BTFaces, person: Seedpath.Seed) -> void:
 			check(faces.get_weights(person, edits) == weights, "Trait changed weights " + key)
 		edits.set(key, null)
 		check(faces.generate_vertices(person, edits) == current, "Reset " + key)
+	edits.asymmetry = 0
+	var symmetric := faces.generate_vertices(person, edits)
+	var aged := faces._model.vertices(weights)
+	faces._aging.apply(aged, person.child("face", "age"), traits.age_years)
+	faces._lids.fit(faces._model, aged)
+	check(symmetric == aged, "Zero added asymmetry")
 	edits.age_years = 35
 	var base := faces._model.vertices(weights)
 	faces._lids.fit(faces._model, base)
@@ -198,5 +204,6 @@ func _test_traits(faces: BTFaces, person: Seedpath.Seed) -> void:
 		for i in [4841, 21451, 23021]:
 			check(points[i].distance_to(base[i]) < .00002, "Protected landmark %d age %d" % [i, years])
 		last = cheek
+	edits.asymmetry = null
 	edits.age_years = traits.age_years
 	check(faces.generate_vertices(person, edits) == current, "Age restored")

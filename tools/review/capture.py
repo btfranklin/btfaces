@@ -44,6 +44,17 @@ def age_views():
             for years in (20, 35, 55, 75) for mode, suffix in enumerate(("", "-clay"))}
 
 
+def asymmetry_views():
+    views = {}
+    for name, edits in (("off", {"asymmetry": 0}), ("seeded", {}), ("max", {"asymmetry": 1})):
+        for mirror in (False, True):
+            key = f"balance-{name}" + ("-mirror" if mirror else "")
+            views[key] = dict(size=[400, 435], height_m=.27, shift_y=.017,
+                              yaw=0, key_degrees=32, mirror=mirror, edits=edits)
+    views["displacement-8x"] = dict(views["balance-max"], magnification=8)
+    return views
+
+
 def describe(project, output, label, graphics, diagnostics):
     cast = json.loads((output / "identities.json").read_text())
     if list(cast) != [f"port/{i:02}" for i in range(25)]:
@@ -83,10 +94,13 @@ def main():
     parser.add_argument("--source", type=Path, default=ROOT, help="Checkout with Seedpath installed")
     parser.add_argument("--eyes", action="store_true", help="Include paired eye views and lid extremes")
     parser.add_argument("--ages", action="store_true", help="Compare shaded and clay adult ages")
+    parser.add_argument("--asymmetry", action="store_true", help="Include front, mirror and displacement views")
     args = parser.parse_args()
     diagnostics = eye_views() if args.eyes else {}
     if args.ages:
         diagnostics.update(age_views())
+    if args.asymmetry:
+        diagnostics.update(asymmetry_views())
     output = args.output.resolve()
     output.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix="btfaces-render-") as tmp:

@@ -76,3 +76,11 @@ Use `--ages` on a checkout with age controls. The extra shaded and clay
 views render each person at 20, 35, 55 and 75. These closer crops use a
 fixed 0.32 m span. Inspect both 25-row sheets and the individual PNGs.
 The capture also records resolved defaults in `traits.json`.
+
+## Asymmetry
+
+Add `--asymmetry` for frontal and horizontally mirrored views at zero,
+seeded and full strength. The diagnostic displacement view multiplies
+the change from zero to full strength by eight. Blue means no movement.
+Orange marks 1 mm or more before amplification. Judge expression on the
+ordinary views. The diagnostic shows the skin alone.

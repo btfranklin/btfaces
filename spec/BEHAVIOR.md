@@ -47,4 +47,11 @@ Age is uniform over [18, 85) from `face/age/years`. Keys `cheeks`, `eyes`
 and `lower` under `face/age` give independent rates from 0.75 to 1.25.
 Each uses one unsigned 32-bit draw divided by 2³². The age offsets apply
 after the base shape and before the final lid fit. Existing seeds acquire
-a generated age. An explicit 35 reproduces the shape before aging.
+a generated age. At 35 the age offsets vanish.
+
+Under `face/asymmetry`, `strength` defaults to a uniform value in
+[0.55, 0.95). A signed `tendency` contributes 55% of each direction.
+Independent keys `brow`, `opening`, `cheek`, `nose`, `corner` and `jaw`
+contribute the remaining 45%. The [regional limits](../docs/architecture.md#asymmetry)
+apply after aging and before lid fitting. Seeded heads now include this
+variation. An explicit zero restores the shape before this addition.

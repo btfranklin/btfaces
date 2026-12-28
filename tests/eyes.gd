@@ -4,6 +4,8 @@ const Lids := BTFaces.Lids
 var worst := 0.0
 var where := ""
 var failed := false
+const Balance := BTFaces.Asymmetry
+var changes: Array[PackedFloat32Array] = []
 
 func _initialize() -> void:
 	var faces := BTFaces.new()
@@ -24,14 +26,46 @@ func _initialize() -> void:
 		var reference := BTFaces.Controls.new()
 		reference.age_years = 35
 		check_folds(id, points, faces.generate_vertices(person, reference))
+		reference.age_years = null
+		reference.asymmetry = 0.0
+		var off := faces.generate_vertices(person, reference)
+		changes.append(difference(id, points, off))
+	for j in Balance.KEYS.size():
+		var low := INF
+		var high := -INF
+		var total := 0.0
+		for row in changes:
+			low = minf(low, row[j])
+			high = maxf(high, row[j])
+			total += row[j]
+		var mean := total / changes.size()
+		print("%s signed mm %.4f to %.4f, mean %.4f" % [Balance.KEYS[j], low, high, mean])
+		if low >= 0 or high <= 0 or absf(mean) > .2:
+			failed = true
 	for i in 8:
 		var edits := BTFaces.Controls.new()
 		edits.opening = 2.1 if i & 1 else -2.1
 		edits.spacing = 2.1 if i & 2 else -2.1
 		edits.tilt = 2.1 if i & 4 else -2.1
+		edits.mouth = -edits.spacing
+		edits.lip_gap = edits.tilt
+		edits.lips = edits.opening
+		var initial := PackedFloat32Array()
 		for age in [18, 35, 85]:
 			edits.age_years = age
-			inspect(faces, "port/00 extremes %d at %d" % [i, age], faces.generate_vertices(first, edits), neutral)
+			var name := "port/00 extremes %d at %d" % [i, age]
+			edits.asymmetry = 0.0
+			var off := faces.generate_vertices(first, edits)
+			edits.asymmetry = 1.0
+			var points := faces.generate_vertices(first, edits)
+			inspect(faces, name, points, neutral)
+			var shift := difference(name, points, off)
+			if age == 18:
+				initial = shift
+			for j in shift.size():
+				if initial[j] * shift[j] < -.00001:
+					printerr(name, " reversed tendency ", Balance.KEYS[j])
+					failed = true
 	print("Worst lid error %.5f mm at %s" % [worst, where])
 	if not failed:
 		print("Eye contact passed")
@@ -77,3 +111,14 @@ func check_folds(id: String, points: PackedVector3Array, base: PackedVector3Arra
 		if before.dot(after) <= 0.0:
 			printerr(id, " folded skin at ", f)
 			failed = true
+
+func difference(id: String, points: PackedVector3Array, off: PackedVector3Array) -> PackedFloat32Array:
+	var delta := Balance.measure(points)
+	var base := Balance.measure(off)
+	var limits := [1.95, 1.0, 2.51, 1.11, 1.1, 1.36]
+	for i in delta.size():
+		delta[i] -= base[i]
+		if absf(delta[i]) > limits[i]:
+			printerr(id, " ", Balance.KEYS[i], " changed by ", delta[i], " mm")
+			failed = true
+	return delta

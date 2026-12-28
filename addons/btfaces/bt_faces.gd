@@ -5,8 +5,9 @@ extends RefCounted
 
 const Surfaces := preload("internal/surfaces.gd")
 const Model := preload("internal/model.gd")
+const Asymmetry := preload("internal/asymmetry.gd")
 const Aging := preload("internal/aging.gd")
-const TRAITS := {"age_years": [18.0, 85.0]}
+const TRAITS := {"age_years": [18.0, 85.0], "asymmetry": [0.0, 1.0]}
 const Lids := preload("internal/lids.gd")
 const VERTICES := Model.COUNT
 const CONTROLS := [
@@ -30,6 +31,7 @@ const CONTRAST := {
 }
 
 static var _model: Model
+static var _asymmetry: Asymmetry
 static var _aging: Aging
 static var _lids: Lids
 static var _surfaces: Surfaces
@@ -53,6 +55,7 @@ class Controls extends RefCounted:
 	var lips: Variant = null
 	var lip_gap: Variant = null
 	var age_years: Variant = null
+	var asymmetry: Variant = null
 
 
 func _init() -> void:
@@ -87,7 +90,9 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 	if not _valid(person, controls):
 		return {}
 	var age := person.child("face", "age", "years").random()
-	var traits := {"age_years": 18.0 + 67.0 * age.uint32() / 4294967296.0}
+	var strength := person.child("face", "asymmetry", "strength").random()
+	var traits := {"asymmetry": .55 + .4 * strength.uint32() / 4294967296.0,
+			"age_years": 18.0 + 67.0 * age.uint32() / 4294967296.0}
 	if controls != null:
 		for key in TRAITS:
 			if controls.get(key) != null:
@@ -143,7 +148,10 @@ func get_weights(person: Seedpath.Seed, controls: Controls = null) -> PackedFloa
 
 ## Return current slider positions, including the effects of earlier controls.
 func get_control_values(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
-	var weights := get_weights(person, controls)
+	return _values(get_weights(person, controls))
+
+
+func _values(weights: PackedFloat32Array) -> Dictionary:
 	var values := {}
 	if weights.is_empty():
 		return values
@@ -169,8 +177,11 @@ func generate_vertices(person: Seedpath.Seed, controls: Controls = null) -> Pack
 	if _lids == null:
 		_lids = Lids.new(_model)
 		_aging = Aging.new(_model.rest)
+		_asymmetry = Asymmetry.new(_model.rest)
 	var points := _model.vertices(weights)
-	_aging.apply(points, person.child("face", "age"), get_traits(person, controls).age_years)
+	var traits := get_traits(person, controls)
+	_aging.apply(points, person.child("face", "age"), traits.age_years)
+	_asymmetry.apply(points, person.child("face", "asymmetry"), traits.asymmetry, traits.age_years, _values(weights))
 	_lids.fit(_model, points)
 	return points
 

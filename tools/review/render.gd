@@ -15,16 +15,40 @@ var index: int
 func _initialize() -> void:
 	run.call_deferred()
 
-func shot(view: String, size: Vector2i) -> void:
+func shot(view: String, size: Vector2i, mirror := false) -> void:
 	stage.viewport.size = size
 	stage.refresh()
 	await RenderingServer.frame_post_draw
 	var image := stage.viewport.get_texture().get_image()
+	if mirror:
+		image.flip_x()
 	var folder := out.path_join(view)
 	DirAccess.make_dir_recursive_absolute(folder)
 	if image.get_size() != size or image.save_png(folder.path_join("port-%02d.png" % index)) != OK:
 		push_error("Failed to capture ", view, " ", index)
 		quit(1)
+
+# Diagnostic only. Magnify the displacement from the zero-strength head
+# and map its original magnitude from cool to warm at a fixed 1 mm scale.
+func displacement(person: Seedpath.Seed, controls: BTFaces.Controls, factor: float) -> void:
+	var edited := generator.generate_vertices(person, controls)
+	controls.set("asymmetry", 0.0)
+	var base := generator.generate_vertices(person, controls)
+	var colors := PackedColorArray()
+	var surface = generator._surfaces.surfaces[0]
+	for i in surface.source:
+		var offset := edited[i] - base[i]
+		colors.append(Color("163359").lerp(Color("ff9d38"), minf(1, offset.length() * 1000)))
+		base[i] += offset * factor
+	var arrays: Array = surface.arrays(base)
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mesh.surface_set_material(0, mat)
+	stage.subject.mesh = mesh
+
 
 func inspect(person: Seedpath.Seed, views: Dictionary) -> void:
 	for view in views:
@@ -34,11 +58,13 @@ func inspect(person: Seedpath.Seed, views: Dictionary) -> void:
 			controls.set(key, settings.edits[key])
 		stage.replace_head(generator.generate(person, controls))
 		stage.set_mode(int(settings.get("mode", 0)))
+		if settings.has("magnification"):
+			displacement(person, controls, settings.magnification)
 		stage.camera.size = settings.height_m
 		stage.pivot.rotation = Vector3(0, settings.yaw, 0)
 		stage.pivot.position = Vector3(settings.get("shift_x", 0), Studio.CENTER_Y + settings.shift_y, 0)
 		stage.light_angle(settings.key_degrees)
-		await shot(view, Vector2i(settings.size[0], settings.size[1]))
+		await shot(view, Vector2i(settings.size[0], settings.size[1]), settings.get("mirror", false))
 
 
 func run() -> void:

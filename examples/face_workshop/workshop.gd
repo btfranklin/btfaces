@@ -9,7 +9,7 @@ const MUTED := Color("acb8ca")
 const TEAL := Color("80dfc6")
 const LABELS := ["Face width", "Face length", "Jaw width", "Chin", "Cheeks",
 	"Eye spacing", "Opening", "Tilt", "Brow", "Nose length", "Nose width",
-	"Nose tip", "Mouth width", "Lip height", "Lip gap", "Age (years)"]
+	"Nose tip", "Mouth width", "Lip height", "Lip gap", "Age (years)", "Asymmetry"]
 var keys := BTFaces.CONTROLS + BTFaces.TRAITS.keys()
 
 var studio := Studio.new()

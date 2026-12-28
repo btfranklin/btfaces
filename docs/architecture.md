@@ -71,3 +71,29 @@ shape the upper lid and under-eye trough, thin the lips and soften the jaw.
 The masks fade before the neck join and protect the nose tip, inner mouth
 and lid margins. These are artistic approximations. The ICT basis supplies
 identity variation without longitudinal observations of aging.
+
+## Asymmetry
+
+The [masks](../addons/btfaces/internal/asymmetry.gd) follow the same
+reference as aging. The midline goes through the neutral nasal tip.
+The compiler supplies [fixed pairs](../addons/btfaces/internal/probes.gd).
+Measure existing differences after aging. Reduce each added movement
+by up to 75% near the listed input threshold. Extreme edits to opening
+or mouth size leave less room. Older lower faces get a further reduction
+of up to 25%. Refit the lids after the combined displacement.
+
+| Region | Motion per side in mm | Input threshold in mm | Tested bound on added difference in mm |
+| --- | ---: | ---: | ---: |
+| Brow height | 0.95 | 1.5 | 1.95 |
+| Opening per lid | 0.24 | 1.0 | 1.00 |
+| Cheek projection | 1.25 | 1.8 | 2.51 |
+| Nose tip | 1.10 | 1.6 | 1.11 |
+| Lip corner height | 0.52 | 1.2 | 1.10 |
+| Jaw center | 1.35 | 2.1 | 1.36 |
+
+Read height, opening and forward projection as positive-X minus negative-X
+in model coordinates. The nose and jaw use the lateral position of the
+pair midpoint. Opposed offsets pass smoothly through zero on the midline.
+Lateral offsets bend the contour without increasing the average width.
+The [contact and fold tests](../tests/eyes.gd) cover both directions,
+average bias and the combined limits at three ages.

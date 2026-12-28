@@ -46,3 +46,6 @@ has its own range. Read or edit it independently of the base measurements.
 - `age_years` accepts fractional years from 18 to 85. At 35 the age offsets
   are zero. To age someone over time, keep their Seedpath identity and
   change this property. Their regional aging rates stay the same.
+- `asymmetry` sets the strength of additional left–right differences from
+  0 to 1. Zero retains any differences in the original face. The seeded
+  directions stay fixed when the strength or age changes.

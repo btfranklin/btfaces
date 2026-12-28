@@ -6,7 +6,9 @@ func _ready() -> void:
 	var faces := BTFaces.new()
 	var edits := BTFaces.Controls.new()
 	edits.age_years = 73
-	if faces.get_traits(person, edits).age_years != 73:
+	edits.asymmetry = .85
+	var traits := faces.get_traits(person, edits)
+	if traits.age_years != 73 or traits.asymmetry != .85:
 		get_tree().quit(1)
 		return
 	var head := faces.generate(person, edits)
