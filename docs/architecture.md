@@ -1,7 +1,9 @@
 # Architecture and performance
 
 The [public generator](../addons/btfaces/bt_faces.gd) takes a Seedpath node and
-optional edits. It samples coefficients, applies the landmark response table
+optional human edits. The [rigid head generators](../spec/BEHAVIOR.md#rigid-heads)
+build their own geometry. The first human request loads the human model.
+The human generator samples coefficients, applies the landmark response table
 and evaluates a weighted sum of displacement fields. The
 [decoder](../addons/btfaces/internal/model.gd) verifies the source bytes
 and expands the compact fields once. The [model guide](model.md) explains

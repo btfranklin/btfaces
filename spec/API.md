@@ -2,9 +2,32 @@
 
 Install the two folders as described in the [quick start](../README.md).
 Create a generator with `BTFaces.new()`. Pass a `Seedpath.Seed` representing
-a person. Each method accepts an optional `BTFaces.Controls` argument after
-the person. Generation is synchronous unless you request a loading job. Construct and use generators on the
+a person. Choose the [head type](#head-types) for a whole head.
+Human geometry and portrait methods accept optional `BTFaces.Controls`. Generation is synchronous unless you request a loading job. Construct and use generators on the
 main thread. The shared model initializes on first use.
+
+## Head types
+
+`generate_head(person, type)` accepts `BTFaces.HeadType.HUMAN` (default),
+`SKULL` or `ROBOT`. The human option calls `generate_portrait(person)`.
+The two [rigid types](BEHAVIOR.md#rigid-heads) return independent
+`MeshInstance3D` nodes. Each has an indexed ArrayMesh with vertex colors.
+
+`generate_robot(person, layout)` defaults to `BTFaces.RobotLayout.GENERATED`,
+the same choice as `generate_head(person, BTFaces.HeadType.ROBOT)`.
+Specify `CYCLOPS`, `CLUSTER`, `SCANNER`, `BINOCULAR` or `DOME` for a
+particular assembly. The robot surfaces are `Enamel`, `Alloy`, `Optics`
+and, for a dome, `Canopy`. Both calls return null for a missing identity
+or an invalid enumeration value.
+
+All heads face −Z in metres with +Y up. The origin lies between the
+eyes or at the center of the optical mounting plane. Attach the
+unparented node to a body or add it directly to your scene. Free the
+node if you do neither. The generators have independent Seedpath streams.
+A skull shares the person's identity but does not reconstruct the bones
+of that person's human portrait.
+
+## Human head API
 
 | Call | Return value |
 | --- | --- |

@@ -5,6 +5,34 @@ A person can come from any stable Seedpath hierarchy. The workshop uses
 or restore the same node with `Seedpath.from_hash(person.hex)`. Store edits
 separately. The identity hash does not include edits.
 
+## Rigid heads
+
+The [head types](API.md#head-types) share an eye frame and use separate
+Seedpath children. The original `face` stream belongs to human portraits.
+A type change leaves the other two streams untouched. Rigid heads have
+one detail level. Expression, grooming, automatic detail and the OBJ
+exporter apply to humans.
+
+The [skull compiler](../tools/model/skull.gd) combines
+solid and hollow shapes for a neutral half skull. Surface nets extract
+a mesh from the zero crossings at build time. The generator shares the neutral points
+and shading across calls. It mirrors the two sides, shapes the vault,
+orbits, nasal opening, cheekbones and jaw from the person's `skull`
+child, and varies the sutures and bone color. Each of the 32 teeth
+has its own stream by side, arch and position. The teeth follow the
+same deformation as their sockets. This is a visual model for games.
+
+The [robot generator](../addons/btfaces/internal/robot.gd) samples
+`robot/layout` for the optics. Named siblings control case proportions,
+paint, lights, trim, aerials and cooling. The layout determines the
+mounting clearances. A cluster fits two to four smaller lenses beside
+the main barrel. A scanner places a row of cells around a bright point.
+A dome encloses one or two lenses and a support frame under a tinted
+cover. Parts with the same finish share an indexed surface. The lenses
+and scanner are static.
+
+## Human heads
+
 Each of the 15 controls samples `person.child("face", "anatomy", key)`.
 Each residual uses `person.child("face", "detail", i)` for integer i from
 0 to 19. Two uniform draws from the node's own stream feed a Box–Muller

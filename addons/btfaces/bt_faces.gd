@@ -3,6 +3,11 @@ extends RefCounted
 ## Generate a neutral Godot head from a Seedpath person.
 ## The nose points toward -Z. The origin is midway between the eyes.
 
+enum HeadType { HUMAN, SKULL, ROBOT }
+const Skull := preload("internal/skull.gd")
+const Robot := preload("internal/robot.gd")
+const RobotLayout := Robot.Layout
+
 const Surfaces := preload("internal/surfaces.gd")
 const Model := preload("internal/model.gd")
 const Asymmetry := preload("internal/asymmetry.gd")
@@ -104,7 +109,28 @@ class Controls extends RefCounted:
 	var chin_shape: Variant = null
 
 
-func _init() -> void:
+## Each type returns a fresh head with the origin at eye height, facing -Z.
+func generate_head(person: Seedpath.Seed, type := HeadType.HUMAN) -> MeshInstance3D:
+	if person == null:
+		return null
+	match type:
+		HeadType.HUMAN:
+			return generate_portrait(person)
+		HeadType.SKULL:
+			return Skull.generate(person)
+		HeadType.ROBOT:
+			return generate_robot(person)
+	return null
+
+
+## Fix the optical layout while allowing the seed to choose the other parts.
+func generate_robot(person: Seedpath.Seed, layout := RobotLayout.GENERATED) -> MeshInstance3D:
+	if person == null or not RobotLayout.values().has(layout):
+		return null
+	return Robot.new().build(person, layout)
+
+
+func _load_human() -> void:
 	if _model == null:
 		var model := Model.new()
 		if model.decode(load("res://addons/btfaces/data/head.res")):
@@ -121,7 +147,10 @@ func _sample(channel: Seedpath.Seed) -> float:
 
 
 func _valid(person: Seedpath.Seed, controls: Controls) -> bool:
-	if person == null or _model == null:
+	if person == null:
+		return false
+	_load_human()
+	if _model == null:
 		return false
 	if controls != null:
 		for key in STYLES:

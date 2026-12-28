@@ -17,8 +17,11 @@ func _check_example(workshop: Control) -> void:
 	workshop.studio.viewport.add_child(sample)
 	sample.call("build")
 	var portrait := sample.get_child(0) as MeshInstance3D
-	assert(portrait.detail_level == workshop.studio.subject.detail_level)
 	assert(portrait.mesh.get_faces() == workshop.studio.original.get_faces())
+	if not portrait is BTFaces.Portrait:
+		sample.free()
+		return
+	assert(portrait.detail_level == workshop.studio.subject.detail_level)
 	assert(portrait.playing == workshop.studio.subject.playing)
 	assert(is_equal_approx(portrait.elapsed, workshop.studio.subject.elapsed))
 	var expected: Dictionary = workshop.studio.subject.get_pose()
@@ -207,6 +210,61 @@ func _check_pose(workshop: Control) -> void:
 	assert(pose.expression.selected == 0 and pose.timeline.value == 0)
 
 
+func _check_head_types(workshop: Control) -> void:
+	var studio = workshop.studio
+	var original_id: String = workshop.person.hex
+	workshop.slider_list[2].value = 1.25
+	workshop._render()
+	workshop.pose._play_pause()
+	workshop.head_type.item_selected.emit(BTFaces.HeadType.SKULL)
+	assert(workshop.person.hex == original_id and not workshop.human_panel.visible)
+	assert(workshop.pose.head == null and not workshop.pose.is_processing())
+	assert(workshop.code.text.contains("HeadType.SKULL"))
+	_check_example(workshop)
+	workshop._orient(2)
+	assert(is_equal_approx(studio.pivot.rotation.y, -PI / 2))
+	workshop.head_type.item_selected.emit(BTFaces.HeadType.HUMAN)
+	assert(workshop.human_panel.visible and studio.subject.playing)
+	assert(workshop.edits.jaw == 1.25 and workshop.person.hex == original_id)
+	workshop._toggle_gallery()
+	for kind in [BTFaces.HeadType.SKULL, BTFaces.HeadType.ROBOT]:
+		workshop.head_type.item_selected.emit(kind)
+		assert(workshop.layout_menu.visible == (kind == BTFaces.HeadType.ROBOT))
+		for i in 28:
+			await process_frame
+		assert(workshop.gallery.pivot.get_child_count() == 25)
+		var item: MeshInstance3D = workshop.gallery.pivot.get_child(12)
+		var reference: MeshInstance3D = workshop.faces.generate_head(
+			Seedpath.create(workshop.WORLD).child("person", "port/12"), kind)
+		assert(item.mesh.get_faces() == reference.mesh.get_faces())
+		reference.free()
+	workshop.robot_layout.item_selected.emit(BTFaces.RobotLayout.keys().find("DOME"))
+	await process_frame
+	await process_frame
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	click.button_index = MOUSE_BUTTON_LEFT
+	var spacing: float = workshop.gallery_layer.size.y / workshop.gallery.camera.size * workshop.RIGID_HEIGHT
+	click.position = workshop.gallery_layer.size * .5 - spacing * Vector2(2 * workshop.Studio.GALLERY_RATIO, 2)
+	workshop._pick(click)
+	assert(workshop.identity == "port/00" and not workshop.gallery_layer.visible)
+	assert(workshop.code.text.contains("RobotLayout.DOME"))
+	assert(studio.original.get_faces() == workshop.gallery.pivot.get_child(0).mesh.get_faces())
+	_check_example(workshop)
+	workshop._mode(1)
+	assert(studio.subject.material_override == studio.clay)
+	assert(studio.subject.mesh.get_surface_count() + 1 == studio.original.get_surface_count())
+	workshop._mode(2)
+	assert(studio.subject.mesh == studio.lines)
+	workshop._mode(0)
+	assert(studio.subject.mesh == studio.original)
+	workshop.robot_layout.item_selected.emit(0)
+	assert(workshop.code.text.contains("HeadType.ROBOT"))
+	_check_example(workshop)
+	workshop.head_type.item_selected.emit(BTFaces.HeadType.HUMAN)
+	assert(workshop.studio.subject is BTFaces.Portrait and workshop.export_button.visible)
+
+
 func _run() -> void:
 	var workshop := preload("res://examples/face_workshop/main.tscn").instantiate()
 	root.add_child(workshop)
@@ -302,5 +360,6 @@ func _run() -> void:
 	assert(workshop.identity == "port/13")
 	await _check_pose(workshop)
 	await _check_detail(workshop)
+	await _check_head_types(workshop)
 	print("Workshop checks passed")
 	quit()

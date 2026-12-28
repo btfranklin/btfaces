@@ -16,7 +16,10 @@ change use `perfect-doc --no-banner check . --offline`.
 
 The suite imports a clean copy, verifies the deterministic fixtures,
 landmark edits, topology and OBJ notices, and exercises workshop controls.
-It packages just the add-on and installs the ZIP with Seedpath in a minimal
+The [head checks](../tests/heads.gd) evaluate the 25 skulls and 25
+robot heads, seed replay, mesh bounds, triangle areas, normals and
+material ownership. The exported consumer also generates both types.
+The suite packages just the add-on and installs the ZIP with Seedpath in a minimal
 project. The signature covers vertex positions, indices, reference coordinates and skin
 parameters and the portrait attachments. It must match before and after PCK export. Godot
 errors, leaks, failed assertions, missing success markers and timeouts fail

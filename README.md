@@ -5,11 +5,14 @@
 [![Godot checks](https://github.com/btfranklin/btfaces/actions/workflows/gdscript-package.yml/badge.svg)](https://github.com/btfranklin/btfaces/actions/workflows/gdscript-package.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-80dfc6)](LICENSE)
 
-BTFaces generates neutral human heads in **Godot 4.7 or later**. Give it a
-[Seedpath](https://github.com/btfranklin/seedpath) identity, then keep the generated
-features or adjust adult age, asymmetry, skin tone and 15 anatomical
+BTFaces generates human portraits, skulls and robot heads in **Godot 4.7 or
+later**. Give it a [Seedpath](https://github.com/btfranklin/seedpath) identity
+and choose a [head type](addons/btfaces/README.md#head-types). All three use
+the same eye position and facing convention. Each has its own generator.
+
+For human heads, adjust adult age, asymmetry, skin tone and 15 anatomical
 controls. Shape the profile and outline with nine independent contours. Use `generate_portrait` to add brows, lashes, scalp hair and facial hair.
-The neutral head has 24,591 vertices and 48,836 triangles. The runtime
+The neutral human head has 24,591 vertices and 48,836 triangles. The runtime
 uses GDScript and Godot shaders for eyes and skin.
 
 Call `head.set_pose("smile")` on a portrait to try an expression.
@@ -29,11 +32,28 @@ godot
 ```
 
 You can also open `project.godot` in the editor after installing Seedpath and
-press F5. Drag to orbit, scroll to zoom and click a slider's numeric value to
+press F5. Use the menu beside **Identity** to switch between Human, Skull and
+Robot. **Reference gallery** shows all 25 identities for the selected type.
+Choose a head to inspect it. Drag to orbit, scroll to zoom and click a slider's numeric value to
 restore the generated feature. Click **Copy example** to take the current
-identity and edits into a game. **Export OBJ** saves geometry and license notices.
+identity and edits into a game. For humans, **Export OBJ** saves geometry and license notices.
 
 ![The workshop showing port/08 and its anatomical controls](docs/images/workshop.jpg)
+
+### Skulls
+
+Compare the vault, cheekbones, eye sockets and lower jaw. Each skull has
+two dental arches with 32 individually shaped teeth.
+
+![The workshop gallery with 25 generated skulls](docs/images/skulls.jpg)
+
+### Robot heads
+
+Select **Optics** to try a central lens, a cluster of sensors, a scanner
+band, a binocular pair or a glass dome. The choice applies to the entire
+gallery. **Clay** and **Wireframe** reveal the assembly under the glass.
+
+![The workshop gallery with 25 generated robot heads](docs/images/robots.jpg)
 
 ## Add a head to a game
 
@@ -52,13 +72,13 @@ extends Node3D
 func _ready() -> void:
     var faces := BTFaces.new()
     var person := Seedpath.create(2857927792).child("person", "captain")
-    var head := faces.generate(person)
+    var head := faces.generate_head(person, BTFaces.HeadType.ROBOT)
     if head:
         add_child(head)
 ```
 
 The origin is halfway between the eyes. A camera at (0, 0, -0.6) looking at
-the origin sees the front. For an edited head, pass an optional controls object.
+the origin sees the front. For an edited human head, pass a controls object.
 
 ```gdscript
 var controls := BTFaces.Controls.new()
@@ -72,7 +92,8 @@ var mesh := faces.generate_mesh(person, controls)
 
 ## How it works
 
-BTFaces starts with the MIT-licensed ICT Face Model Light. A mathematical
+The [skull and robot generators](spec/BEHAVIOR.md#rigid-heads) construct their own meshes.
+The human generator starts with the MIT-licensed ICT Face Model Light. A mathematical
 decomposition separates 15 measured changes from 20 smaller variations. A
 broad change such as face width influences the narrower choices that follow.
 Changing lip height preserves the earlier jaw measurement. Independent

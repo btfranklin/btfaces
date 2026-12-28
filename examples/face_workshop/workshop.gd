@@ -5,6 +5,7 @@ const WORLD := 2857927792
 # Match the comparison framing, including the tallest hairstyles.
 const PORTRAIT_HEIGHT := .48
 const EYE_SHIFT := .038
+const RIGID_HEIGHT := .34
 const DETAIL := ["Full", "Medium", "Low", "Distant", "Automatic"]
 const AUTOMATIC := 4
 const DARK := Color("10151d")
@@ -49,6 +50,12 @@ var id_box := LineEdit.new()
 var status := Label.new()
 var info := Label.new()
 var code := TextEdit.new()
+var head_type := OptionButton.new()
+var robot_layout := OptionButton.new()
+var layout_menu: HBoxContainer
+var human_panel: Control
+var export_button: Button
+var detail_menu: HBoxContainer
 var detail := OptionButton.new()
 var detail_info: Label
 var build_ms := 0.0
@@ -83,16 +90,25 @@ func _ready() -> void:
 	var header := _row(page)
 	_label(header, "BTFaces", 28, TEAL)
 	_label(header, "   /   Face Workshop", 20).size_flags_horizontal = SIZE_EXPAND_FILL
-	_label(header, "Detail", 14, MUTED)
+	layout_menu = _row(header)
+	layout_menu.hide()
+	_label(layout_menu, "Optics", 14, MUTED)
+	for key in BTFaces.RobotLayout:
+		robot_layout.add_item(key.capitalize())
+	robot_layout.item_selected.connect(_choose_layout)
+	layout_menu.add_child(robot_layout)
+	detail_menu = _row(header)
+	_label(detail_menu, "Detail", 14, MUTED)
 	for level in DETAIL:
 		detail.add_item(level)
 	detail.item_selected.connect(_choose_detail)
 	detail.tooltip_text = "Automatic follows the projected height of the head. Clay and wire use full detail."
-	header.add_child(detail)
-	detail_info = _label(header, "", 14, MUTED)
+	detail_menu.add_child(detail)
+	detail_info = _label(detail_menu, "", 14, MUTED)
 	detail_info.custom_minimum_size.x = 140
 	gallery_button = _button(header, "Reference gallery   ·   25", _toggle_gallery)
-	_button(header, "Export OBJ", _export, true).tooltip_text = "Export the neutral head without grooming"
+	export_button = _button(header, "Export OBJ", _export, true)
+	export_button.tooltip_text = "Export the neutral head without grooming"
 	var body := _row(page)
 	body.size_flags_vertical = SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 16)
@@ -102,7 +118,9 @@ func _ready() -> void:
 	middle.add_theme_constant_override("separation", 12)
 	body.add_child(middle)
 	_stage(middle)
-	_controls(_panel(body, 334))
+	var controls := _panel(body, 334)
+	human_panel = controls.get_parent()
+	_controls(controls)
 	add_child(dialog)
 	dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
@@ -161,7 +179,13 @@ func _button(parent: Node, caption: String, action: Callable, primary := false) 
 
 
 func _identity_panel(column: VBoxContainer) -> void:
-	_label(column, "Identity", 20)
+	var top := _row(column)
+	_label(top, "Identity", 20).size_flags_horizontal = SIZE_EXPAND_FILL
+	for key in BTFaces.HeadType:
+		head_type.add_item(key.capitalize(), BTFaces.HeadType[key])
+	head_type.tooltip_text = "Head type for the preview and reference gallery"
+	head_type.item_selected.connect(_choose_head)
+	top.add_child(head_type)
 	for field in [seed_box, id_box]:
 		_label(column, "World seed" if field == seed_box else "Person ID", 14, MUTED)
 		column.add_child(field)
@@ -204,7 +228,7 @@ func _stage(column: VBoxContainer) -> void:
 	column.add_child(frame)
 	frame.add_child(studio)
 	studio.pivot.position.y = Studio.CENTER_Y + EYE_SHIFT
-	studio.camera.size = PORTRAIT_HEIGHT
+	studio.camera.size = _height()
 	frame.add_child(gallery_layer)
 	gallery_layer.hide()
 	gallery_layer.add_child(gallery)
@@ -333,6 +357,44 @@ func _sliders(list: VBoxContainer, labels: Dictionary) -> void:
 		readouts.append(reset)
 
 
+func _human() -> bool:
+	return head_type.get_selected_id() == BTFaces.HeadType.HUMAN
+
+
+func _height() -> float:
+	return PORTRAIT_HEIGHT if _human() else RIGID_HEIGHT
+
+
+func _choose_head(index: int) -> void:
+	head_type.select(index)
+	human_panel.visible = _human()
+	export_button.visible = _human()
+	detail_menu.visible = _human()
+	layout_menu.visible = head_type.get_selected_id() == BTFaces.HeadType.ROBOT
+	for stage in [studio, gallery]:
+		stage.bone_lighting(head_type.get_selected_id() == BTFaces.HeadType.SKULL)
+	studio.pivot.position.y = Studio.CENTER_Y + (EYE_SHIFT if _human() else 0.)
+	studio.camera.size = _height()
+	_rebuild()
+
+
+func _choose_layout(index: int) -> void:
+	robot_layout.select(index)
+	_rebuild()
+
+
+func _rebuild() -> void:
+	for head in gallery.pivot.get_children():
+		head.free()
+	_render()
+
+
+func _rigid_head(seed: Seedpath.Seed) -> MeshInstance3D:
+	if layout_menu.visible and robot_layout.selected > 0:
+		return faces.generate_robot(seed, BTFaces.RobotLayout.values()[robot_layout.selected])
+	return faces.generate_head(seed, head_type.get_selected_id())
+
+
 func _apply() -> void:
 	if not seed_box.text.is_valid_int() or id_box.text.strip_edges().is_empty():
 		status.text = "Enter an integer seed and a person ID."
@@ -389,6 +451,17 @@ func _restore(i: int) -> void:
 func _render() -> void:
 	dirty = false
 	var start := Time.get_ticks_usec()
+	if not _human():
+		var rigid := _rigid_head(person)
+		if not rigid:
+			status.text = "Head generation failed."
+			return
+		build_ms = (Time.get_ticks_usec() - start) / 1000.0
+		pose.bind_head(null)
+		studio.replace_head(rigid)
+		rigid.position = -studio.original.get_aabb().get_center()
+		_geometry_info()
+		return
 	var level := detail.selected if studio.mode == 0 else 0
 	if level == AUTOMATIC:
 		level = _estimated_level(studio)
@@ -425,9 +498,12 @@ func _geometry_info() -> void:
 	var vertices := 0
 	var indices := 0
 	for i in studio.original.get_surface_count():
-		vertices += studio.original.surface_get_array_len(i)
-		indices += studio.original.surface_get_array_index_len(i)
-	status.text = "%.1f ms   /   Head mesh\n%d vertices   ·   %d triangles" % [build_ms, vertices, indices / 3]
+		var count := studio.original.surface_get_array_len(i)
+		var indexed := studio.original.surface_get_array_index_len(i)
+		vertices += count
+		indices += indexed if indexed > 0 else count
+	var label := studio.original.resource_name if layout_menu.visible else "Head mesh"
+	status.text = "%.1f ms   /   %s\n%d vertices   ·   %d triangles" % [build_ms, label, vertices, indices / 3]
 
 
 func _estimated_level(stage: Studio) -> int:
@@ -491,6 +567,15 @@ func _toggle_layer(enabled: bool, layer: String) -> void:
 
 func _example() -> void:
 	var snippet := "var faces := BTFaces.new()\nvar person := Seedpath.create(%d).child(\"person\", %s)\n" % [world, JSON.stringify(identity)]
+	if not _human():
+		var type_key: String = BTFaces.HeadType.find_key(head_type.get_selected_id())
+		if layout_menu.visible and robot_layout.selected > 0:
+			var key: String = BTFaces.RobotLayout.keys()[robot_layout.selected]
+			snippet += "var head := faces.generate_robot(person, BTFaces.RobotLayout.%s)\n" % key
+		else:
+			snippet += "var head := faces.generate_head(person, BTFaces.HeadType.%s)\n" % type_key
+		code.text = snippet + "add_child(head)"
+		return
 	snippet += "var controls := BTFaces.Controls.new()\n"
 	for key in keys:
 		if edits.get(key) != null:
@@ -536,17 +621,17 @@ func _save(path: String) -> void:
 
 func _bind_pose() -> void:
 	_apply_detail()
-	pose.bind_head(studio.subject if studio.mode == 0 and studio.is_visible_in_tree() else null)
+	pose.bind_head(studio.subject as BTFaces.Portrait if studio.mode == 0 and studio.is_visible_in_tree() else null)
 
 
 func _mode(index: int) -> void:
-	if studio.subject and studio.mode == 0 and index != 0:
+	if studio.subject is BTFaces.Portrait and studio.mode == 0 and index != 0:
 		# Inspection uses the original topology even after a distant preview.
 		studio.subject.set_detail(0)
 		studio.original = studio.subject.mesh
 		_geometry_info()
 	studio.set_mode(index)
-	if studio.subject:
+	if studio.subject is BTFaces.Portrait:
 		studio.subject.set_grooming(index == 0 and not uncovered.button_pressed)
 		_bind_pose()
 	_visibility()
@@ -564,7 +649,7 @@ func _orient(index: int) -> void:
 
 func _reset() -> void:
 	studio.orient(1)
-	studio.camera.size = PORTRAIT_HEIGHT
+	studio.camera.size = _height()
 	lighting.value = 32
 
 
@@ -573,7 +658,7 @@ func _toggle_gallery() -> void:
 	gallery_layer.visible = showing
 	studio.visible = not showing
 	gallery_button.text = "Return to head" if showing else "Reference gallery   ·   25"
-	gallery_hint.text = "Choose a reference head to edit" if showing else "Drag to orbit    /    Scroll to zoom"
+	gallery_hint.text = "Choose a reference head to inspect" if showing else "Drag to orbit    /    Scroll to zoom"
 	for field in slider_list + readouts + modes:
 		if field is HSlider:
 			field.editable = not showing
@@ -588,7 +673,7 @@ func _toggle_gallery() -> void:
 
 func _pick(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var p: Vector2 = (event.position - gallery_layer.size * 0.5) / gallery_layer.size.y * gallery.camera.size / PORTRAIT_HEIGHT
+		var p: Vector2 = (event.position - gallery_layer.size * 0.5) / gallery_layer.size.y * gallery.camera.size / _height()
 		var col := roundi(p.x / Studio.GALLERY_RATIO) + 2
 		var row := roundi(p.y) + 2
 		var i := row * 5 + col
@@ -599,23 +684,31 @@ func _pick(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if dirty:
 		_render()
-	if studio.subject and studio.mode == 0 and studio.is_visible_in_tree():
+	if studio.subject is BTFaces.Portrait and studio.mode == 0 and studio.is_visible_in_tree():
 		_sync_detail()
 	if gallery_layer.visible:
-		var span := 5.0 * PORTRAIT_HEIGHT * maxf(1.0, Studio.GALLERY_RATIO * gallery_layer.size.y / maxf(1.0, gallery_layer.size.x))
+		var span := 5.0 * _height() * maxf(1.0, Studio.GALLERY_RATIO * gallery_layer.size.y / maxf(1.0, gallery_layer.size.x))
 		if gallery_size != gallery.viewport.size or not is_equal_approx(gallery.camera.size, span):
 			gallery_size = gallery.viewport.size
 			gallery.camera.size = span
-			for portrait in gallery.pivot.get_children():
-				portrait.select_detail(portrait.projected_height(gallery.camera))
+			if _human():
+				for portrait in gallery.pivot.get_children():
+					portrait.select_detail(portrait.projected_height(gallery.camera))
 			gallery.refresh()
 		var i := gallery.pivot.get_child_count()
 		if i < 25:
 			var p := Seedpath.create(WORLD).child("person", "port/%02d" % i)
-			var head := faces.generate_portrait(p, null, _estimated_level(gallery))
-			head.position.x = (2 - i % 5) * PORTRAIT_HEIGHT * Studio.GALLERY_RATIO
-			head.position.y = (2 - floori(i / 5.0)) * PORTRAIT_HEIGHT + EYE_SHIFT
+			var head := (
+				faces.generate_portrait(p, null, _estimated_level(gallery))
+				if _human() else _rigid_head(p)
+			)
+			head.position.x = (2 - i % 5) * _height() * Studio.GALLERY_RATIO
+			head.position.y = (2 - floori(i / 5.0)) * _height()
 			head.rotation.y = Studio.VIEWS[1]
 			gallery.pivot.add_child(head)
-			head.select_detail(head.projected_height(gallery.camera))
+			if head is BTFaces.Portrait:
+				head.position.y += EYE_SHIFT
+				head.select_detail(head.projected_height(gallery.camera))
+			else:
+				head.position -= head.basis * head.mesh.get_aabb().get_center()
 			gallery.refresh()

@@ -1,9 +1,41 @@
 # BTFaces for Godot
 
-Generate a neutral human head from a Seedpath identity in Godot 4.7 or later.
+Generate human heads, skulls and robot heads in Godot 4.7 or later.
 Install [Seedpath 0.1.0 or later](https://github.com/btfranklin/seedpath/releases)
 in `res://addons/seedpath` and this folder in `res://addons/btfaces`. Open the
 project in the editor to register both classes. No plugin activation is needed.
+
+## Head types
+
+Pass the same Seedpath identity to any of the three generators.
+Each call returns a new `MeshInstance3D` owned by the caller. The origin
+is on the eye line, with +Y up and −Z forward. Distances are in metres.
+
+```gdscript
+var person := Seedpath.create(2857927792).child("person", "port/00")
+var faces := BTFaces.new()
+var head := faces.generate_head(person, BTFaces.HeadType.SKULL)
+add_child(head)
+```
+
+| HeadType | Result |
+| --- | --- |
+| `HUMAN` (default) | An animated portrait at full detail, initially at rest |
+| `SKULL` | A rigid skull with a shaped cranium, facial bones, jaw and teeth |
+| `ROBOT` | A rigid mechanical head with optics and a matching case |
+
+To choose the optics while keeping the identity, use
+`faces.generate_robot(person, BTFaces.RobotLayout.CLUSTER)`.
+The choices are `GENERATED` (seeded), `CYCLOPS`, `CLUSTER`, `SCANNER`,
+`BINOCULAR` and `DOME`. A null person or invalid choice returns null.
+
+To mount a head on a [BTBodies](https://github.com/btfranklin/btbodies)
+body, call `body.attach_head(head)` instead of adding it to the tree.
+Use `body.rig.identity` as the person. BTBodies supplies the neck and
+poses rigid heads. Human portraits fit their own neck to the body.
+BTFaces works on its own with Seedpath.
+
+## Human portraits
 
 Attach this script to a Node3D in a lit scene. A camera at (0, 0, -0.6) looking
 toward the origin with a 40 degree field of view will see the face.

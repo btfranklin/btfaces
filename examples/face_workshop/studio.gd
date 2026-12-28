@@ -10,7 +10,9 @@ const CELL := 0.42
 
 var viewport := SubViewport.new()
 var camera := Camera3D.new()
-var key_light := DirectionalLight3D.new()
+var key_light: DirectionalLight3D
+var fill: DirectionalLight3D
+var rim: DirectionalLight3D
 var pivot := Node3D.new()
 var subject: MeshInstance3D
 var original: ArrayMesh
@@ -41,13 +43,11 @@ func _init(gallery := false) -> void:
 	camera.environment.background_mode = Environment.BG_COLOR
 	camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	camera.environment.ambient_light_color = Color("d4e0ff")
-	camera.environment.ambient_light_energy = 0.38
-	viewport.add_child(key_light)
-	key_light.light_color = Color("ffebd6")
-	key_light.light_energy = 1.28
+	key_light = _light(Vector3.ZERO, Color("ffebd6"))
+	fill = _light(Vector3(-16, 226, 0), Color("ccdfff"))
+	rim = _light(Vector3(-26, -38, 0), Color("ffdfb2"))
 	light_angle(32.0)
-	_light(Vector3(-16, 226, 0), Color("ccdfff"), 0.46)
-	_light(Vector3(-26, -38, 0), Color("ffdfb2"), 1.0)
+	bone_lighting(false)
 	if not gallery:
 		pivot.position.y = CENTER_Y
 		pivot.rotation.y = VIEWS[1]
@@ -63,12 +63,21 @@ func refresh() -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-func _light(angles: Vector3, color: Color, strength: float) -> void:
+func _light(angles: Vector3, color: Color) -> DirectionalLight3D:
 	var lamp := DirectionalLight3D.new()
 	lamp.rotation_degrees = angles
 	lamp.light_color = color
-	lamp.light_energy = strength
 	viewport.add_child(lamp)
+	return lamp
+
+
+func bone_lighting(enabled: bool) -> void:
+	# Preserve highlights on the ivory crest and individual teeth.
+	camera.environment.ambient_light_energy = .30 if enabled else .38
+	key_light.light_energy = .65 if enabled else 1.28
+	fill.light_energy = .33 if enabled else .46
+	rim.light_energy = .72 if enabled else 1.
+	refresh()
 
 
 func light_angle(degrees: float) -> void:
@@ -121,17 +130,24 @@ func set_mode(index: int) -> void:
 	mode = index
 	if not subject:
 		return
+	# Inspect the mechanism inside a dome without covering it in opaque clay.
+	var inspected := original
+	if index != 0:
+		var canopy := original.surface_find_by_name("Canopy")
+		if canopy >= 0:
+			inspected = original.duplicate()
+			inspected.surface_remove(canopy)
 	if index == 2 and not lines:
 		# Nonindexed triangles give every vertex a unique barycentric corner.
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = original.get_faces()
+		arrays[Mesh.ARRAY_VERTEX] = inspected.get_faces()
 		lines = ArrayMesh.new()
 		lines.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var wire := ShaderMaterial.new()
 		wire.shader = Wire
 		lines.surface_set_material(0, wire)
-	subject.mesh = lines if index == 2 else original
+	subject.mesh = lines if index == 2 else inspected
 	subject.material_override = clay if index == 1 else null
 	refresh()
 

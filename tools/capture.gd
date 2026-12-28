@@ -30,6 +30,11 @@ func _capture() -> void:
 	for i in 30:
 		await process_frame
 	await _shot("gallery")
+	for kind in [BTFaces.HeadType.SKULL, BTFaces.HeadType.ROBOT]:
+		workshop._choose_head(kind)
+		while workshop.gallery.pivot.get_child_count() < 25:
+			await process_frame
+		await _shot("skulls" if kind == BTFaces.HeadType.SKULL else "robots")
 	workshop.queue_free()
 	await process_frame
 	var background := ColorRect.new()

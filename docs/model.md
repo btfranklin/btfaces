@@ -1,5 +1,19 @@
 # Model construction and provenance
 
+## Rigid heads
+
+[Robot housings](../addons/btfaces/internal/housing.gd) and optics use
+procedural profiles and require no model file. The [skull compiler](../tools/model/skull.gd)
+sculpts a half skull and stores its surface, indices and ambient shading
+in `addons/btfaces/data/skull.res`. Its inputs are the dimensions and
+shapes in the script. Rebuild it in a disposable checkout with
+`godot --headless --script tools/model/skull.gd`. Review the 25 skulls
+in the workshop before replacing the packaged resource. The
+[skull generator](../addons/btfaces/internal/skull.gd) shapes the bones
+and builds the teeth for each identity at runtime.
+
+## Human model
+
 The inputs come from USC Institute for Creative Technologies'
 [ICT Face Model Light](https://github.com/USC-ICT/ICT-FaceKit/tree/da5f95a607f5e6b37755b38d3385d7f2853732e5).
 The source revision is `da5f95a607f5e6b37755b38d3385d7f2853732e5`.

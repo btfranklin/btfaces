@@ -105,6 +105,16 @@ func _ready() -> void:
 		digest.update(small.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].to_byte_array())
 	small.free()
 	cache.clear()
+	for kind in [BTFaces.HeadType.SKULL, BTFaces.HeadType.ROBOT]:
+		var rigid := faces.generate_head(person, kind)
+		if not rigid or not rigid.mesh or rigid.mesh.get_surface_count() == 0:
+			get_tree().quit(1)
+			return
+		for i in rigid.mesh.get_surface_count():
+			var arrays := rigid.mesh.surface_get_arrays(i)
+			for slot in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_INDEX, Mesh.ARRAY_COLOR]:
+				digest.update(var_to_bytes(arrays[slot]))
+		rigid.free()
 	print("BTFaces mesh ", digest.finish().hex_encode())
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():

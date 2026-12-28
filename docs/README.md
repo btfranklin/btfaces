@@ -2,6 +2,8 @@
 
 - [Install the library and run the workshop](../README.md)
 - [Add-on quick start](../addons/btfaces/README.md)
+- [Choose a head type or a robot layout](../addons/btfaces/README.md#head-types)
+- [How skulls and robot heads are built](../spec/BEHAVIOR.md#rigid-heads)
 - [Public API and ownership](../spec/API.md)
 - [Determinism and geometry contract](../spec/BEHAVIOR.md)
 - [Anatomical controls, grooming and expressions](controls.md)

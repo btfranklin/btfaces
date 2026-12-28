@@ -16,11 +16,12 @@ and the current Store form when a release has been approved.
 
 ## Description
 
-Generate a repeatable neutral human head from a seed. Adjust 15 anatomical
+Generate human portraits, skulls and robot heads from a seed. Choose a
+robot optical layout or let the seed decide. Adjust 15 anatomical
 controls, age, asymmetry and skin tone. Reuse the mesh across scenes.
-Each head contains 24,591 vertices. The library runs in GDScript and uses
+Each neutral human head contains 24,591 vertices. The library runs in GDScript and uses
 Godot materials. The project on GitHub includes a Face Workshop with 25
-reference identities, a code example generator and OBJ export.
+reference identities, a code example generator and human OBJ export.
 
 ## Installation text
 
