@@ -11,6 +11,16 @@ func _initialize() -> void:
 	var traits := {}
 	var ids := {}
 	var vertices := FileAccess.open(out.path_join("vertices.bin"), FileAccess.WRITE)
+	var without_contours: FileAccess
+	var controls := BTFaces.Controls.new()
+	if "--contours" in OS.get_cmdline_user_args():
+		if not (generator.has_method("get_traits")
+			and generator.call("get_traits", people.child("port/00")).has("contour_strength")):
+			push_error("This checkout does not support contour controls")
+			quit(1)
+			return
+		controls.set("contour_strength", 0.0)
+		without_contours = FileAccess.open(out.path_join("zero.bin"), FileAccess.WRITE)
 	var neutral := FileAccess.open(out.path_join("reference.bin"), FileAccess.WRITE)
 	var zeros := PackedFloat32Array()
 	zeros.resize(BTFaces.FIELD_COUNT)
@@ -21,6 +31,8 @@ func _initialize() -> void:
 		var points := generator.generate_vertices(person)
 		assert(points.size() == 24591)
 		vertices.store_buffer(points.to_byte_array())
+		if without_contours:
+			without_contours.store_buffer(generator.generate_vertices(person, controls).to_byte_array())
 		if generator.has_method("get_traits"):
 			traits[id] = generator.call("get_traits", person)
 		values.append(generator.get_control_values(person))

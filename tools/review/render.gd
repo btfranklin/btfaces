@@ -51,6 +51,30 @@ func displacement(person: Seedpath.Seed, controls: BTFaces.Controls, factor: flo
 	stage.subject.mesh = mesh
 
 
+# Show the signed movement along the zero-strength outward normal. Use an
+# unlit ramp so a shadow cannot change the apparent sign of the measurement.
+func contour_map(before: Mesh, after: Mesh, limit_mm: float) -> ArrayMesh:
+	var arrays := before.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var edited: PackedVector3Array = after.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var colors := PackedColorArray()
+	for i in points.size():
+		var mm := (edited[i] - points[i]).dot(normals[i]) * 1000.0
+		var end := Color("0c5299") if mm < 0 else Color("db4a13")
+		colors.append(Color("edece6").lerp(end, minf(1, absf(mm) / limit_mm)))
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_CUSTOM0] = null
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mesh.surface_set_material(0, mat)
+	return mesh
+
+
 # The same harness must also run against the unmodified baseline add-on.
 func portrait(person: Seedpath.Seed, controls: BTFaces.Controls = null) -> MeshInstance3D:
 	if generator.has_method("generate_portrait"):
@@ -68,17 +92,34 @@ func present(mode: int, hidden: Array = []) -> void:
 
 func inspect(person: Seedpath.Seed, views: Dictionary) -> void:
 	var previous: Variant = {}
+	var zero: ArrayMesh
+	var signed_map: ArrayMesh
 	for view in views:
 		var settings: Dictionary = views[view]
 		var controls := BTFaces.Controls.new()
 		for key in settings.edits:
 			controls.set(key, settings.edits[key])
-		if previous != settings.edits or settings.has("magnification"):
-			stage.replace_head(portrait(person, controls))
-		previous = settings.edits
-		present(int(settings.get("mode", 0)), settings.get("hidden", []))
-		if settings.has("magnification"):
-			displacement(person, controls, settings.magnification)
+		if view.begins_with("contour-"):
+			if zero == null:
+				controls.set("contour_strength", 0.0)
+				zero = generator.generate_mesh(person, controls)
+			if previous != {}:
+				stage.replace_head(portrait(person))
+				previous = {}
+			present(0, settings.hidden)
+			if settings.has("signed_mm"):
+				if signed_map == null:
+					signed_map = contour_map(zero, stage.original, settings.signed_mm)
+				stage.subject.mesh = signed_map
+			else:
+				stage.subject.mesh = zero if settings.edits.has("contour_strength") else stage.original
+		else:
+			if previous != settings.edits or settings.has("magnification"):
+				stage.replace_head(portrait(person, controls))
+			previous = settings.edits
+			present(int(settings.get("mode", 0)), settings.get("hidden", []))
+			if settings.has("magnification"):
+				displacement(person, controls, settings.magnification)
 		stage.camera.size = settings.height_m
 		stage.pivot.rotation = Vector3(settings.get("pitch", 0), settings.yaw, 0)
 		stage.pivot.position = Vector3(settings.get("shift_x", 0), Studio.CENTER_Y + settings.shift_y, 0)

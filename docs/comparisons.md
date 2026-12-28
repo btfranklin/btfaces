@@ -115,3 +115,19 @@ scalp and facial hair, two lighting checks, ages 20 through 75 and a
 mustache diagnostic. Starting with the hair review, use a 0.48 m camera
 span and 0.038 m vertical shift for the six core views to allow room
 above the crown. Recapture earlier stages with that same rig.
+
+## Contour comparison
+
+Use the accepted hair capture as the immediate predecessor.
+
+```sh
+python3 tools/review/capture.py "$work/anatomy" --label Anatomy --contours
+python3 tools/review/measure.py "$work/anatomy" "$work/hair" --require-gain
+```
+
+The extra front, three-quarter and profile views hide all grooming.
+Compare the seeded and zero-strength faces. The unlit map projects
+the change onto the outward normal of the zero-strength surface.
+Blue indicates 4 mm inward, ivory indicates zero and orange indicates
+4 mm outward. The scale clips beyond these limits. Use the separate
+ear and skull measurements alongside the unchanged facial mask.

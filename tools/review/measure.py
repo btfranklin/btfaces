@@ -117,12 +117,30 @@ def positions(path, count):
     return values
 
 
+def contour_dimensions(heads, reference):
+    """Absolute millimeters in the eye-centered frame, outside the face fit."""
+    x, y, z = reference.T
+    helix = (np.abs(x) > 86) & (z > 75) & (z < 100) & (y > -36) & (y < 3)
+    temple = (np.abs(x) > 65) & (z > 48) & (z < 60) & (y > -36) & (y < 3)
+    rear = (z > 160) & (y > -25) & (y < 45)
+    projection = np.zeros(len(heads))
+    for side in (x < 0, x > 0):
+        if not (helix & side).any() or not (temple & side).any() or not rear.any():
+            raise ValueError("Missing contour landmarks in reference")
+        outer = np.abs(heads[:, helix & side, 0]).mean(axis=1)
+        base = np.abs(heads[:, temple & side, 0]).mean(axis=1)
+        projection += .5 * (outer - base)
+    return {"ear_projection": projection * 1000,
+            "skull_depth": heads[:, rear, 2].mean(axis=1) * 1000}
+
+
 def report(folder, reference):
     indices, regions = masks(reference)
     _, radius = center(reference[indices])
     total = sum(map(len, CASTS.values()))
     heads = positions(folder / "vertices.bin", total)
     points = normalize(heads[:, indices].astype(float), radius)
+    dimensions = contour_dimensions(heads, reference)
     controls = json.loads((folder / "values.json").read_text())
     if len(controls) != total:
         raise ValueError(f"Expected {total} control records")
@@ -136,6 +154,10 @@ def report(folder, reference):
     for name, ids in CASTS.items():
         rows = slice(start, start + len(ids))
         result[name] = measure(ids, points[rows], controls[rows], regions)
+        result[name]["dimensions_mm"] = {
+            key: {"spread": spread(values[rows]), "by_id": dict(zip(ids, values[rows].tolist()))}
+            for key, values in dimensions.items()
+        }
         start += len(ids)
     return result, points
 
@@ -147,8 +169,19 @@ def compare(current, original, points, before):
         changes = {}
         for i, key in enumerate(ids, start):
             changes[key] = np.sqrt(squared_error(points[i], before[i]).mean())
+        # Hold both the old and new closest pairs fixed across the comparison.
+        pairs = {}
+        for left, right, _ in b["closest"] + a["closest"]:
+            i, j = start + ids.index(left), start + ids.index(right)
+            old, new = (np.sqrt(squared_error(cast[i], cast[j]).mean()) for cast in (before, points))
+            pairs[left + " " + right] = {"before": old, "after": new, "delta": new - old}
         start += len(ids)
         a["change_from_original"] = {
+            "closest_pairs_mm": pairs,
+            "dimension_delta_mm": {
+                key: spread([row["by_id"][i] - b["dimensions_mm"][key]["by_id"][i] for i in ids])
+                for key, row in a["dimensions_mm"].items()
+            },
             "median_nearest_mm": a["nearest_mm"]["median"] - b["nearest_mm"]["median"],
             "median_pair_mm": a["pair_mm"]["median"] - b["pair_mm"]["median"],
             "largest_identity_changes_mm": sorted(changes.items(), key=lambda row: -row[1])[:5],
@@ -172,6 +205,12 @@ def main():
     if args.original:
         original, before = report(args.original, reference)
         compare(result, original, points, before)
+        zero = args.stage / "zero.bin"
+        if zero.exists():
+            total = sum(map(len, CASTS.values()))
+            if not np.array_equal(positions(zero, total), positions(args.original / "vertices.bin", total)):
+                raise SystemExit("Zero contour strength changed the preceding neutral geometry")
+            result["zero_strength_matches_previous"] = True
     pairs = [[CASTS["port"].index(a), CASTS["port"].index(b)] for a, b, _ in result["port"]["closest"]]
     (args.stage / "metrics.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
     (args.stage / "pairs.json").write_text(json.dumps(pairs) + "\n")

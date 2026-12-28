@@ -174,6 +174,46 @@ def progression(root, stage, name, views, captions, width=240):
     return name
 
 
+def contours(root, stages):
+    """All 25 at each angle, followed by the five largest changes in the fitted mask."""
+    before, after = stages
+    metrics = json.loads((root / after["folder"] / "metrics.json").read_text())
+    changes = metrics["port"]["change_from_original"]["largest_identity_changes_mm"]
+    if not metrics.get("zero_strength_matches_previous"):
+        raise ValueError("Measure the contour capture against the prior stage before bundling")
+    limit = json.loads((root / after["folder"] / "manifest.json").read_text())[
+        "diagnostics"]["contour-map-front"]["signed_mm"]
+    sheets = []
+    for angle, clay in (("front", "front"), ("quarter", "clay"), ("profile", "profile"),
+                        ("largest", "clay")):
+        view = "quarter" if angle == "largest" else angle
+        rows = changes if angle == "largest" else [(f"port/{i:02}", None) for i in range(25)]
+        columns = [(before, clay, "Previous clay"), (after, clay, "Seeded clay"),
+                   (after, f"contour-zero-{view}", "Without contours"),
+                   (after, f"contour-seeded-{view}", "Seeded contours"),
+                   (after, f"contour-map-{view}", "Signed movement")]
+        sheet = Image.new("RGB", (1330, 110 + 267 * len(rows)), PAPER)
+        title = "Five largest changes · fitted RMS" if angle == "largest" else view.title()
+        label(sheet, (16, 12), "BTFaces   /   Anatomy   /   " + title, 21)
+        label(sheet, (16, 48), f"Blue −{limit} mm inward   ·   Ivory 0   ·   Orange +{limit} mm outward"
+              "   /   Along the original skin normal, clamped at the endpoints", 15)
+        for row, (identity, rms) in enumerate(rows):
+            i = int(identity.split("/")[1])
+            y = 103 + 267 * row
+            label(sheet, (15, y + 110), identity)
+            if rms is not None:
+                label(sheet, (15, y + 133), f"{rms:.3f} mm", 14, MINT)
+            for j, (stage_info, key, caption) in enumerate(columns):
+                x = 100 + j * 246
+                if row == 0:
+                    label(sheet, (x, 76), caption, 16, MINT)
+                photo(sheet, root / stage_info["folder"] / key / CAST[i], x, y, 240)
+        name = f"contours-{angle}.png"
+        sheet.save(root / name)
+        sheets.append(name)
+    return sheets
+
+
 def history(root, stages):
     """Keep the full progression at native directory resolution for offline review."""
     w, h = CORE["directory"]
@@ -238,6 +278,8 @@ def build(root, sources):
         sheets.append(progression(root, candidate, "gray.png",
                                   [f"hair-{a}" for a in (20, 35, 55, 75)],
                                   ["20 years", "35 years", "55 years", "75 years"]))
+    if "contour-map-front" in candidate["views"]:
+        sheets.extend(contours(root, stages[-2:]))
     if len(stages) == 6:
         sheets.extend(history(root, stages))
     data = {"stages": stages, "sheets": sheets}

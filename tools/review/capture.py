@@ -72,6 +72,18 @@ def hair_views():
     return views
 
 
+def contour_views():
+    # Match the fixed core angles. Keep these bare even when grooming defaults change.
+    views = {}
+    for angle, yaw, x in (("front", 0, 0), ("quarter", -.49, .029), ("profile", -1.57079633, .062)):
+        shot = dict(size=[480, 522], height_m=.48, yaw=yaw, shift_x=x, shift_y=.038,
+                    key_degrees=32, hidden=["brows", "lashes", "scalp", "beard"])
+        views[f"contour-seeded-{angle}"] = dict(shot, edits={})
+        views[f"contour-zero-{angle}"] = dict(shot, edits={"contour_strength": 0})
+        views[f"contour-map-{angle}"] = dict(shot, edits={}, signed_mm=4)
+    return views
+
+
 def age_views():
     return {f"age{years}{suffix}": dict(size=[480, 522], height_m=.32, shift_x=.029,
                                       shift_y=.033, yaw=-.49, key_degrees=32, mode=mode,
@@ -135,9 +147,9 @@ def describe(project, output, label, graphics, diagnostics):
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
-def run(project, *args):
+def run(project, *args, timeout=900):
     result = subprocess.run([ENGINE, "--path", str(project), *args], stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, timeout=900)
+                            stderr=subprocess.STDOUT, text=True, timeout=timeout)
     if result.returncode or re.search(r"ERROR:|leaked|still in use at exit", result.stdout):
         raise SystemExit(result.stdout)
     return result.stdout
@@ -148,6 +160,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--label", required=True)
     parser.add_argument("--source", type=Path, default=ROOT, help="Checkout with Seedpath installed")
+    parser.add_argument("--contours", action="store_true", help="Bare, zero-strength and signed surface maps")
     parser.add_argument("--hair", action="store_true", help="Hair, uncovered views and gray progression")
     parser.add_argument("--brows", action="store_true", help="Include eye crops, isolated layers and turn")
     parser.add_argument("--eyes", action="store_true", help="Include paired eye views and lid extremes")
@@ -166,6 +179,8 @@ def main():
         diagnostics.update(asymmetry_views())
     if args.skin:
         diagnostics.update(skin_views())
+    if args.contours:
+        diagnostics.update(contour_views())
     output = args.output.resolve()
     output.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix="btfaces-render-") as tmp:
@@ -182,9 +197,11 @@ def main():
         for name in ("sample.gd", "render.gd"):
             shutil.copy2(HERE / name, project)
         run(project, "--headless", "--import")
-        run(project, "--headless", "--script", "sample.gd", "--", str(output))
+        sample_options = ["--contours"] if args.contours else []
+        run(project, "--headless", "--script", "sample.gd", "--", str(output), *sample_options)
         graphics = run(project, "--audio-driver", "Dummy", "--resolution", "96x96",
-                       "--script", "render.gd", "--", str(output), json.dumps(diagnostics))
+                       "--script", "render.gd", "--", str(output), json.dumps(diagnostics),
+                       timeout=900 + 90 * len(diagnostics))
         print(graphics)
         if graphics.count("Captured port/") != 25:
             raise SystemExit("Incomplete render")

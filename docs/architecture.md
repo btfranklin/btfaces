@@ -43,6 +43,23 @@ Use per-node overrides for material differences. Release unused cached
 meshes by dropping references. Store the seed and controls for a compact
 save. For numerical work use raw positions to skip normals and materials.
 
+## Contours
+
+The [contour builder](../addons/btfaces/internal/contours.gd) uses the
+eye-centered reference skin to bind nine sparse lists of vertex indices
+and offsets. These fields use the original topology and require no
+additional model bytes. The two sides share a broad shape. The later
+asymmetry and age passes can still move the sides differently.
+
+Each field uses the corresponding base measurement or coefficient to
+reduce its effect near an extreme. The reduction starts at 1.25 in the
+same direction and reaches 45% at 2.1. Around the thin folds of the ear
+and nose tip, the builder also checks the changing area of each triangle
+against its current normal. It scales each field back as needed to keep
+at least a fifth of that projected area. A cheek can gain volume below
+the cheekbone without simulating age-related descent. Attachments are
+evaluated on the finished skin after lid fitting.
+
 ## Lid contact
 
 The [lid fitter](../addons/btfaces/internal/lids.gd) projects a 46-point

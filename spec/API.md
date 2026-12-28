@@ -37,6 +37,13 @@ Eye UVs are local iris coordinates. There is
 no general-purpose skin unwrap. Surface arrays index their own vertices.
 Use `generate_vertices` for the original vertex order.
 
+## Neutral contours
+
+Use `get_traits` for the nine [contour controls](../docs/controls.md#contours)
+and their common strength. They affect all geometry entry points, including
+`export_obj`. Neither the 35 coefficients nor the 15 slider readings include
+these independent displacements. Use `generate_vertices` for final positions.
+
 ## Portrait layers
 
 The portrait is the head node. Add it to a scene or free it with its children.

@@ -36,6 +36,14 @@ digests and face variation. For the extraction, the
 [full vertex comparison](https://github.com/btfranklin/btfaces/actions/runs/52158661741)
 measured zero maximum displacement over 614,775 points.
 
+Each of the nine [contours](../docs/controls.md#contours) has its own key
+under `face/contours`. Map the first unsigned draw to [−1, 1) by dividing
+by 2³¹ and subtracting 1. They change neutral positions for existing seeds.
+The generator applies contours after the weighted base shape, before age,
+asymmetry and lid fitting. With `contour_strength = 0`, the positions match
+the preceding hair implementation. The same identity hashes, coefficient
+fixtures and source indices apply across this change.
+
 The generated iris tint uses `person.child("face", "eyes", "iris")`.
 After the base weights are applied, the lid fit changes nearby skin depth
 without moving the globes. The same correction reaches OBJ, raw positions

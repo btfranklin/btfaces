@@ -16,6 +16,7 @@ func _ready() -> void:
     var controls := BTFaces.Controls.new()
     controls.age_years = 54
     controls.jaw = 1.2
+    controls.cheek_fullness = 0.6
     controls.nose_tip = -0.4
     var head := BTFaces.new().generate_portrait(person, controls)
     if head:
@@ -26,6 +27,12 @@ Omit controls to use the generated defaults. Read effective adult age
 (18–85 years) with `BTFaces.new().get_traits(person, controls).age_years`.
 Set `controls.asymmetry` from 0 to 1 to adjust the added left–right
 differences. Age 35 and asymmetry 0 preserve the shape before both edits.
+
+Shape the head with `skull_depth`, `forehead_slope`, `cheek_fullness`,
+`nasal_bridge`, `nose_shape`, `ear_projection`, `ear_lobe`, `jaw_angle`
+and `chin_shape`. Each runs from −1 to 1. Set `contour_strength` from
+0 (omit all nine) to 1 (full effect). Assign null to clear an edit.
+These contours change the neutral mesh, including OBJ exports.
 
 Use `controls.skin_tone` from 0 (lighter) to 1 (deeper) for pigmentation.
 It changes only the skin material. Other controls still work independently.

@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from measure import clamps, measure, normalize, squared_error
+from measure import clamps, contour_dimensions, measure, normalize, squared_error
 
 
 class MeasurementTests(unittest.TestCase):
@@ -34,6 +34,18 @@ class MeasurementTests(unittest.TestCase):
         self.assertGreater(data["regional_pair_mm"]["tip"]["min"], 0)
         with self.assertRaisesRegex(ValueError, "Repeated face"):
             measure(ids, points[[0, 0, 1]], rows, regions)
+
+    def test_contour_dimensions(self):
+        reference = np.array([[-90., -12, 84], [90, -12, 84], [-71, -12, 56],
+                              [71, -12, 56], [10, 25, 165], [5, -175, 174]])
+        moved = reference.copy()
+        moved[0, 0] -= 4
+        moved[4, 2] += 8
+        result = contour_dimensions(np.stack([reference, moved]) / 1000, reference)
+        np.testing.assert_allclose(result["ear_projection"], [19, 21])
+        np.testing.assert_allclose(result["skull_depth"], [165, 173])
+        with self.assertRaisesRegex(ValueError, "Missing contour landmarks"):
+            contour_dimensions(np.array([reference]) / 1000, reference / 1000)
 
     def test_slider_limits(self):
         controls = [{"jaw": value} for value in (-2.099999, 0.0, 2.09, 2.1)]

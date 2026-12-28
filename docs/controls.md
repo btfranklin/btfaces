@@ -53,6 +53,34 @@ has its own range. Read or edit it independently of the base measurements.
   (deeper). It changes only the skin material. Shape, age, undertone
   and the placement of small marks remain independent.
 
+## Contours
+
+The workshop's **Contours** tab shows the seeded or edited value of each
+field. Each ranges from −1 to 1. Set `contour_strength` to blend all nine
+from off (0) to full (1, the default). Lowering the strength preserves
+your individual settings. Hover over a regional slider to see its value
+multiplied by the strength. Zero on a single field removes just that field.
+
+| Property | Effect of a positive setting |
+| --- | --- |
+| `skull_depth` | Extend the back of the skull |
+| `forehead_slope` | Tilt the forehead back above the brows |
+| `cheek_fullness` | Fill the lower cheeks below the cheekbones |
+| `nasal_bridge` | Raise the bridge in profile |
+| `nose_shape` | Broaden and lift the sides of the tip |
+| `ear_projection` | Flare the outer rim |
+| `ear_lobe` | Lengthen the free lobe |
+| `jaw_angle` | Lower and fill the corner between jaw and chin |
+| `chin_shape` | Broaden the chin away from the center line |
+
+Use `jaw` for measured jaw breadth and `jaw_angle` for the shape below it.
+Near an anatomical limit, a further push in the same direction has less
+effect. The displayed field value precedes this local adjustment.
+
+Avoid pinning all 15 base sliders to their endpoints at once. In some
+such combinations the outer eyelid can extend past the globe even at
+zero contour strength. Check eye contact in profile for extreme edits.
+
 ## Grooming
 
 The shaded workshop portrait and gallery use `generate_portrait`.

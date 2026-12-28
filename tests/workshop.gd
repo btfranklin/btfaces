@@ -26,9 +26,36 @@ func _check_example(workshop: Control) -> void:
 	sample.free()
 
 
-func _check_grooming(workshop: Control) -> void:
+func _check_contours(workshop: Control) -> void:
 	workshop.tabs[1].pressed.emit()
 	assert(workshop.pages[1].visible and not workshop.pages[0].visible)
+	var strength: int = workshop.keys.find("contour_strength")
+	var cheek: int = workshop.keys.find("cheek_fullness")
+	assert(workshop.slider_list[strength].value == 1.0)
+	var generated: Dictionary = workshop.faces.get_traits(workshop.person)
+	for key in workshop.CONTOURS:
+		var i: int = workshop.keys.find(key)
+		assert(absf(workshop.readouts[i].text.to_float() - generated[key]) <= 0.0051)
+	workshop.slider_list[cheek].value = -0.8
+	workshop.slider_list[strength].value = 0.5
+	workshop._render()
+	assert(workshop.readouts[cheek].text == "-0.80")
+	assert(workshop.slider_list[cheek].tooltip_text.contains("-0.40"))
+	assert(workshop.code.text.contains("controls.contour_strength = 0.50"))
+	_check_example(workshop)
+	workshop.slider_list[strength].value = 0.0
+	workshop._render()
+	assert(workshop.code.text.contains("controls.contour_strength = 0.00"))
+	assert(workshop.code.text.contains("controls.cheek_fullness = -0.80"))
+	workshop.readouts[strength].pressed.emit()
+	assert(workshop.edits.contour_strength == null and workshop.readouts[cheek].text == "-0.80")
+	workshop._clear()
+	assert(workshop.edits.cheek_fullness == null)
+
+
+func _check_grooming(workshop: Control) -> void:
+	workshop.tabs[2].pressed.emit()
+	assert(workshop.pages[2].visible and not workshop.pages[1].visible)
 	workshop.styles.hair_style.item_selected.emit(BTFaces.STYLES.hair_style.find("swept") + 1)
 	workshop.styles.beard_style.item_selected.emit(BTFaces.STYLES.beard_style.find("full") + 1)
 	workshop.slider_list[workshop.keys.find("thinning")].value = 0.1
@@ -78,6 +105,7 @@ func _run() -> void:
 	var identity: String = workshop.person.hex
 	for key in BTFaces.TRAITS:
 		var i: int = workshop.keys.find(key)
+		assert(i >= 0)
 		var slider: HSlider = workshop.slider_list[i]
 		var original := slider.value
 		slider.value = slider.min_value
@@ -90,6 +118,7 @@ func _run() -> void:
 		slider.value = slider.min_value
 		workshop._clear()
 		assert(workshop.edits.get(key) == null and slider.value == original)
+	_check_contours(workshop)
 	_check_grooming(workshop)
 	var portrait: MeshInstance3D = workshop.studio.subject
 	workshop.layers.brows.button_pressed = false

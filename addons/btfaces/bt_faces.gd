@@ -6,6 +6,7 @@ extends RefCounted
 const Surfaces := preload("internal/surfaces.gd")
 const Model := preload("internal/model.gd")
 const Asymmetry := preload("internal/asymmetry.gd")
+const Contours := preload("internal/contours.gd")
 const Aging := preload("internal/aging.gd")
 const Groom := preload("internal/groom.gd")
 const Scalp := preload("internal/scalp.gd")
@@ -20,7 +21,10 @@ const TRAITS := {
 	"brow_density": [0.0, 1.0], "brow_arch": [0.0, 1.0], "lash_length": [0.0, 1.0],
 	"hair_color": [0.0, 1.0], "gray_amount": [0.0, 1.0], "thinning": [0.0, 1.0],
 	"hairline": [0.0, 1.0], "curl": [0.0, 1.0], "beard_density": [0.0, 1.0],
-	"beard_length": [0.0, 1.0],
+	"beard_length": [0.0, 1.0], "contour_strength": [0.0, 1.0],
+	"skull_depth": [-1.0, 1.0], "forehead_slope": [-1.0, 1.0], "cheek_fullness": [-1.0, 1.0],
+	"nasal_bridge": [-1.0, 1.0], "nose_shape": [-1.0, 1.0], "ear_projection": [-1.0, 1.0],
+	"ear_lobe": [-1.0, 1.0], "jaw_angle": [-1.0, 1.0], "chin_shape": [-1.0, 1.0],
 }
 const Lids := preload("internal/lids.gd")
 const VERTICES := Model.COUNT
@@ -46,6 +50,7 @@ const CONTRAST := {
 
 static var _model: Model
 static var _asymmetry: Asymmetry
+static var _contours: Contours
 static var _aging: Aging
 static var _lids: Lids
 static var _surfaces: Surfaces
@@ -86,6 +91,16 @@ class Controls extends RefCounted:
 	var curl: Variant = null
 	var beard_density: Variant = null
 	var beard_length: Variant = null
+	var contour_strength: Variant = null
+	var skull_depth: Variant = null
+	var forehead_slope: Variant = null
+	var cheek_fullness: Variant = null
+	var nasal_bridge: Variant = null
+	var nose_shape: Variant = null
+	var ear_projection: Variant = null
+	var ear_lobe: Variant = null
+	var jaw_angle: Variant = null
+	var chin_shape: Variant = null
 
 
 func _init() -> void:
@@ -150,6 +165,10 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 			"skin_tone": tone.uint32() / 4294967296.0,
 			"asymmetry": .55 + .4 * strength.uint32() / 4294967296.0,
 			"age_years": 18.0 + 67.0 * age.uint32() / 4294967296.0}
+	var contours := person.child("face", "contours")
+	traits.contour_strength = 1.0
+	for key in Contours.KEYS:
+		traits[key] = 2.0 * _unit(contours, key) - 1.0
 	if controls != null:
 		for key in STYLES:
 			if controls.get(key) != null:
@@ -241,11 +260,14 @@ func generate_vertices(person: Seedpath.Seed, controls: Controls = null) -> Pack
 	if _lids == null:
 		_lids = Lids.new(_model)
 		_aging = Aging.new(_model.rest)
+		_contours = Contours.new(_model.rest, _model.faces)
 		_asymmetry = Asymmetry.new(_model.rest)
 	var points := _model.vertices(weights)
 	var traits := get_traits(person, controls)
+	var values := _values(weights)
+	_contours.apply(points, traits, values)
 	_aging.apply(points, person.child("face", "age"), traits.age_years)
-	_asymmetry.apply(points, person.child("face", "asymmetry"), traits.asymmetry, traits.age_years, _values(weights))
+	_asymmetry.apply(points, person.child("face", "asymmetry"), traits.asymmetry, traits.age_years, values)
 	_lids.fit(_model, points)
 	return points
 

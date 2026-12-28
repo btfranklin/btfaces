@@ -58,6 +58,7 @@ func _initialize() -> void:
 		check(faces.get_weights(first, edited) == faces.get_weights(first), "Reset")
 	check(not BTFaces.Model.new().decode(Resource.new()), "Invalid model")
 	_test_traits(faces, first)
+	_test_contours(faces, first)
 	_test_skin(faces, first)
 	_test_mesh(faces, first, heads[0])
 	_test_portraits(faces, root, heads)
@@ -193,6 +194,7 @@ func _test_traits(faces: BTFaces, person: Seedpath.Seed) -> void:
 			check(faces.get_weights(person, edits) == weights, "Trait changed weights " + key)
 		edits.set(key, null)
 		check(faces.generate_vertices(person, edits) == current, "Reset " + key)
+	edits.contour_strength = 0
 	edits.asymmetry = 0
 	var symmetric := faces.generate_vertices(person, edits)
 	var aged := faces._model.vertices(weights)
@@ -214,7 +216,35 @@ func _test_traits(faces: BTFaces, person: Seedpath.Seed) -> void:
 		last = cheek
 	edits.asymmetry = null
 	edits.age_years = traits.age_years
+	edits.contour_strength = null
 	check(faces.generate_vertices(person, edits) == current, "Age restored")
+
+
+func _test_contours(faces: BTFaces, person: Seedpath.Seed) -> void:
+	var edits := BTFaces.Controls.new()
+	var traits := faces.get_traits(person)
+	var weights := faces.get_weights(person)
+	check(traits.contour_strength == 1.0, "Contour default strength")
+	var before := faces._model.vertices(weights)
+	faces._aging.apply(before, person.child("face", "age"), traits.age_years)
+	faces._asymmetry.apply(before, person.child("face", "asymmetry"), traits.asymmetry,
+			traits.age_years, faces.get_control_values(person))
+	faces._lids.fit(faces._model, before)
+	edits.contour_strength = 0
+	check(faces.generate_vertices(person, edits) == before, "Zero strength changed pre-contour shape")
+	edits.contour_strength = 1
+	for key in BTFaces.Contours.KEYS:
+		edits.set(key, 0.0)
+	check(faces.generate_vertices(person, edits) == before, "Nonzero offset at zero fields")
+	for key in BTFaces.Contours.KEYS:
+		var expected := person.child("face", "contours", key).random().uint32() / 2147483648.0 - 1.0
+		check(traits[key] == expected, "Contour path " + key)
+		edits.set(key, -1)
+		var negative := faces.generate_vertices(person, edits)
+		edits.set(key, 1)
+		var positive := faces.generate_vertices(person, edits)
+		check(negative != before and positive != before and negative != positive, "No effect from " + key)
+		edits.set(key, 0.0)
 
 
 func _test_skin(faces: BTFaces, person: Seedpath.Seed) -> void:
@@ -312,6 +342,8 @@ func _test_portraits(faces: BTFaces, people: Seedpath.Seed, heads: Array[PackedV
 		_check_roots(faces, people, "port/%02d" % i, heads[i])
 	for i in 2:
 		var id := "check/%03d" % i
+		for key in BTFaces.Contours.KEYS:
+			edits.set(key, -1 if i else 1)
 		edits.brow_arch = i
 		edits.lash_length = 1
 		edits.tilt = -2.1 if i else 2.1

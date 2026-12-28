@@ -6,6 +6,8 @@ func _ready() -> void:
 	var faces := BTFaces.new()
 	var edits := BTFaces.Controls.new()
 	edits.age_years = 73
+	edits.contour_strength = .875
+	edits.cheek_fullness = .5
 	edits.asymmetry = .85
 	edits.hair_style = "parted"
 	edits.beard_style = "full"
@@ -16,6 +18,15 @@ func _ready() -> void:
 	if traits.age_years != 73 or traits.asymmetry != .85 or not traits.has("skin_tone"):
 		get_tree().quit(1)
 		return
+	if traits.contour_strength != .875 or traits.cheek_fullness != .5:
+		get_tree().quit(1)
+		return
+	var shaped := faces.generate_vertices(person, edits)
+	edits.contour_strength = 0
+	if shaped == faces.generate_vertices(person, edits):
+		get_tree().quit(1)
+		return
+	edits.contour_strength = .875
 	var head := faces.generate_portrait(person, edits)
 	if not head:
 		get_tree().quit(1)

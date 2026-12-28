@@ -30,6 +30,7 @@ func _initialize() -> void:
 		reference.asymmetry = 0.0
 		var off := faces.generate_vertices(person, reference)
 		changes.append(difference(id, points, off))
+		check_contours(faces, person, id, i, neutral)
 	for j in Balance.KEYS.size():
 		var low := INF
 		var high := -INF
@@ -70,6 +71,55 @@ func _initialize() -> void:
 	if not failed:
 		print("Eye contact passed")
 	quit(int(failed))
+
+
+func check_contours(faces: BTFaces, person: Seedpath.Seed, id: String, index: int,
+		neutral: PackedVector3Array) -> void:
+	# Cycle through opposing signs, including the two all-at-once extremes.
+	var edits := BTFaces.Controls.new()
+	edits.age_years = 85 if index & 1 else 18
+	edits.asymmetry = 1
+	for j in BTFaces.Contours.KEYS.size():
+		edits.set(BTFaces.Contours.KEYS[j], 1 if index & (1 << (j % 6)) else -1)
+	inspect(faces, id + " contours", faces.generate_vertices(person, edits), neutral)
+	# Simultaneously pinning all 15 original controls can already carry
+	# the far corners outside the globe. Check exact rim preservation under
+	# those combinations independently from the contact test above.
+	for j in BTFaces.CONTROLS.size():
+		edits.set(BTFaces.CONTROLS[j], 2.1 if index & (1 << ((j + 1) % 6)) else -2.1)
+	edits.contour_strength = 0
+	var before := faces.generate_vertices(person, edits)
+	edits.contour_strength = 1
+	var after := faces.generate_vertices(person, edits)
+	if after.slice(14062) != before.slice(14062):
+		printerr(id, " contours moved eyes or mouth interior")
+		failed = true
+	for i in [239, 2480, 746, 2987, 4853, 5312, 6128, 5623]:
+		if absf(after[i].x - before[i].x) > .000001:
+			printerr(id, " contour breadth drift at ", i)
+			failed = true
+	for i in [965, 964, 4, 4341, 2148, 1358, 121, 2362, 4841, 5525, 5945, 5526, 5517]:
+		if after[i].distance_to(before[i]) > .000001:
+			printerr(id, " contour landmark drift at ", i)
+			failed = true
+	for rim in Lids.RIMS:
+		for i in rim:
+			if after[i] != before[i]:
+				printerr(id, " contour lid drift at ", i)
+				failed = true
+	var skin = faces._surfaces.surfaces[0]
+	var indices: PackedInt32Array = skin.indices
+	var source: PackedInt32Array = skin.source
+	for j in range(0, indices.size(), 3):
+		var a := source[indices[j]]
+		var b := source[indices[j + 1]]
+		var c := source[indices[j + 2]]
+		var initial := (before[b] - before[a]).cross(before[c] - before[a])
+		var final := (after[b] - after[a]).cross(after[c] - after[a])
+		if not final.is_finite() or initial.dot(final) <= 0:
+			printerr(id, " contour folded skin at ", [a, b, c])
+			failed = true
+			break
 
 
 func inspect(faces: BTFaces, id: String, points: PackedVector3Array, neutral: PackedVector3Array) -> void:

@@ -10,17 +10,30 @@ const PANEL := Color("1b222e")
 const INK := Color("edf1f5")
 const MUTED := Color("acb8ca")
 const TEAL := Color("80dfc6")
-const LABELS := ["Face width", "Face length", "Jaw width", "Chin", "Cheeks",
-	"Eye spacing", "Opening", "Tilt", "Brow ridge", "Nose length", "Nose width",
-	"Nose tip", "Mouth width", "Lip height", "Lip gap", "Age (years)", "Asymmetry", "Skin tone",
-	"Brow density", "Brow arch", "Lash length", "Hair color", "Gray", "Thinning",
-	"Hairline", "Curl", "Density", "Length"]
+const ANATOMY := {
+	"width": "Face width", "length": "Face length", "jaw": "Jaw width", "chin": "Chin", "cheeks": "Cheeks",
+	"spacing": "Eye spacing", "opening": "Opening", "tilt": "Tilt", "brow": "Brow ridge",
+	"nose_length": "Nose length", "nose_width": "Nose width", "nose_tip": "Nose tip",
+	"mouth": "Mouth width", "lips": "Lip height", "lip_gap": "Lip gap",
+	"age_years": "Age (years)", "asymmetry": "Asymmetry", "skin_tone": "Skin tone",
+}
+const CONTOURS := {
+	"contour_strength": "Strength", "skull_depth": "Skull depth", "forehead_slope": "Forehead slope",
+	"cheek_fullness": "Cheek fullness", "nasal_bridge": "Nasal bridge", "nose_shape": "Tip shape",
+	"ear_projection": "Ear projection", "ear_lobe": "Ear lobe", "jaw_angle": "Jaw angle", "chin_shape": "Chin shape",
+}
+const GROOMING := {
+	"brow_density": "Brow density", "brow_arch": "Brow arch", "lash_length": "Lash length",
+	"hair_color": "Hair color", "gray_amount": "Gray", "thinning": "Thinning",
+	"hairline": "Hairline", "curl": "Curl", "beard_density": "Density", "beard_length": "Length",
+}
 const SECTIONS := {
 	"width": "STRUCTURE", "spacing": "EYES", "nose_length": "NOSE", "mouth": "MOUTH",
 	"age_years": "TRAITS", "brow_density": "BROWS AND LASHES", "hair_color": "HAIR",
-	"beard_density": "FACIAL HAIR",
+	"beard_density": "FACIAL HAIR", "skull_depth": "SKULL", "cheek_fullness": "CHEEKS AND NOSE",
+	"ear_projection": "EARS", "jaw_angle": "JAW AND CHIN",
 }
-var keys := BTFaces.CONTROLS + BTFaces.TRAITS.keys()
+var keys: Array[String] = []
 
 var studio := Studio.new()
 var gallery := Studio.new(true)
@@ -257,23 +270,35 @@ func _grooming(list: VBoxContainer) -> void:
 
 func _controls(column: VBoxContainer) -> void:
 	var top := _row(column)
-	for caption in ["Anatomy", "Grooming"]:
-		tabs.append(_button(top, caption, _tab.bind(tabs.size())))
-	_label(top, "").size_flags_horizontal = SIZE_EXPAND_FILL
-	_button(top, "Reset all", _clear)
-	var list := _page(column)
+	for caption in ["Anatomy", "Contours", "Grooming"]:
+		var tab := _button(top, caption, _tab.bind(tabs.size()))
+		tab.size_flags_horizontal = SIZE_EXPAND_FILL
+		tabs.append(tab)
+	_sliders(_page(column), ANATOMY)
+	var contours := _page(column)
+	var hint := _label(contours, "Set strength to zero to compare the base anatomy without losing your edits.", 14, MUTED)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sliders(contours, CONTOURS)
 	var grooming := _page(column)
 	_grooming(grooming)
+	_sliders(grooming, GROOMING)
+	var bottom := _row(column)
+	_label(bottom, "Click a value to reset it.", 13, MUTED).size_flags_horizontal = SIZE_EXPAND_FILL
+	_button(bottom, "Reset all", _clear)
 	_tab(0)
-	for i in keys.size():
-		if keys[i] == "brow_density":
-			list = grooming
-		if keys[i] in SECTIONS:
-			_label(list, SECTIONS[keys[i]], 12, TEAL)
+
+
+func _sliders(list: VBoxContainer, labels: Dictionary) -> void:
+	for key in labels:
+		var i := keys.size()
+		keys.append(key)
+		if key in SECTIONS:
+			_label(list, SECTIONS[key], 12, TEAL)
 		var row := _row(list)
-		_label(row, LABELS[i], 14).custom_minimum_size.x = 92
+		var caption: String = labels[key]
+		_label(row, caption, 14).custom_minimum_size.x = 110 if key in CONTOURS else 92
 		var slider := HSlider.new()
-		var bounds: Array = BTFaces.TRAITS.get(keys[i], [-2.1, 2.1])
+		var bounds: Array = BTFaces.TRAITS.get(key, [-2.1, 2.1])
 		slider.min_value = bounds[0]
 		slider.max_value = bounds[1]
 		slider.step = 0.01
@@ -284,9 +309,8 @@ func _controls(column: VBoxContainer) -> void:
 		slider_list.append(slider)
 		var reset := _button(row, "", _restore.bind(i))
 		reset.custom_minimum_size.x = 65
-		reset.tooltip_text = "Restore generated " + LABELS[i].to_lower()
+		reset.tooltip_text = "Restore generated " + caption.to_lower()
 		readouts.append(reset)
-	_label(column, "Click a value to reset it.", 13, MUTED)
 
 
 func _apply() -> void:
@@ -365,8 +389,10 @@ func _render() -> void:
 		var key: String = keys[i]
 		var changed: bool = edits.get(key) != null
 		slider_list[i].set_value_no_signal(positions[key])
-		readouts[i].text = ("%.2f" if key in BTFaces.TRAITS else "%+.2f") % positions[key]
+		readouts[i].text = ("%+.2f" if slider_list[i].min_value < 0 else "%.2f") % positions[key]
 		readouts[i].add_theme_color_override("font_color", TEAL if changed else MUTED)
+		if key in CONTOURS and key != "contour_strength":
+			slider_list[i].tooltip_text = "At current strength    %+.2f" % (positions[key] * positions.contour_strength)
 	_example()
 	status.text = "%.1f ms   /   Base mesh\n%d vertices   ·   %d triangles" % [ms, BTFaces.VERTICES, studio.original.get_faces().size()/3]
 
