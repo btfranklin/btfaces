@@ -313,7 +313,10 @@ func generate_portrait(person: Seedpath.Seed, controls: Controls = null, level: 
 	if request.is_empty():
 		return null
 	var entry := _level(level, request)
-	return Portrait.new(entry, person, level, _level.bind(request), cache != null)
+	# Retain the generator while the portrait can request another detail level.
+	var generator := self
+	var build := func(next: int) -> Dictionary: return generator._level(next, request)
+	return Portrait.new(entry, person, level, build, cache != null)
 
 
 func prewarm(cache: PortraitCache, person: Seedpath.Seed, controls: Controls = null,

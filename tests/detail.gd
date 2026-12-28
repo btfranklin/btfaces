@@ -20,6 +20,10 @@ func _initialize() -> void:
 
 func run() -> void:
 	var person := people.child("port/00")
+	var independent := BTFaces.new().generate_portrait(person, null, 2)
+	independent.set_detail(1)
+	check(independent.detail_level == 1, "A portrait must own its detail builder")
+	independent.free()
 	var head := faces.generate_portrait(person)
 	var full := head.mesh
 	var before := faces.generate_vertices(person)
@@ -133,6 +137,12 @@ func _cache(person: Seedpath.Seed) -> void:
 	var b := faces.generate_portrait(Seedpath.from_hash(person.hex), edits, 2, cache)
 	check(cache.size() == 1 and cache.misses == 1 and cache.hits == 2, "Resolved cache key")
 	check(a.mesh == b.mesh and a._skin != b._skin, "Expected shared geometry with private materials")
+	var collar := Transform3D(Basis(Vector3.RIGHT, .2), Vector3(0., -.15, .08))
+	var radii := Vector2(.052, .049)
+	check(a.fit_neck(collar, radii), "Collar attachment failed")
+	check(a._skin.get_shader_parameter("collar") == collar, "Collar frame")
+	check(b._skin.get_shader_parameter("collar_radii") == Vector2.ZERO, "Collar leaked across instances")
+	check(a.skin_color == b.skin_color, "Pigment depends on the collar")
 	a.set_pose("anger")
 	a.set_layer("brows", false)
 	check(not b._skin.get_shader_parameter("moving") and b.get_node("brows").visible, "Leaked pose")
@@ -163,6 +173,10 @@ func _cache(person: Seedpath.Seed) -> void:
 	check(cache.size() == 0 and again.mesh == old, "Clearing invalidated a live mesh")
 	a.set_detail(1)
 	check(cache.size() == 1, "Missing level key")
+	check(a._skin.get_shader_parameter("collar_radii") == radii, "Collar lost across levels")
+	check(a.skin_color == b.skin_color, "Pigment changed across levels")
+	a.clear_collar()
+	check(a._skin.get_shader_parameter("collar_radii") == Vector2.ZERO, "Collar release")
 	# Discard an in-flight request without publishing to a later scene.
 	var abandoned := faces.prepare(cache, people.child("port/04"), null, 2)
 	abandoned = null

@@ -56,6 +56,23 @@ or null. Invalid styles follow the invalid-edit rules. Pass true to restore them
 layer reduces the skin shader's `drawn_brow` parameter. Every generated
 portrait owns its mutable materials. A supplied cache shares read-only geometry.
 
+## Attaching a portrait to a body
+
+Read `portrait.skin_color` for the base sRGB pigment. Use it for exposed
+skin on the body. Local shading, freckles and lighting affect the result.
+
+Call `portrait.fit_neck(collar, radii)` after placing the head. The
+`Transform3D` is a rigid frame in portrait space, in meters. Its origin
+is the center of the opening. Local +Y points up the neck and +Z points
+toward the back of the head. The two positive radii give half the width
+and depth. For a scaled head, convert both distances into portrait space
+and orthonormalize the frame. Invalid input returns false and preserves
+the current fit.
+
+Update the frame as the body moves. The lower neck extends up to 31 mm
+below the opening so a shirt collar can cover the edge. Call
+`portrait.clear_collar()` to release the neck.
+
 ## Pose and playback
 
 The following operations belong to the returned `BTFaces.Portrait`.

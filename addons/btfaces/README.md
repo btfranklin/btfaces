@@ -68,6 +68,16 @@ An explicit gaze or blink takes precedence. `head.reset_pose()` stops
 playback and restores the exact neutral head. These changes affect only
 the displayed portrait. Save identity edits separately.
 
+### Body attachment
+
+Use the same person seed for the body and the portrait. Read
+`head.skin_color` for the base sRGB pigment. To anchor the lower neck,
+call `head.fit_neck(collar, Vector2(.054, .05))` after positioning the
+head. Pass the opening as a rigid Transform3D in head space, with +Y up
+and +Z toward the back. The radii are half the width and depth in local
+meters. Update the fit as the torso moves. Call `head.clear_collar()`
+to release it.
+
 ### Geometry
 
 Coordinates are meters, with +Y up and the nose toward -Z. Call `generate_mesh` to cache an ArrayMesh, or

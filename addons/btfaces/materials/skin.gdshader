@@ -11,11 +11,27 @@ uniform float freckling;
 uniform float marks;
 uniform float grain;
 uniform float lines;
+uniform mat4 collar;
+uniform vec2 collar_radii = vec2(0.);
 varying vec3 rest;
 
 void vertex() {
 	if (moving) pose_skin(VERTEX, NORMAL, CUSTOM0.xyz, CUSTOM1.xyz);
 	rest = CUSTOM0.xyz;
+	// Keep the jaw free. Blend the throat and nape toward the collar
+	// after head motion so the base stays with the torso at every LOD.
+	if (collar_radii.x > 0. && rest.y < -78.) {
+		float depth = -rest.y;
+		float weight = smoothstep(78., 147., depth) * smoothstep(-5., 25., rest.z);
+		vec2 radial = normalize(rest.xz - vec2(0., 86.));
+		vec2 rim = radial * collar_radii;
+		float height = max(-.031, (148. - depth) * .00082);
+		vec3 target = (collar * vec4(rim.x, height, rim.y, 1.)).xyz;
+		vec2 slope = radial / collar_radii;
+		vec3 outward = normalize(mat3(collar) * vec3(slope.x, 0., slope.y));
+		VERTEX = mix(VERTEX, target, weight);
+		NORMAL = normalize(mix(NORMAL, outward, weight));
+	}
 }
 
 float bell(vec2 d) {

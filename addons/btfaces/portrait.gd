@@ -36,6 +36,12 @@ var _layers := {}
 var _enabled := {}
 var _grooming := true
 var _skin: ShaderMaterial
+var _collar := Transform3D.IDENTITY
+var _radii := Vector2.ZERO
+
+## Base sRGB pigment before local skin shading and lighting.
+var skin_color: Color:
+	get: return _skin.get_shader_parameter("pigment")
 
 
 const THRESHOLDS := [240., 72., 32.]
@@ -48,6 +54,31 @@ var _height: float
 var _build: Callable
 var _shared := false
 var _levels := {}
+
+
+## Attach the lower neck to an ellipse in the portrait's coordinates (meters).
+func fit_neck(collar: Transform3D, radii: Vector2) -> bool:
+	if not radii.is_finite() or radii.x <= 0. or radii.y <= 0.:
+		return false
+	if not collar.is_finite() or collar.basis.determinant() <= 0.:
+		return false
+	if not collar.basis.is_equal_approx(collar.basis.orthonormalized()):
+		return false
+	_collar = collar
+	_radii = radii
+	_apply_collar()
+	return true
+
+
+func clear_collar() -> void:
+	_radii = Vector2.ZERO
+	_apply_collar()
+
+
+func _apply_collar() -> void:
+	_skin.set_shader_parameter("collar_radii", _radii)
+	if _radii != Vector2.ZERO:
+		_skin.set_shader_parameter("collar", _collar)
 
 
 func _init(entry: Dictionary, person: Seedpath.Seed, level: int, build: Callable, shared: bool) -> void:
@@ -146,6 +177,7 @@ func _show_level(level: int) -> void:
 	var entry: Dictionary = _levels[level]
 	_install(self, entry.mesh)
 	_skin = get_surface_override_material(0) if _shared else mesh.surface_get_material(0)
+	_apply_collar()
 	for key in _layers:
 		if not entry.layers.has(key):
 			_layers[key].visible = false

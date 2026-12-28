@@ -5,6 +5,7 @@
 - [Public API and ownership](../spec/API.md)
 - [Determinism and geometry contract](../spec/BEHAVIOR.md)
 - [Anatomical controls, grooming and expressions](controls.md)
+- [Attach a portrait to a moving body](../spec/API.md#attaching-a-portrait-to-a-body)
 - [Portrait detail and loading](../spec/API.md#detail-and-loading)
 - [Architecture and performance](architecture.md)
 - [Model sources and reconstruction](model.md)

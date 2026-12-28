@@ -100,6 +100,15 @@ that direction. Use `head.reset_pose()` to stop idle as well. A reset
 bypasses the shader deformation path. Motion does not change seeded
 traits, identity edits, neutral geometry or later generation.
 
+## Collar attachment
+
+The [collar fit](API.md#attaching-a-portrait-to-a-body) acts on the
+rendered skin after portrait motion. The reference coordinates select
+the throat and nape. The lower neck follows the attachment even when
+the head turns. Each portrait retains its own fit across detail changes
+and pose resets. Neutral positions, exports and cached geometry stay
+unchanged.
+
 ## Detail selection
 
 A portrait measures its neutral crown-to-chin span in meters. It projects
