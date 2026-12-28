@@ -280,12 +280,12 @@ func generate_mesh(person: Seedpath.Seed, controls: Controls = null) -> ArrayMes
 	return _mesh(points, person, get_traits(person, controls))
 
 
-func _mesh(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary) -> ArrayMesh:
+func _mesh(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary, animated := false) -> ArrayMesh:
 	if _surfaces == null:
 		_surfaces = Surfaces.new(_model, _lids)
 	var pigments := ["513323", "76462c", "936538", "635335", "546245", "4c646d", "597c90"]
 	var index := person.child("face", "eyes", "iris").random().below(pigments.size())
-	return _surfaces.build(points, Color(pigments[index]), person.child("face", "skin"), traits)
+	return _surfaces.build(points, Color(pigments[index]), person.child("face", "skin"), traits, animated)
 
 
 ## The caller owns the returned node and must add it to a tree or free it.
@@ -304,7 +304,7 @@ func generate_portrait(person: Seedpath.Seed, controls: Controls = null) -> Port
 	if points.is_empty():
 		return null
 	var traits := get_traits(person, controls)
-	var head := _mesh(points, person, traits)
+	var head := _mesh(points, person, traits, true)
 	if _groom == null:
 		_groom = Groom.new(_model, _lids, _surfaces)
 	var layers := _groom.build(points, person, traits)
@@ -320,7 +320,7 @@ func generate_portrait(person: Seedpath.Seed, controls: Controls = null) -> Port
 		var beard := _beard.build(points, person, traits)
 		if beard:
 			layers.beard = beard
-	return Portrait.new(head, layers)
+	return Portrait.new(head, layers, person)
 
 
 ## Export the original polygon groups in meters with attribution.

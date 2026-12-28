@@ -137,13 +137,14 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 				var flow := Vector3(-p.x * .004 + curl * .32 + wave, -1, -.15)
 				mid = root + (flow * .47 + n * .29 + Vector3.RIGHT * (.64 * wave + .11 * curl)) * size
 				tip = root + (flow + n * .21) * size
-			batch.strand(root, mid, tip, n, (.72 + r[8] / 510.0) * (.51 if upper else 1.0), pigment)
+			batch.strand(root, mid, tip, n, (.72 + r[8] / 510.0) * (.51 if upper else 1.0), pigment, p)
 	var layers := {}
 	batch.commit(layers, "beard")
 	var mesh: ArrayMesh = layers.beard if layers.has("beard") else ArrayMesh.new()
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = shell
+	arrays[Mesh.ARRAY_CUSTOM0] = rest.to_byte_array().to_float32_array()
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_TEX_UV] = coords
@@ -154,7 +155,7 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 	material.set_shader_parameter("coat", length)
 	material.render_priority = -1
 	var index := mesh.get_surface_count()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	mesh.surface_set_material(index, material)
 	mesh.surface_set_name(index, "stubble")
 	return mesh

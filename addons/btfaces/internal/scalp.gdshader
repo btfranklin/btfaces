@@ -1,8 +1,13 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "pose.gdshaderinc"
 
 // A single opaque surface supports both the fitted foundation and tapered
 // locks. Filter the fine highlights across a strand as it shrinks.
+void vertex() {
+	if (moving) turn_head(VERTEX, NORMAL);
+}
+
 void fragment() {
 	vec3 pigment = OUTPUT_IS_SRGB ? COLOR.rgb : pow(COLOR.rgb, vec3(2.2));
 	float u = UV.x + .035 * sin(UV.y * 7.0 + UV.x * 1.6);

@@ -83,3 +83,19 @@ separate `face/hair` children. Beard style, density and length use
 An age edit changes the default gray fraction, leaving explicit gray
 edits, style and root choices intact. Brows retain their own aging rate.
 Changing beard style has no effect on scalp sampling, brows or anatomy.
+
+## Motion
+
+The portrait clock uses named children of `face/motion`. The keys
+`first` and `interval` set the blink schedule. `glance`, `phase`, `turn`
+and `breath` set the timing of eye and head movement. `corners`, `brow`
+and `lips` set the optional resting pose. Each key uses its own first
+unsigned draw divided by 2³². Seeking evaluates absolute elapsed time.
+
+Each sample starts at zero. Idle fills in blinks and gaze if enabled.
+The preset replaces its named channels and explicit edits take priority.
+For example, `head.set_pose("neutral", {"gaze_x": 0})` holds horizontal
+gaze at center during playback. `head.set_pose("neutral")` releases
+that direction. Use `head.reset_pose()` to stop idle as well. A reset
+bypasses the shader deformation path. Motion does not change seeded
+traits, identity edits, neutral geometry or later generation.

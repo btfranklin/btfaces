@@ -12,6 +12,10 @@ controls. Shape the profile and outline with nine independent contours. Use `gen
 The neutral head has 24,591 vertices and 48,836 triangles. The runtime
 uses GDScript and Godot shaders for eyes and skin.
 
+Call `head.set_pose("smile")` on a portrait to try an expression.
+Start idle movement with `head.play()`. The [pose controls](docs/controls.md#pose)
+also work in the workshop.
+
 ## Try the workshop
 
 ```sh

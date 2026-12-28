@@ -56,6 +56,29 @@ or null. Invalid styles follow the invalid-edit rules. Pass true to restore them
 layer reduces the skin shader's `drawn_brow` parameter. Every generated
 portrait owns its mesh, attachment meshes and mutable materials.
 
+## Pose and playback
+
+The following operations belong to the returned `BTFaces.Portrait`.
+The default is static with all channels at zero. See the
+[expression names and ranges](../docs/controls.md#pose).
+
+| Member | Behavior |
+| --- | --- |
+| `set_pose(expression, edits = {})` | Replace the preset and all overrides. Keep the clock and idle state. |
+| `get_pose()` | Return a copy of all ten current channel values, including idle contributions. |
+| `sample_at(seconds)` | Enable idle and seek in seconds. A paused clock stays paused. |
+| `play()` | Start or resume from the current time. |
+| `pause()` | Hold the current pose and stop advancing the clock. |
+| `reset_pose()` | Stop playback, disable idle, clear overrides and restore neutral at time zero. |
+| `playing`, `elapsed` | Read the playback request and elapsed seconds. A hidden portrait holds its time. |
+
+`set_pose` and `sample_at` return a Boolean. An unknown preset or key,
+a nonnumeric or nonfinite channel, or a negative or nonfinite time
+returns false without changing the portrait. Null removes an override.
+Finite channel edits clamp to each channel's range. An explicit zero
+is an override. Display motion leaves the caller's transform, raw mesh
+positions and OBJ untouched. Use one portrait per independent clock.
+
 ## Edits and invalid input
 
 Use the [anatomy and trait properties](../docs/controls.md) on `BTFaces.Controls.new()`.

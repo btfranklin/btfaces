@@ -11,6 +11,7 @@ var stage: Studio
 var out: String
 var generator := BTFaces.new()
 var index: int
+var poses := {}
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -90,12 +91,34 @@ func present(mode: int, hidden: Array = []) -> void:
 			stage.subject.call("set_layer", layer, not hidden.has(layer))
 
 
+# Keep all motion on the same live subject, including the final neutral reset.
+func pose(view: String, settings: Dictionary) -> bool:
+	var head := stage.subject
+	if not head.has_method("set_pose"):
+		return false
+	if settings.get("reset", false):
+		head.call("reset_pose")
+	else:
+		if not head.call("set_pose", settings.expression, settings.get("channels", {})):
+			return false
+		if settings.has("seconds") and not head.call("sample_at", settings.seconds):
+			return false
+	var id := "port/%02d" % index
+	if not poses.has(id):
+		poses[id] = {}
+	poses[id][view] = head.call("get_pose")
+	return true
+
+
 func inspect(person: Seedpath.Seed, views: Dictionary) -> void:
 	var previous: Variant = {}
 	var zero: ArrayMesh
 	var signed_map: ArrayMesh
 	for view in views:
 		var settings: Dictionary = views[view]
+		# JSON numbers, including these cast indices, arrive as floats.
+		if settings.has("ids") and float(index) not in settings.ids:
+			continue
 		var controls := BTFaces.Controls.new()
 		for key in settings.edits:
 			controls.set(key, settings.edits[key])
@@ -118,6 +141,10 @@ func inspect(person: Seedpath.Seed, views: Dictionary) -> void:
 				stage.replace_head(portrait(person, controls))
 			previous = settings.edits
 			present(int(settings.get("mode", 0)), settings.get("hidden", []))
+			if settings.has("expression") and not pose(view, settings):
+				push_error("Unable to apply pose for ", view, " on this checkout")
+				quit(1)
+				return
 			if settings.has("magnification"):
 				displacement(person, controls, settings.magnification)
 		stage.camera.size = settings.height_m
@@ -158,8 +185,15 @@ func run() -> void:
 			stage.pivot.position = Vector3([0.0, .029, .062][settings[1]], Studio.CENTER_Y + .038, 0)
 			present(settings[2])
 			await shot(view, settings[0])
+		if stage.subject.has_method("sample_at") and stage.subject.get("elapsed") != 0.0:
+			push_error("Portrait started moving during the neutral comparison")
+			quit(1)
+			return
 		await inspect(person, diagnostics)
 		print("Captured port/%02d" % i)
+	if poses:
+		var file := FileAccess.open(out.path_join("poses.json"), FileAccess.WRITE)
+		file.store_line(JSON.stringify(poses, "", true, true))
 	stage.queue_free()
 	await process_frame
 	quit()

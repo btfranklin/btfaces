@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "../internal/pose.gdshaderinc"
 
 // The same program shades every person. All distances use reference millimeters.
 uniform vec3 pigment : source_color;
@@ -12,6 +13,7 @@ uniform float lines;
 varying vec3 rest;
 
 void vertex() {
+	if (moving) pose_skin(VERTEX, NORMAL, CUSTOM0.xyz, CUSTOM1.xyz);
 	rest = CUSTOM0.xyz;
 }
 

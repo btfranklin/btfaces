@@ -63,6 +63,7 @@ func _initialize() -> void:
 	_test_mesh(faces, first, heads[0])
 	_test_portraits(faces, root, heads)
 	_test_hair(faces, root)
+	_test_motion(faces, root)
 	_check_population(faces, root)
 	var asset := FileAccess.open("res://addons/btfaces/data/head.res", FileAccess.READ)
 	check(asset.get_length() < 5 * 1024 * 1024, "Packed model exceeds 5 MiB")
@@ -453,3 +454,69 @@ func _check_hair_meshes(head: MeshInstance3D) -> void:
 				if j < 0 or j >= vertices.size():
 					check(false, "Invalid hair index " + layer)
 					break
+
+
+func _test_motion(faces: BTFaces, people: Seedpath.Seed) -> void:
+	var person := people.child("port/00")
+	var head := faces.generate_portrait(person)
+	var neutral := head.get_pose()
+	var mesh := head.mesh
+	var original := mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var skin := mesh.surface_get_material(0) as ShaderMaterial
+	var other := BTFaces.new().generate_portrait(Seedpath.from_hash(person.hex))
+	head.position = Vector3.ONE
+	check(not head.playing and not head.is_processing() and head._motion == null, "Static by default")
+	for name in BTFaces.Portrait.EXPRESSIONS:
+		check(head.set_pose(name) and other.set_pose(name), "Unknown expression " + name)
+		check(head.get_pose() == other.get_pose(), "Restored expression " + name)
+		check((name == "neutral") == (neutral == head.get_pose()), "Missing expression " + name)
+	other.reset_pose()
+	var before := head.get_pose()
+	for invalid in [{"typo": 0}, {"smile": INF}, {"jaw_open": NAN}, {"gaze_x": true}]:
+		check(not head.set_pose("smile", invalid), "Accepted invalid pose")
+	check(not head.set_pose("unknown") and not head.sample_at(-1) and not head.sample_at(NAN), "Invalid playback")
+	check(before == head.get_pose(), "Rejected edit modified pose")
+	check(head.set_pose("smile", {"smile": null}) and head.get_pose().smile > 0, "Null pose reset")
+	check(head.set_pose("smile", {"smile": 0, "gaze_x": -2, "blink_left": 2}), "Directed pose")
+	head.sample_at(.7)
+	var pose := head.get_pose()
+	check(pose.smile == 0 and pose.gaze_x == -1 and pose.blink_left == 1, "Idle overwrote pose")
+	pose.smile = 1
+	check(head.get_pose().smile == 0, "Shared pose dictionary")
+	head.reset_pose()
+	var samples := {}
+	for t in [3., 2., 1., 0.]:
+		head.sample_at(t)
+		samples[t] = head.get_pose()
+		other.sample_at(t)
+		check(other.get_pose() == samples[t], "Restored playback at " + str(t))
+	other.sample_at(head._schedule._first_blink + .09)
+	check(other.get_pose().blink_left == 1 and other.get_pose().blink_right == 1, "Incomplete blink")
+	other.reset_pose()
+	for hz in [30, 60]:
+		head.reset_pose()
+		head.play()
+		for frame in 3 * hz:
+			head._process(1.0 / hz)
+			if (frame + 1) % hz == 0:
+				var second: float = float(frame + 1) / hz
+				var current := head.get_pose()
+				for key in current:
+					check(is_equal_approx(current[key], samples[second][key]), "Frame rate drift in " + key)
+		head.pause()
+		check(is_equal_approx(head.elapsed, 3.) and not head.is_processing(), "Pause")
+		head.play()
+		check(is_equal_approx(head.elapsed, 3.), "Resume")
+	check(head.position == Vector3.ONE and head.mesh == mesh, "Animation replaced transform or mesh")
+	check(mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] == original, "Overwrote neutral geometry")
+	check(mesh.surface_get_material(0) == skin and skin.get_shader_parameter("moving"), "Lost motion binding")
+	check(other.get_pose() == neutral and not other.playing, "Playback changed another instance")
+	check(not other.mesh.surface_get_material(0).get_shader_parameter("moving"), "Shared animated skin")
+	check(head.set_pose("amusement", {"jaw_open": 1, "lip_press": 1, "blink_right": 1}), "Mixed pose")
+	head.reset_pose()
+	check(head.get_pose() == neutral and not head.playing and head.elapsed == 0, "Idle reset")
+	check(not skin.get_shader_parameter("moving"), "Reset left deformation enabled")
+	var object: WeakRef = weakref(head)
+	head.free()
+	check(object.get_ref() == null, "Held portrait after disposal")
+	other.free()

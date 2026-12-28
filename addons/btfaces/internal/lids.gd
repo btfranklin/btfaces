@@ -94,3 +94,48 @@ func fit(model, points: PackedVector3Array) -> void:
 		var edge := edges[i]
 		var f := factors[i]
 		points[indices[i]].z += f.y * lerpf(shifts[edge], shifts[edge + 1], f.x)
+
+
+# A single shared closure curve for upper and lower lids, centered on the
+# current eye. Keep each lid slightly proud of the ocular surface. The thin
+# overlap avoids pinholes between the unequally spaced opposite edge loops.
+func closure(model, points: PackedVector3Array) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	for side in 2:
+		var center: Vector3 = model._eye(points, START[side])
+		var rim: Array = RIMS[side]
+		for j in rim.size():
+			var p := (points[rim[j]] - center) * 1000.0
+			var lower := j > 11 and j <= 36
+			var y := -3.3 + .008 * p.x * p.x + (.36 if lower else -.36)
+			var gap := clearance(centers[side] + Vector3(p.x, y, p.z) * .001)
+			var depth := gap * 1000.0 - (.88 if lower else 1.22) if is_finite(gap) else 0.0
+			var follow := 1.0 - smoothstep(9, 15, absf(p.x))
+			result.append(Vector3(y - p.y, depth, maxf(.001, follow)))
+		result.append(result[result.size() - rim.size()])
+	return result
+
+
+func bind_closure(model, points: PackedVector3Array) -> PackedVector3Array:
+	var keys := closure(model, points)
+	var offsets := PackedVector3Array()
+	offsets.resize(14062)
+	var translations := PackedVector3Array()
+	for side in 2:
+		translations.append(centers[side] - model._eye(points, START[side]))
+	for i in indices.size():
+		var edge := edges[i]
+		var f := factors[i]
+		var offset := keys[edge].lerp(keys[edge + 1], f.x) * f.y
+		# Even with a fitted rim, the sheet of skin above it can cut
+		# across the cornea. Fit those interior points on closed eyes too.
+		var point := points[indices[i]]
+		var side := int(point.x > 0)
+		var closed := point + translations[side] + Vector3(0, offset.x, offset.y) * .001
+		var x := absf(closed.x - centers[side].x)
+		if offset.z > 0 and x < .012:
+			var gap := clearance(closed) * 1000
+			var weight := smoothstep(0, .3, f.y) * (1.0 - smoothstep(.008, .012, x))
+			offset.y -= maxf(0, .82 - gap) * weight
+		offsets[indices[i]] = offset
+	return offsets

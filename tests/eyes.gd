@@ -2,6 +2,7 @@ extends SceneTree
 
 const Lids := BTFaces.Lids
 var worst := 0.0
+var blink_clearance := INF
 var where := ""
 var failed := false
 const Balance := BTFaces.Asymmetry
@@ -23,6 +24,7 @@ func _initialize() -> void:
 		var person := people.child(id)
 		var points := faces.generate_vertices(person)
 		inspect(faces, id, points, neutral)
+		check_closure(faces, id, points)
 		var reference := BTFaces.Controls.new()
 		reference.age_years = 35
 		check_folds(id, points, faces.generate_vertices(person, reference))
@@ -67,10 +69,62 @@ func _initialize() -> void:
 				if initial[j] * shift[j] < -.00001:
 					printerr(name, " reversed tendency ", Balance.KEYS[j])
 					failed = true
+	# With a narrow opening the upper lid above the rim once showed
+	# a pupil through the fully closed eye.
+	var narrow := BTFaces.Controls.new()
+	narrow.age_years = 18
+	narrow.asymmetry = 1
+	narrow.opening = -2.1
+	narrow.brow = -2.1
+	narrow.lip_gap = -2.1
+	narrow.lips = 2.1
+	narrow.chin_shape = -1
+	narrow.ear_projection = -1
+	var stress := faces.generate_vertices(people.child("port/22"), narrow)
+	var binding := faces._lids.bind_closure(faces._model, stress)
+	var translation: Vector3 = faces._lids.centers[0] - faces._model._eye(stress, Lids.START[0])
+	for vertex in [2920, 2921, 3261, 3262]:
+		var shift := binding[vertex]
+		var p := stress[vertex] + translation + Vector3(0, shift.x, shift.y) * .001
+		if faces._lids.clearance(p) < .0008:
+			printerr("Closed lid pierced above rim at ", vertex)
+			failed = true
+	print("Minimum intermediate blink clearance %.5f mm" % blink_clearance)
 	print("Worst lid error %.5f mm at %s" % [worst, where])
 	if not failed:
 		print("Eye contact passed")
 	quit(int(failed))
+
+
+# Check the closed seam and the intermediate arc from pose.gdshaderinc
+# independently of the contact targets used for the open eye.
+func check_closure(faces: BTFaces, id: String, points: PackedVector3Array) -> void:
+	var offsets := faces._lids.bind_closure(faces._model, points)
+	for side in 2:
+		var center := faces._model._eye(points, Lids.START[side])
+		var delta: Vector3 = faces._lids.centers[side] - center
+		var rim: Array = Lids.RIMS[side]
+		for j in rim.size():
+			if Lids.influence(j) < 1:
+				continue
+			var vertex: int = rim[j]
+			var shift := offsets[vertex]
+			var lower := j > 11 and j <= 36
+			var closed := points[vertex] + Vector3(0, shift.x, shift.y) * .001
+			var mm := (closed - center) * 1000
+			var seam := -3.3 + .008 * mm.x * mm.x
+			var contact := faces._lids.clearance(closed + delta) * 1000
+			if absf(mm.y - seam - (.36 if lower else -.36)) > .001 or absf(contact - (.88 if lower else 1.22)) > .01:
+				printerr(id, " missed blink contact ", vertex, " ", contact, " ", mm.y - seam)
+				failed = true
+			for t in [.25, .5, .75]:
+				var point: Vector3 = points[vertex].lerp(closed, t)
+				point.z -= absf(shift.x) * .00029 * t * (1.0 - t)
+				var gap := faces._lids.clearance(point + delta) * 1000
+				blink_clearance = minf(blink_clearance, gap)
+				if not is_finite(gap) or gap < .05:
+					printerr(id, " blink intersects globe ", vertex, " ", gap)
+					failed = true
 
 
 func check_contours(faces: BTFaces, person: Seedpath.Seed, id: String, index: int,

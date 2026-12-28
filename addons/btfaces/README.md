@@ -50,6 +50,26 @@ The portrait also has independent brow and lash meshes. Set `brow_density`,
 that layer. Hide a layer temporarily with `head.set_layer("brows", false)`
 or `head.set_layer("lashes", false)`. Use `generate` for the plain head.
 
+### Expressions and playback
+
+Portraits begin still. Use `head.set_pose("smile", {"gaze_x": 0.3})` for
+a directed expression. Choose `neutral`, `smile`, `suspicion`, `anger`,
+`concern`, `amusement` or the person's seeded `resting` expression.
+
+Use `blink_left`, `blink_right`, `brow_pinch`, `cheek_lift`, `lip_press`
+and `jaw_open` from 0 to 1. Use `gaze_x`, `gaze_y`, `brow_lift` and
+`smile` from −1 to 1. Positive gaze looks to the person's left or up.
+The channel dictionary replaces the previous overrides. An omitted or
+null value restores the expression's setting.
+
+Call `head.play()` to add blinks, glances, breath and head movement.
+Call `head.pause()` to freeze or `head.sample_at(1.5)` to seek in seconds.
+An explicit gaze or blink takes precedence. `head.reset_pose()` stops
+playback and restores the exact neutral head. These changes affect only
+the displayed portrait. Save identity edits separately.
+
+### Geometry
+
 Coordinates are meters, with +Y up and the nose toward -Z. Call `generate_mesh` to cache an ArrayMesh, or
 `generate_vertices` for 24,591 original-order positions. Generation runs on
 the calling thread. Build once per identity and reuse.

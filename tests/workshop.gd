@@ -16,6 +16,12 @@ func _check_example(workshop: Control) -> void:
 	sample.call("build")
 	var portrait := sample.get_child(0) as MeshInstance3D
 	assert(portrait.mesh.get_faces() == workshop.studio.original.get_faces())
+	assert(portrait.playing == workshop.studio.subject.playing)
+	assert(is_equal_approx(portrait.elapsed, workshop.studio.subject.elapsed))
+	var expected: Dictionary = workshop.studio.subject.get_pose()
+	var sample_pose: Dictionary = portrait.get_pose()
+	for key in expected:
+		assert(is_equal_approx(sample_pose[key], expected[key]))
 	for layer in workshop.layers:
 		var copy := portrait.get_node_or_null(layer) as MeshInstance3D
 		var source := workshop.studio.subject.get_node_or_null(layer) as MeshInstance3D
@@ -89,6 +95,72 @@ func _check_grooming(workshop: Control) -> void:
 	assert(workshop.layers.scalp.button_pressed and not workshop.uncovered.button_pressed)
 	workshop.tabs[0].pressed.emit()
 	assert(workshop.pages[0].visible)
+
+
+func _check_pose(workshop: Control) -> void:
+	var pose = workshop.pose
+	workshop.tabs[3].pressed.emit()
+	assert(workshop.pages[3].visible)
+	var head = workshop.studio.subject
+	var identity: String = workshop.person.hex
+	var neutral: Dictionary = head.get_pose()
+	assert(not head.playing and not pose.is_processing())
+	await process_frame
+	assert(not head.is_processing() and head.elapsed == 0 and head._motion == null)
+	for key in BTFaces.Portrait.CHANNELS:
+		assert(pose.sliders.has(key))
+	pose.expression.item_selected.emit(BTFaces.Portrait.EXPRESSIONS.find("smile"))
+	var smile: float = head.get_pose().smile
+	assert(smile > 0.0)
+	pose.sliders.smile.value = 0.0
+	assert(head.get_pose().smile == 0.0)
+	pose.readouts.smile.pressed.emit()
+	assert(head.get_pose().smile == smile)
+	pose.sliders.gaze_x.value = -0.5
+	pose.sliders.blink_left.value = 1.0
+	pose.timeline.value = 1.25
+	assert(workshop.studio.subject == head and workshop.person.hex == identity)
+	assert(not head.playing and head.elapsed == 1.25)
+	assert(head.get_pose().blink_left == 1.0 and head.get_pose().gaze_x == -0.5)
+	assert(workshop.code.text.contains('portrait.set_pose("smile"'))
+	assert(not workshop.code.text.contains("controls.gaze_x"))
+	_check_example(workshop)
+	pose.playback.pressed.emit()
+	assert(head.playing and pose.is_processing())
+	head.hide()
+	await process_frame
+	assert(not head.is_processing() and head.elapsed == 1.25)
+	head.show()
+	assert(head.is_processing())
+	await process_frame
+	await process_frame
+	pose.playback.pressed.emit()
+	var paused: float = head.elapsed
+	assert(paused > 1.25 and not head.playing and not pose.is_processing())
+	await process_frame
+	assert(head.elapsed == paused)
+	pose.playback.pressed.emit()
+	assert(head.elapsed == paused and head.playing)
+	workshop._toggle_gallery()
+	assert(not pose.is_processing() and not head.playing and pose.playback.disabled)
+	workshop._toggle_gallery()
+	assert(head.playing and head.elapsed == paused)
+	pose.timeline.value = 2.75
+	assert(not head.playing and head.elapsed == 2.75)
+	workshop._mode(2)
+	assert(head.get_pose() == neutral and pose.expression.disabled)
+	workshop._mode(0)
+	assert(head.elapsed == 2.75 and head.get_pose().blink_left == 1.0)
+	var frozen: Dictionary = head.get_pose()
+	workshop._render()
+	assert(workshop.studio.subject.get_pose() == frozen)
+	pose.reset_button.pressed.emit()
+	assert(workshop.studio.subject.get_pose() == neutral)
+	assert(not workshop.code.text.contains("set_pose") and not workshop.code.text.contains("sample_at"))
+	pose.playback.pressed.emit()
+	workshop._move(1)
+	assert(not workshop.studio.subject.playing and not pose.is_processing())
+	assert(pose.expression.selected == 0 and pose.timeline.value == 0)
 
 
 func _run() -> void:
@@ -182,5 +254,6 @@ func _run() -> void:
 	assert(not workshop.layers.lashes.disabled)
 	workshop._move(1)
 	assert(workshop.identity == "port/13")
+	await _check_pose(workshop)
 	print("Workshop checks passed")
 	quit()

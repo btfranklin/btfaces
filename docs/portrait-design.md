@@ -1,6 +1,6 @@
 # Recognizable portraits in motion
 
-**Implemented through tranche 3.** This plan starts with the faces produced by the
+**Implemented through tranche 4.** This plan starts with the faces produced by the
 [completed face design](face-design.md). The [API](../spec/API.md) and
 [generation contract](../spec/BEHAVIOR.md) describe the current library.
 Names and budgets below are design targets until their tranche ships.

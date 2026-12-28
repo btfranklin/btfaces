@@ -115,3 +115,23 @@ identity's default. Read the resolved strings with `get_traits`.
 All seven numeric controls range from 0 to 1. An uncovered scalp and
 a full beard can coexist. For example, set `controls.hair_style = "bare"`
 and `controls.beard_style = "full"` before calling `generate_portrait`.
+
+## Pose
+
+Select **Pose** on a shaded portrait. Choose **Neutral**, **Smile**,
+**Suspicion**, **Anger**, **Concern**, **Amusement** or **Resting**.
+In code, use the lowercase name. Resting uses a subtle seeded brow and
+mouth setting. Each slider overrides the corresponding preset channel.
+
+| Keys | Range | Positive direction |
+| --- | --- | --- |
+| `blink_left`, `blink_right` | 0 to 1 | Close the person's left or right eye |
+| `gaze_x`, `gaze_y` | −1 to 1 | Look to the person's left or up |
+| `brow_lift`, `brow_pinch` | −1 to 1 for lift, 0 to 1 for pinch | Raise brows or pull their inner ends together |
+| `cheek_lift`, `smile` | 0 to 1 for lift, −1 to 1 for smile | Raise cheeks or lift mouth corners |
+| `lip_press`, `jaw_open` | 0 to 1 | Press lips together or lower the jaw |
+
+Click a value to clear an override. **Play** adds idle motion to the
+undirected channels. Drag the timeline to pause and seek. **Reset pose**
+returns to the neutral still. Clay and wire inspection use the unposed
+mesh. The copied example includes the pose separately from identity edits.

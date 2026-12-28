@@ -74,6 +74,20 @@ func _ready() -> void:
 				return
 			for slot in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_INDEX, Mesh.ARRAY_COLOR]:
 				digest.update(var_to_bytes(arrays[slot]))
+	var neutral := head.get_pose()
+	if not head.set_pose("smile", {"gaze_x": .2}) or not head.sample_at(.75):
+		get_tree().quit(1)
+		return
+	head.play()
+	head.pause()
+	if head.playing or head.get_pose().gaze_x != .2 or head.mesh != mesh:
+		get_tree().quit(1)
+		return
+	head.reset_pose()
+	if head.get_pose() != neutral:
+		get_tree().quit(1)
+		return
+	head.set_pose("smile")
 	print("BTFaces mesh ", digest.finish().hex_encode())
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():

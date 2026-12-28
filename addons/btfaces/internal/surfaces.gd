@@ -17,7 +17,7 @@ class Surface:
 	var uv := PackedVector2Array()
 	var moisture := PackedVector2Array()
 
-	func arrays(points: PackedVector3Array) -> Array:
+	func arrays(points: PackedVector3Array, lids := PackedVector3Array()) -> Array:
 		var vertices := PackedVector3Array()
 		var normals := PackedVector3Array()
 		normals.resize(source.size())
@@ -40,6 +40,11 @@ class Surface:
 		result[Mesh.ARRAY_INDEX] = indices
 		if not rest.is_empty():
 			result[Mesh.ARRAY_CUSTOM0] = rest
+		if not rest.is_empty() and not lids.is_empty():
+			var motion := PackedVector3Array()
+			for i in source:
+				motion.append(lids[i])
+			result[Mesh.ARRAY_CUSTOM1] = motion.to_byte_array().to_float32_array()
 		if not moisture.is_empty():
 			result[Mesh.ARRAY_TEX_UV2] = moisture
 		if not uv.is_empty():
@@ -48,9 +53,40 @@ class Surface:
 
 
 var surfaces: Array[Surface] = []
+var model_data: Model
+var lid_data
+var lip_loops := PackedInt32Array()
+
+
+# Near the opening the lips overlap in height. Follow their separate
+# edge loops until just before they join at the mouth corners.
+func _bind_lips() -> void:
+	var skin := surfaces[0]
+	var neighbors := {}
+	for i in skin.source:
+		var p := model_data.rest[i] * 1000.0
+		if absf(p.x) < 21 and p.y < -56 and p.y > -81 and p.z < -15:
+			neighbors[i] = []
+	for i in range(0, skin.indices.size(), 3):
+		for j in 3:
+			var a := skin.source[skin.indices[i + j]]
+			var b := skin.source[skin.indices[i + (j + 1) % 3]]
+			if neighbors.has(a) and neighbors.has(b):
+				neighbors[a].append(b)
+				neighbors[b].append(a)
+	for start in [5526, 5517]:
+		var queue := [start]
+		while not queue.is_empty():
+			var i: int = queue.pop_back()
+			if neighbors.has(i):
+				lip_loops.append(i if start == 5517 else -i)
+				queue.append_array(neighbors[i])
+				neighbors.erase(i)
 
 
 func _init(model: Model, lids) -> void:
+	model_data = model
+	lid_data = lids
 	var lookup := []
 	for name in NAMES:
 		surfaces.append(Surface.new())
@@ -73,6 +109,13 @@ func _init(model: Model, lids) -> void:
 			surface.indices.append(polygon[0])
 			surface.indices.append(polygon[i])
 			surface.indices.append(polygon[i - 1])
+	# Lower teeth form one rigid set in ICT order. The tongue and gums
+	# blend between mandible and palate behind the lip opening.
+	for i in surfaces[1].source:
+		var p := model.rest[i] * 1000.0
+		surfaces[1].uv.append(Vector2(smoothstep(65, 74, -p.y), 0))
+	for i in surfaces[2].source:
+		surfaces[2].uv.append(Vector2(1.0 if i >= 19247 else 0.0, 0))
 	var left := model._eye(model.reference, 21451)
 	var right := model._eye(model.reference, 23021)
 	for i in surfaces[0].source:
@@ -116,17 +159,26 @@ func _material(i: int, iris: Color, seed_node: Seedpath.Seed, traits: Dictionary
 		eye.shader = Eye
 		eye.set_shader_parameter("iris", iris)
 		return eye
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = [Color.WHITE, Color("803339"), Color("e8decd")][i]
-	mat.roughness = 0.49 if i == 2 else 0.78
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("../materials/mouth.gdshader")
+	mat.set_shader_parameter("tint", Color("e8decd") if i == 2 else Color("803339"))
+	mat.set_shader_parameter("roughness", .49 if i == 2 else .78)
 	return mat
 
 
-func build(points: PackedVector3Array, iris: Color, seed_node: Seedpath.Seed, traits: Dictionary) -> ArrayMesh:
+func build(points: PackedVector3Array, iris: Color, seed_node: Seedpath.Seed, traits: Dictionary, animated := false) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
+	var bindings: PackedVector3Array = lid_data.bind_closure(model_data, points) if animated else PackedVector3Array()
+	if animated:
+		if lip_loops.is_empty():
+			_bind_lips()
+		for i in lip_loops:
+			bindings[absi(i)] = Vector3(1 if i > 0 else 0, 0, -1)
 	for i in surfaces.size():
 		var flags := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT if i == 0 else 0
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surfaces[i].arrays(points), [], {}, flags)
+		if i == 0 and animated:
+			flags |= Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surfaces[i].arrays(points, bindings), [], {}, flags)
 		mesh.surface_set_name(i, NAMES[i])
 		mesh.surface_set_material(i, _material(i, iris, seed_node, traits))
 	return mesh

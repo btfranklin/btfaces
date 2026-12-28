@@ -25,10 +25,10 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def check_view(folder, name):
+def check_view(folder, name, expected):
     files = sorted(folder.glob("*.png"))
-    if [p.name for p in files] != CAST:
-        raise ValueError(f"{folder} requires exactly port-00.png through port-24.png")
+    if [p.name for p in files] != expected:
+        raise ValueError(f"{folder} does not contain the requested cast")
     size = CORE.get(name)
     seen = {}
     for path in files:
@@ -66,16 +66,39 @@ def stage(source, dest, baseline):
     views = {}
     extras = sorted(p.name for p in source.iterdir() if p.is_dir() and p.name not in CORE
                     and any(p.glob("*.png")))
+    diagnostics = manifest["diagnostics"]
+    if set(diagnostics) != set(extras):
+        raise ValueError(f"Unexpected or missing diagnostics in {source}")
     for view in [*CORE, *extras]:
         if not re.fullmatch(r"[a-zA-Z0-9_.-]+", view):
             raise ValueError(f"Unsafe view name {view}")
-        views[view] = check_view(source / view, view)
+        settings = diagnostics.get(view, {})
+        expected = [CAST[i] for i in settings.get("ids", range(25))]
+        views[view] = check_view(source / view, view, expected)
+        if settings and list(views[view]) != settings["size"]:
+            raise ValueError(f"Diagnostic dimensions differ from the manifest for {view}")
         (dest / view).mkdir()
-        for name in CAST:
+        for name in expected:
             shutil.copyfile(source / view / name, dest / view / name)
     frames = {p.relative_to(dest).as_posix(): digest(p) for p in dest.glob("*/*.png")}
     if manifest.get("frames") != frames:
         raise ValueError(f"Missing, extra or altered captures in {source}")
+    timeline = []
+    if "pose-reset" in diagnostics:
+        if digest(source / "poses.json") != manifest["poses"]:
+            raise ValueError(f"Stale pose samples in {source}")
+        for view, settings in sorted(diagnostics.items()):
+            if not view.startswith("motion-"):
+                continue
+            close = view.replace("motion-", "close-")
+            if any(diagnostics[close][key] != settings[key] for key in
+                   ("cue", "expression", "seconds", "channels")):
+                raise ValueError(f"Unmatched samples for {view}")
+            timeline.append(dict(cast=view, close=close, ids=diagnostics[close]["ids"],
+                                 seconds=settings["seconds"], cue=settings["cue"]))
+        if len(timeline) != 16 or any(frame["seconds"] != i / 10 or frame["ids"] != [0, 4, 22]
+                                      for i, frame in enumerate(timeline)):
+            raise ValueError(f"Missing or out-of-order motion samples in {source}")
     reports = []
     for path in sorted(source.iterdir()):
         if path.is_file() and path.suffix in (".json", ".md"):
@@ -83,7 +106,7 @@ def stage(source, dest, baseline):
             shutil.copyfile(path, dest / path.name)
     return {
         "folder": dest.name, "name": manifest.get("label") or source.name,
-        "revision": manifest["revision"], "views": views, "reports": reports,
+        "revision": manifest["revision"], "views": views, "reports": reports, "timeline": timeline,
     }
 
 
@@ -265,21 +288,36 @@ def build(root, sources):
         sheets.append(progression(root, candidate, "features.png",
                                   ["detail-lid", "detail-cheek", "detail-nose", "detail-lips"],
                                   ["Eyelid", "Cheek", "Nose", "Lips"]))
-    if "rim-front-both" in candidate["views"]:
+    # Keep earlier diagnostic sheets available in the final six-stage archive.
+    review = stages if len(stages) == 6 else [candidate]
+    brows = next((s for s in reversed(review) if "rim-front-both" in s["views"]), None)
+    if brows:
         for angle in ("front", "side"):
-            sheets.append(progression(root, candidate, f"brows-{angle}.png",
+            sheets.append(progression(root, brows, f"brows-{angle}.png",
                                       [f"rim-{angle}-{part}" for part in ("brows", "lashes", "both")],
                                       ["Brows", "Lashes", "Both"], width=350))
-    if "hair-front" in candidate["views"]:
+    hair = next((s for s in reversed(review) if "hair-front" in s["views"]), None)
+    if hair:
         for layer in ("hair", "uncovered"):
             angles = ["front", "side", "rear", "crown"]
-            sheets.append(progression(root, candidate, layer + ".png",
+            sheets.append(progression(root, hair, layer + ".png",
                                       [layer + "-" + a for a in angles], [a.title() for a in angles]))
-        sheets.append(progression(root, candidate, "gray.png",
+        sheets.append(progression(root, hair, "gray.png",
                                   [f"hair-{a}" for a in (20, 35, 55, 75)],
                                   ["20 years", "35 years", "55 years", "75 years"]))
-    if "contour-map-front" in candidate["views"]:
-        sheets.extend(contours(root, stages[-2:]))
+    for before, after in zip(stages, stages[1:]):
+        if after in review and "contour-map-front" in after["views"]:
+            sheets.extend(contours(root, [before, after]))
+    motion = next((s for s in reversed(stages) if s["timeline"]), None)
+    if motion:
+        poses = ["neutral", "smile", "suspicion", "anger", "concern", "amusement", "resting"]
+        sheets.append(progression(root, motion, "expressions.png",
+                                  ["pose-" + p for p in poses], [p.title() for p in poses]))
+        sheets.append(progression(root, motion, "blink-gaze.png",
+                                  ["blink-open", "blink-half", "blink-closed", "blink-reopened",
+                                   "gaze-left", "gaze-right"],
+                                  ["Open", "Half", "Closed", "Reopened", "Their left", "Their right"],
+                                  width=320))
     if len(stages) == 6:
         sheets.extend(history(root, stages))
     data = {"stages": stages, "sheets": sheets}

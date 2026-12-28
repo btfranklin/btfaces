@@ -23,6 +23,9 @@ section { margin:10px 0 18px }
 label { display:flex; align-items:center; gap:8px; min-width:0; color:var(--sub) }
 select { color:var(--ink) }
 input { accent-color:var(--mint) }
+#time { width:min(52vw,420px); flex:auto; min-width:100px }
+#cue { font-variant-numeric:tabular-nums; min-width:235px; color:var(--mint) }
+#play { width:78px }
 #person { font:600 15px monospace }
 #gallery { display:grid; gap:10px; overflow:auto; align-items:start; justify-content:safe center;
   grid-template-columns:repeat(var(--cols),minmax(0,1fr)) }
@@ -55,6 +58,7 @@ summary { cursor:pointer }
 <button data-mode="pair" aria-pressed="true">Compare</button>
 <button data-mode="cast">All 25</button>
 <button data-mode="stages">Progression</button>
+<button id="motion" data-mode="motion" hidden>Motion</button>
 </div>
 </header>
 <nav aria-label="Views">
@@ -64,12 +68,23 @@ summary { cursor:pointer }
 <button id="next" aria-label="Next person">→</button>
 </div>
 <select id="view" aria-label="Portrait size or diagnostic"></select>
+<select id="track" aria-label="Motion cast" hidden>
+<option value="cast">All 25 · 160 × 174</option>
+<option value="close">Close-ups · 00, 04, 22</option>
+</select>
 <button id="pixels">Native pixels</button>
 <label><input type="checkbox" id="hide">Hide revisions</label>
 </nav>
 <section id="settings" aria-label="Revisions">
 <label id="leftField">Left <select id="left"></select></label>
 <label id="rightField">Right <select id="right"></select></label>
+</section>
+<section id="timeline" aria-label="Motion timeline" hidden>
+<button id="back" aria-label="Previous frame">←</button>
+<button id="play">Play</button>
+<button id="forward" aria-label="Next frame">→</button>
+<input id="time" type="range" min="0" value="0" aria-label="Frame">
+<output id="cue" for="time"></output>
 </section>
 <div id="gallery"></div>
 <aside id="help"></aside>
@@ -84,11 +99,17 @@ const tag = i => String(i).padStart(2, "0");
 const person = i => "port/" + tag(i);
 const views = new Map();
 const last = stages.length - 1;
-let mode = "pair", native = false;
+const movie = stages.findLast(stage => stage.timeline.length);
+let mode = "pair", native = false, timer;
+if (movie) {
+  $("motion").hidden = false;
+  $("time").max = movie.timeline.length - 1;
+}
 for (let i=0; i<25; i++) $("person").add(new Option(person(i), i));
 stages.forEach((stage, i) => {
   for (const id of ["left","right"]) $(id).add(new Option(stage.name, i));
-  for (const [key,size] of Object.entries(stage.views)) views.set(key,size);
+  for (const [key,size] of Object.entries(stage.views))
+    if (!stage.timeline.some(frame => key === frame.cast || key === frame.close)) views.set(key,size);
 });
 $("left").value = last - 1;
 $("right").value = last;
@@ -120,10 +141,50 @@ function resources() {
     links.append(section);
   }
 }
+function pause() {
+  clearInterval(timer);
+  timer = null;
+  $("play").textContent = "Play";
+}
+function seek(index) {
+  const count = movie.timeline.length;
+  index = (index + count) % count;
+  const sample = movie.timeline[index];
+  $("time").value = index;
+  $("cue").textContent = tag(index + 1) + " / " + count + "  ·  " +
+    sample.seconds.toFixed(1) + " s  ·  " + sample.cue;
+  const path = movie.folder + "/" + sample[$("track").value];
+  for (const image of $("gallery").querySelectorAll("img")) {
+    const file = path + "/port-" + image.dataset.id + ".png";
+    image.parentNode.href = file;
+    image.src = file;
+  }
+}
+function advance(n) {
+  pause();
+  seek(+$("time").value + n);
+}
+$("play").onclick = () => {
+  if (timer) return pause();
+  $("play").textContent = "Pause";
+  // Do not skip a frame if a slower disk is still loading the cast.
+  timer = setInterval(() => {
+    if (Array.from($("gallery").querySelectorAll("img")).every(image => image.complete))
+      seek(+$("time").value + 1);
+  }, 100);
+};
+$("back").onclick = () => advance(-1);
+$("forward").onclick = () => advance(1);
+$("time").oninput = () => advance(0);
+document.onvisibilitychange = () => { if (document.hidden) pause(); };
+
 function show() {
+  pause();
   const view = $("view").value;
   const hidden = $("hide").checked;
   const cast = mode === "cast";
+  const motion = mode === "motion";
+  const close = motion && $("track").value === "close";
   const gallery = $("gallery");
   const valid = stages.filter(s => s.views[view]);
   for (const id of ["left","right"]) {
@@ -133,10 +194,12 @@ function show() {
       selector.value = stages.indexOf(id === "left" ? valid.at(-2) : valid.at(-1));
   }
   const pair = mode === "pair" && valid.length > 1;
-  const picks = mode === "stages" ? valid :
+  const picks = motion ? [movie] : mode === "stages" ? valid :
     pair ? [stages[$("left").value], stages[$("right").value]] : valid.length === 1 ? valid : [stages[$("right").value]];
-  $("people").hidden = cast;
-  $("settings").hidden = hidden || mode === "stages" || valid.length === 1;
+  $("timeline").hidden = $("track").hidden = !motion;
+  $("view").hidden = motion;
+  $("people").hidden = cast || motion;
+  $("settings").hidden = motion || hidden || mode === "stages" || valid.length === 1;
   $("links").hidden = hidden;
   $("leftField").hidden = !pair;
   $("rightField").firstChild.textContent = pair ? "Right " : "Cast ";
@@ -145,8 +208,8 @@ function show() {
     button.setAttribute("aria-pressed", button.dataset.mode === mode);
   gallery.replaceChildren();
   gallery.classList.toggle("native", native);
-  gallery.style.setProperty("--cols", cast ? 5 : Math.min(picks.length,3));
-  const ids = cast ? Array.from({length:25}, (_,i) => i) : [+ $("person").value];
+  gallery.style.setProperty("--cols", close ? 3 : cast || motion ? 5 : Math.min(picks.length,3));
+  const ids = close ? movie.timeline[0].ids : cast || motion ? Array.from({length:25}, (_,i) => i) : [+ $("person").value];
   for (const id of ids) for (const stage of picks) {
     const figure = document.createElement("figure");
     const caption = document.createElement("figcaption");
@@ -155,11 +218,12 @@ function show() {
     caption.append(code);
     if (!hidden) caption.append(stage.name);
     figure.append(caption);
-    const file = stage.folder + "/" + view + "/port-" + tag(id) + ".png";
+    const file = motion ? "" : stage.folder + "/" + view + "/port-" + tag(id) + ".png";
     const anchor = link(figure, file, "");
     const image = document.createElement("img");
     image.alt = caption.textContent;
-    image.src = file;
+    image.dataset.id = tag(id);
+    if (!motion) image.src = file;
     image.onerror = () => caption.append(" Missing frame");
     anchor.append(image);
     if (cast) anchor.onclick = event => {
@@ -169,6 +233,12 @@ function show() {
       show();
     };
     gallery.append(figure);
+  }
+  if (motion) {
+    seek(+$("time").value);
+    $("help").textContent = "A directed blink, glance and smile over each person’s idle motion. " +
+      "Use ← and → to step. Switch between the cast and close-ups at the same instant.";
+    return;
   }
   $("help").textContent = cast ? "Choose a portrait to compare that person." :
     "Use ← and → to change person. Open a portrait for the full PNG. " +
@@ -183,11 +253,12 @@ $("prev").onclick = () => step(-1);
 $("pixels").onclick = () => { native = !native; show() };
 for (const button of $("modes").children)
   button.onclick = () => { mode = button.dataset.mode; show() };
-for (const id of ["left","right","hide","person","view"]) $(id).onchange = show;
+for (const id of ["left","right","hide","person","view","track"]) $(id).onchange = show;
 document.onkeydown = event => {
   if (event.target.matches("input,select") || mode === "cast" || event.altKey || event.metaKey) return;
-  if (event.key === "ArrowLeft") step(-1);
-  if (event.key === "ArrowRight") step(1);
+  const move = mode === "motion" ? advance : step;
+  if (event.key === "ArrowLeft") move(-1);
+  if (event.key === "ArrowRight") move(1);
 };
 resources();
 show();

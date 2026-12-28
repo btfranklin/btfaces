@@ -15,10 +15,13 @@ class Strips:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var offsets := PackedFloat32Array()
+	var binding := PackedFloat32Array()
+	var roots := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var indices := PackedInt32Array()
 
-	func strand(root: Vector3, mid: Vector3, tip: Vector3, normal: Vector3, width: float, color: Color) -> void:
+	func strand(root: Vector3, mid: Vector3, tip: Vector3, normal: Vector3, width: float, color: Color,
+			anchor: Vector3, lid: float = 0.0) -> void:
 		var start := vertices.size()
 		var offset := normal.cross(tip - root).normalized() * width * .0005
 		for row in [[root, 1.0, .88], [mid, .88, .84], [tip, .34, .08]]:
@@ -27,6 +30,12 @@ class Strips:
 				vertices.append(row[0] * .001 + d)
 				normals.append(normal)
 				colors.append(color)
+				binding.append(anchor.x)
+				binding.append(anchor.y)
+				binding.append(anchor.z)
+				binding.append(lid)
+				if lid:
+					roots.append(root * .001)
 				offsets.append(d.x)
 				offsets.append(d.y)
 				offsets.append(d.z)
@@ -45,10 +54,15 @@ class Strips:
 		arrays[Mesh.ARRAY_INDEX] = indices
 		arrays[Mesh.ARRAY_TEX_UV] = uv
 		arrays[Mesh.ARRAY_CUSTOM0] = offsets
+		arrays[Mesh.ARRAY_CUSTOM1] = binding
 		var material := ShaderMaterial.new()
 		material.shader = preload("strand.gdshader")
 		var mesh := ArrayMesh.new()
 		var flags := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		flags |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+		if not roots.is_empty():
+			arrays[Mesh.ARRAY_CUSTOM2] = roots.to_byte_array().to_float32_array()
+			flags |= Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 		mesh.surface_set_material(0, material)
 		mesh.surface_set_name(0, key)
@@ -143,13 +157,15 @@ func _brows(batch: Strips, points: PackedVector3Array, seed_node: Seedpath.Seed,
 				continue
 			var color := Color("746559") if r[6] / 256.0 < gray else pigment
 			color = color.lerp(Color("ccb299"), .14 * r[7] / 255.0)
-			batch.strand(path[0], path[1], path[2], arc, width * (.75 + .5 * r[8] / 255.0), color)
+			batch.strand(path[0], path[1], path[2], arc, width * (.75 + .5 * r[8] / 255.0), color,
+					Vector3(sign_x * (inner + u * span), y + rise * (1 - pow(maxf(0, 1.0 - u / peak), 2)) + v * thickness, -10))
 
 
 func _lashes(batch: Strips, points: PackedVector3Array, seed_node: Seedpath.Seed,
 		length: float, pigment: Color, audit: Dictionary) -> void:
 	if length <= 0:
 		return
+	var closure := lids.closure(model, points)
 	for side in 2:
 		var rim: Array = Lids.RIMS[side]
 		var sign_x := side * 2 - 1
@@ -180,7 +196,9 @@ func _lashes(batch: Strips, points: PackedVector3Array, seed_node: Seedpath.Seed
 				if audit.has("inspect"):
 					audit.lash_mm = minf(audit.lash_mm, gap * 1000.0)
 				var normal := Vector3(0, -signf(curl), -absf(curl)).normalized()
-				batch.strand(root, mid, tip, normal, .18 if lower else .28, pigment)
+				var edge: int = side * (rim.size() + 1) + int(at) % rim.size()
+				var binding := closure[edge].lerp(closure[edge + 1], at - int(at))
+				batch.strand(root, mid, tip, normal, .18 if lower else .28, pigment, binding, lower + 1.0)
 
 
 func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary,

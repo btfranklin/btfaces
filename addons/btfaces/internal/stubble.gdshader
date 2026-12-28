@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode depth_draw_never;
+#include "pose.gdshaderinc"
 
 uniform float growth;
 uniform float coat;
@@ -11,6 +12,10 @@ vec2 jitter(vec2 cell) {
 }
 
 // Blend the individual projected follicles into the broad shadow at distance.
+void vertex() {
+	if (moving) pose_skin(VERTEX, NORMAL, CUSTOM0.xyz, vec3(0.));
+}
+
 void fragment() {
 	vec2 p = UV * vec2(1.13, .88);
 	vec2 cell = floor(p);

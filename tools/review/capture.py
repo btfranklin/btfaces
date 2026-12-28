@@ -84,6 +84,42 @@ def contour_views():
     return views
 
 
+def motion_views():
+    poses = ("neutral", "smile", "suspicion", "anger", "concern", "amusement", "resting")
+    front = dict(size=[320, 348], height_m=.27, shift_y=.012, yaw=0, key_degrees=32, edits={})
+    views = {f"pose-{name}": dict(front, expression=name) for name in poses}
+    eyes = dict(front, size=[480, 168], height_m=.048, shift_y=-.026, expression="neutral")
+    for label, blink in (("open", 0), ("half", .5), ("closed", 1), ("reopened", 0)):
+        views["blink-" + label] = dict(eyes, channels=dict(blink_left=blink, blink_right=blink))
+    for side, direction in (("left", 1), ("right", -1)):
+        views["gaze-" + side] = dict(eyes, channels=dict(gaze_x=direction))
+
+    # Only direct the named channels. Seeded idle continues under the cues.
+    sequence = [
+        ("Idle", {}), ("Idle", {}),
+        ("Blink · closing", dict(blink_left=.5, blink_right=.5)),
+        ("Blink · closed", dict(blink_left=1, blink_right=1)),
+        ("Blink · reopening", dict(blink_left=.45, blink_right=.45)),
+        ("Eyes open", dict(blink_left=0, blink_right=0)),
+        ("Glance", dict(gaze_x=.45)), ("Glance", dict(gaze_x=.9)),
+        ("Return", dict(gaze_x=.45)), ("Center", dict(gaze_x=0)),
+        ("Smile · onset", dict(smile=.4, cheek_lift=.2)),
+        ("Smile · hold", dict(smile=.8, cheek_lift=.5)),
+        ("Smile · hold", dict(smile=.8, cheek_lift=.5)),
+        ("Smile · release", dict(smile=.4, cheek_lift=.2)),
+        ("Smile · release", dict(smile=0, cheek_lift=0)), ("Idle", {}),
+    ]
+    directory = dict(front, size=[160, 174], height_m=.48, yaw=-.49, shift_x=.029,
+                     shift_y=.038, expression="neutral")
+    for i, (cue, channels) in enumerate(sequence):
+        sample = dict(directory, seconds=i / 10, cue=cue, channels=channels)
+        views[f"motion-{i:02}"] = sample
+        views[f"close-{i:02}"] = dict(sample, size=[480, 522], height_m=.218,
+                                     shift_x=.012, shift_y=.012, yaw=-.2, ids=[0, 4, 22])
+    views["pose-reset"] = dict(directory, reset=True)
+    return views
+
+
 def age_views():
     return {f"age{years}{suffix}": dict(size=[480, 522], height_m=.32, shift_x=.029,
                                       shift_y=.033, yaw=-.49, key_degrees=32, mode=mode,
@@ -141,9 +177,25 @@ def describe(project, output, label, graphics, diagnostics):
         world=2857927792, identities=cast, edits={}, diagnostics=diagnostics,
         frames={str(p.relative_to(output)): digest(p) for p in sorted(output.glob("*/*.png"))},
     )
-    for view in diagnostics:
-        if any(f"{view}/port-{i:02}.png" not in manifest["frames"] for i in range(25)):
+    for view, settings in diagnostics.items():
+        ids = settings.get("ids", range(25))
+        if any(f"{view}/port-{i:02}.png" not in manifest["frames"] for i in ids):
             raise ValueError(f"Incomplete diagnostic {view}")
+    if "pose-reset" in diagnostics:
+        poses = json.loads((output / "poses.json").read_text())
+        for i, person in enumerate(cast):
+            expected = {view for view, settings in diagnostics.items()
+                        if "expression" in settings and i in settings.get("ids", range(25))}
+            if set(poses[person]) != expected:
+                raise ValueError(f"Incomplete motion samples for {person}")
+            for view in expected:
+                if view.startswith("close-") and poses[person][view] != poses[person][view.replace("close-", "motion-")]:
+                    raise ValueError(f"Unmatched close-up for {person} at {view}")
+            frames = manifest["frames"]
+            for a, b in (("directory", "pose-reset"), ("blink-open", "blink-reopened")):
+                if frames[f"{a}/port-{i:02}.png"] != frames[f"{b}/port-{i:02}.png"]:
+                    raise ValueError(f"{b} did not restore {a} for {person}")
+        manifest["poses"] = digest(output / "poses.json")
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
@@ -160,6 +212,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--label", required=True)
     parser.add_argument("--source", type=Path, default=ROOT, help="Checkout with Seedpath installed")
+    parser.add_argument("--motion", action="store_true", help="Pose, blink, gaze and motion playback")
     parser.add_argument("--contours", action="store_true", help="Bare, zero-strength and signed surface maps")
     parser.add_argument("--hair", action="store_true", help="Hair, uncovered views and gray progression")
     parser.add_argument("--brows", action="store_true", help="Include eye crops, isolated layers and turn")
@@ -181,6 +234,8 @@ def main():
         diagnostics.update(skin_views())
     if args.contours:
         diagnostics.update(contour_views())
+    if args.motion:
+        diagnostics.update(motion_views())
     output = args.output.resolve()
     output.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix="btfaces-render-") as tmp:

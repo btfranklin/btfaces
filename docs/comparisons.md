@@ -131,3 +131,15 @@ the change onto the outward normal of the zero-strength surface.
 Blue indicates 4 mm inward, ivory indicates zero and orange indicates
 4 mm outward. The scale clips beyond these limits. Use the separate
 ear and skull measurements alongside the unchanged facial mask.
+
+## Expressions and motion
+
+Pass `--motion` to the capture command. The six core views still show
+the neutral person. Open the extracted viewer offline and compare the
+seven expressions, blink stages and left and right glances. Step through
+the timeline for the whole cast, then inspect 00, 04 and 22 up close.
+The timed sequence deliberately cues a common blink, glance and smile.
+Other channels follow each identity's own idle schedule. Read the
+requested channels in the diagnostics and the sampled values in
+`poses.json`. The capture checks that reopening restores the open eye
+strip and that a reset reproduces the native directory frame.

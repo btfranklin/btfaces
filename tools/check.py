@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ADDON = Path("addons/btfaces")
 SEEDPATH = Path("addons/seedpath")
 NOTICES = ("README.md", "LICENSE", "ICT-LICENSE.txt", "ICT-CREDITS.txt")
-RUNTIME = {".gd", ".uid", ".res", ".tres", ".gdshader"}
+RUNTIME = {".gd", ".uid", ".res", ".tres", ".gdshader", ".gdshaderinc"}
 FAILURES = re.compile(r"\bERROR:|\bassertion failed|\bleaked\b|resources? still in use|RID allocations? of type", re.I)
 SIGNATURE = re.compile(r"^BTFaces mesh ([0-9a-f]{64})$", re.M)
 

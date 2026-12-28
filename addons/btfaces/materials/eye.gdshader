@@ -1,7 +1,20 @@
 shader_type spatial;
+#include "../internal/pose.gdshaderinc"
 
 // Both slots use the same projected coordinates, in iris radii.
 uniform vec3 iris : source_color = vec3(0.36, 0.245, 0.16);
+
+void vertex() {
+	if (moving) {
+		vec3 center = (VERTEX.x < 0. ? eye_left : eye_right) * .001;
+		float yaw = eye_pose.z * .26;
+		float c = cos(yaw), s = sin(yaw);
+		mat3 turn = mat3(vec3(c,0.,-s), vec3(0.,1.,0.), vec3(s,0.,c));
+		VERTEX = center + turn * hinge(VERTEX - center, eye_pose.w * .19);
+		NORMAL = turn * hinge(NORMAL, eye_pose.w * .19);
+		turn_head(VERTEX, NORMAL);
+	}
+}
 
 void fragment() {
 	float radius = length(UV);

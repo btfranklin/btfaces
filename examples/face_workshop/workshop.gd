@@ -55,6 +55,7 @@ var uncovered := CheckBox.new()
 var styles: Dictionary[String, OptionButton] = {}
 var tabs: Array[Button] = []
 var pages: Array[ScrollContainer] = []
+var pose := preload("pose.gd").new()
 var gallery_button: Button
 var gallery_layer := Control.new()
 var gallery_hint: Label
@@ -270,7 +271,8 @@ func _grooming(list: VBoxContainer) -> void:
 
 func _controls(column: VBoxContainer) -> void:
 	var top := _row(column)
-	for caption in ["Anatomy", "Contours", "Grooming"]:
+	top.add_theme_constant_override("separation", 4)
+	for caption in ["Anatomy", "Contours", "Grooming", "Pose"]:
 		var tab := _button(top, caption, _tab.bind(tabs.size()))
 		tab.size_flags_horizontal = SIZE_EXPAND_FILL
 		tabs.append(tab)
@@ -282,6 +284,10 @@ func _controls(column: VBoxContainer) -> void:
 	var grooming := _page(column)
 	_grooming(grooming)
 	_sliders(grooming, GROOMING)
+	_page(column).add_child(pose)
+	pose.setup(self)
+	pose.changed.connect(_example)
+	studio.visibility_changed.connect(_bind_pose)
 	var bottom := _row(column)
 	_label(bottom, "Click a value to reset it.", 13, MUTED).size_flags_horizontal = SIZE_EXPAND_FILL
 	_button(bottom, "Reset all", _clear)
@@ -343,6 +349,7 @@ func _select(value: int, id: String) -> void:
 
 func _clear() -> void:
 	edits = BTFaces.Controls.new()
+	pose.reset()
 	uncovered.set_pressed_no_signal(false)
 	for box in layers.values():
 		box.set_pressed_no_signal(true)
@@ -393,7 +400,7 @@ func _render() -> void:
 		readouts[i].add_theme_color_override("font_color", TEAL if changed else MUTED)
 		if key in CONTOURS and key != "contour_strength":
 			slider_list[i].tooltip_text = "At current strength    %+.2f" % (positions[key] * positions.contour_strength)
-	_example()
+	_bind_pose()
 	status.text = "%.1f ms   /   Base mesh\n%d vertices   ·   %d triangles" % [ms, BTFaces.VERTICES, studio.original.get_faces().size()/3]
 
 
@@ -431,7 +438,7 @@ func _example() -> void:
 			snippet += 'portrait.set_layer("%s", false)\n' % layer
 	if uncovered.button_pressed:
 		snippet += "portrait.set_grooming(false)\n"
-	code.text = snippet + "add_child(portrait)"
+	code.text = snippet + pose.example() + "add_child(portrait)"
 
 
 func _copy_hash() -> void:
@@ -440,6 +447,7 @@ func _copy_hash() -> void:
 
 
 func _copy_code() -> void:
+	_example()
 	DisplayServer.clipboard_set(code.text)
 	status.text = "Example copied."
 
@@ -454,10 +462,15 @@ func _save(path: String) -> void:
 	status.text = "Saved " + path.get_file() if result == OK else error_string(result)
 
 
+func _bind_pose() -> void:
+	pose.bind_head(studio.subject if studio.mode == 0 and studio.is_visible_in_tree() else null)
+
+
 func _mode(index: int) -> void:
 	studio.set_mode(index)
 	if studio.subject:
 		studio.subject.set_grooming(index == 0 and not uncovered.button_pressed)
+		_bind_pose()
 	_visibility()
 	for i in 3:
 		modes[i].add_theme_color_override("font_color", TEAL if i == index else MUTED)

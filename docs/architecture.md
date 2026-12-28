@@ -157,3 +157,22 @@ Facial hair uses a close layer of stubble under longer strands. Both
 builders share a [pigment palette](../addons/btfaces/internal/hair_color.gd)
 and use fixed thresholds to turn individual hairs gray over time.
 The shared region tables initialize on demand.
+
+## Portrait motion
+
+The [schedule](../addons/btfaces/internal/schedule.gd) computes the
+time since the last blink directly from elapsed seconds. Each glance
+eases into a new direction, then holds it. Separate oscillations drive
+the breath and turn. The [motion binding](../addons/btfaces/internal/motion.gd)
+updates existing materials on the portrait and its attachments. It
+applies a local turn around the neck without changing the transform
+that the caller uses to position the head.
+
+The [shared vertex functions](../addons/btfaces/internal/pose.gdshaderinc)
+work in millimeters. The irises and sclera rotate around the generated
+eye centers. Lid and lash movement follows each eye separately. Brow,
+cheek and lip offsets use reference coordinates so that the same muscle
+region follows differently shaped faces. A hinge lowers the jaw, mouth
+interior and lower teeth. Lip pressure limits opening. The skin shader
+adjusts normals from nearby displacements. Idle and manual poses share
+these functions. Neither path constructs a new mesh per frame.
