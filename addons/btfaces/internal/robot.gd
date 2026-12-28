@@ -1,30 +1,39 @@
-extends "housing.gd"
+extends "instrument.gd"
 ## Optics determine the size and construction of the case around them.
-enum Layout { GENERATED = -1, CYCLOPS, CLUSTER, SCANNER, BINOCULAR, DOME }
-const SEAL := Color("101923")
-const BLACK := Color("070c14")
-const IRON := Color("394553")
-const STEEL := Color("9faeb6")
-const COPPER := Color("cb8051")
-const PAINTS := ["f7ad37", "dbe5d9", "e85635", "72b2a5", "5487b3", "bdc745", "93464f", "2b5461"]
-const LAMPS := ["5afaff", "ffa436", "ff4f33", "66ffb7", "9bacff", "fff697"]
-var seed: Seedpath.Seed
-var enamel: Color
-var trim: Color
-var lamp: Color
+enum Layout {
+	GENERATED = -1, CYCLOPS, CLUSTER, SCANNER, BINOCULAR, DOME,
+	HAMMERHEAD, GYROSCOPE, PERISCOPE, RESONATOR, SENTINEL,
+}
+const ASSEMBLIES := {
+	Layout.HAMMERHEAD: preload("hammerhead.gd"),
+	Layout.GYROSCOPE: preload("gyroscope.gd"),
+	Layout.PERISCOPE: preload("periscope.gd"),
+	Layout.RESONATOR: preload("resonator.gd"),
+	Layout.SENTINEL: preload("sentinel.gd"),
+}
 var width: float
 var height: float
 var depth: float
 var corner: float
 
 
-func build(person: Seedpath.Seed, layout: Layout) -> MeshInstance3D:
-	seed = person.child("robot")
+static func build(person: Seedpath.Seed, layout: Layout) -> MeshInstance3D:
 	if layout == Layout.GENERATED:
-		layout = seed.child("layout").random().below(Layout.size()-1) as Layout
-	enamel = Color(PAINTS[choice("enamel", PAINTS.size())])
-	lamp = Color(LAMPS[choice("signal", LAMPS.size())])
-	trim = STEEL if choice("metal", 2) else COPPER
+		layout = person.child("robot", "layout").random().below(Layout.size() - 1) as Layout
+	var parts = ASSEMBLIES[layout].new() if ASSEMBLIES.has(layout) else new()
+	parts.configure(person)
+	if ASSEMBLIES.has(layout):
+		parts.assemble()
+	else:
+		parts.assemble_case(layout)
+	var result := MeshInstance3D.new()
+	result.name = "Robot"
+	result.mesh = parts.mesh()
+	result.mesh.resource_name = Layout.find_key(layout).to_pascal_case()
+	return result
+
+
+func assemble_case(layout: Layout) -> void:
 	width = 166 + choice("span", 25)
 	height = 110 + choice("height", 26)
 	depth = 108 + choice("depth", 31)
@@ -54,15 +63,6 @@ func build(person: Seedpath.Seed, layout: Layout) -> MeshInstance3D:
 				for side in [-1, 1]:
 					lens(Vector3(side*width*.234, 0, 1), r, lamp)
 		receivers()
-	var result := MeshInstance3D.new()
-	result.name = "Robot"
-	result.mesh = mesh()
-	result.mesh.resource_name = Layout.find_key(layout).to_pascal_case()
-	return result
-
-
-func choice(key: String, count: int) -> int:
-	return seed.child(key).random().below(count)
 
 
 func chassis():
@@ -124,29 +124,6 @@ func receivers():
 		rod(base.lerp(tip, .25), base.lerp(tip, .32), 5.4, trim)
 		drum(tip, 5, 10, IRON, METAL, UP)
 		drum(tip+Vector3.UP*6, 4, 6, lamp, LIGHT, UP)
-
-
-func lens(center: Vector3, r: float, tint: Color):
-	# The rear barrel intersects its mounting plate. A stack of retaining
-	# rings surrounds the illuminated iris and the dark central aperture.
-	var front := center + Vector3.FORWARD * (9 + r*.32)
-	var barrel := center.distance_to(front)
-	drum(center.lerp(front, .5), r, barrel, IRON)
-	drum(front, r*.98, r*.15, trim)
-	drum(front + Vector3.FORWARD*r*.065, r*.90, r*.14, BLACK)
-	if r > 29:
-		for i in 12:
-			var a := i*TAU/12
-			var pos := front + Vector3(cos(a)*.82, sin(a)*.82, -.139) * r
-			plate(pos, Vector3(.08, .036, .04)*r, .6, STEEL if i % 3 == 0 else IRON,
-					METAL, Basis(Vector3.BACK, a))
-	drum(front + Vector3.FORWARD*r*.115, r*.72, r*.09, tint.darkened(.53), LIGHT)
-	drum(front + Vector3.FORWARD*r*.15, r*.65, r*.075, tint, LIGHT)
-	drum(front + Vector3.FORWARD*r*.18, r*.55, r*.055, tint.darkened(.49), LIGHT)
-	drum(front + Vector3.FORWARD*r*.20, r*.47, r*.05, tint.darkened(.79), LIGHT)
-	drum(front + Vector3.FORWARD*r*.216, r*.31, r*.05, BLACK, LIGHT)
-	drum(front + Vector3(.225, .26, -.256)*r, r*.126, r*.03, Color.WHITE, LIGHT, Basis.IDENTITY, 5)
-	drum(front + Vector3(-.26, -.33, -.25)*r, r*.06, r*.02, tint, LIGHT, Basis.IDENTITY, 4)
 
 
 func cluster():

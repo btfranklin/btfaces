@@ -127,7 +127,7 @@ func generate_head(person: Seedpath.Seed, type := HeadType.HUMAN) -> MeshInstanc
 func generate_robot(person: Seedpath.Seed, layout := RobotLayout.GENERATED) -> MeshInstance3D:
 	if person == null or not RobotLayout.values().has(layout):
 		return null
-	return Robot.new().build(person, layout)
+	return Robot.build(person, layout)
 
 
 func _load_human() -> void:

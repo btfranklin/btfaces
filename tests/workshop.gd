@@ -258,6 +258,13 @@ func _check_head_types(workshop: Control) -> void:
 	assert(studio.subject.mesh == studio.lines)
 	workshop._mode(0)
 	assert(studio.subject.mesh == studio.original)
+	for key in ["HAMMERHEAD", "GYROSCOPE", "PERISCOPE", "RESONATOR", "SENTINEL"]:
+		var index := BTFaces.RobotLayout.keys().find(key)
+		assert(workshop.robot_layout.get_item_text(index) == key.capitalize())
+		workshop.robot_layout.item_selected.emit(index)
+		assert(studio.original.resource_name == key.to_pascal_case())
+		assert(workshop.code.text.contains("RobotLayout." + key))
+	_check_example(workshop)
 	workshop.robot_layout.item_selected.emit(0)
 	assert(workshop.code.text.contains("HeadType.ROBOT"))
 	_check_example(workshop)

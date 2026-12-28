@@ -1,0 +1,128 @@
+extends "instrument.gd"
+## Build from the rotor outwards. Each hoop turns on a pair of pins along
+## the line common to its plane and the plane of the preceding hoop.
+const HUB := Vector3(0, 14, 40)
+
+
+func assemble() -> void:
+	seed = seed.child("gyroscope")
+	var count := 2 + choice("gimbals", 3)
+	var rotor := 35. + choice("rotor", 13)
+	var gauge := 5. + choice("gauge", 3)
+	var span := 8. + choice("band", 7)
+	var gap := 7. + choice("clearance", 5)
+	var pitch := deg_to_rad(14 + choice("pitch", 20))
+	var turn := deg_to_rad(39 + choice("crossing", 55))
+	if choice("hand", 2):
+		turn = -turn
+	var previous := Vector3.BACK
+	var radius := _core(rotor)
+	# Fit the entire stack between the two carrier bearings.
+	gap = minf(gap, (122. - radius) / count - gauge)
+	for i in count:
+		# Roll each successive plane back toward the horizontal carrier pins.
+		var outer := i == count - 1
+		var tilt := pitch if outer else deg_to_rad(25 + choice("tilt%d" % i, 25))
+		var axes := Basis(Vector3.BACK, (count - i - 1) * turn) * Basis(Vector3.RIGHT, tilt)
+		var axle := previous.cross(axes.z).normalized()
+		var inner := radius + gap
+		_bearings(axle, rotor * .78 if i == 0 else radius - 1., inner, gauge)
+		radius = inner + gauge
+		var color := enamel if outer else (trim if i % 2 == 0 else IRON)
+		_race(axes, radius, gauge, span, color, PAINT if outer else METAL)
+		if outer:
+			_register(axes, radius, gauge, span)
+		previous = axes.z
+	_cradle(radius)
+
+
+func _core(r: float) -> float:
+	var shape := choice("rotor_shape", 3)
+	var front := r * .56
+	var aperture := r * (.57 + .02 * choice("aperture", 10))
+	if shape == 0:
+		var profile: Array[Vector3] = []
+		for i in 15:
+			var angle := lerpf(-.78, 1.49, i / 14.)
+			profile.append(Vector3(r * cos(angle), r * sin(angle), angle))
+		loft(HUB, Basis.IDENTITY, profile, enamel, PAINT, 10)
+		front = .68 * r
+	else:
+		var steps := 2 if shape == 1 else 8
+		var axes := Basis(Vector3.BACK, PI / 8. if shape == 1 else 0.)
+		drum(HUB, r, 1.14 * r, enamel, PAINT, axes, steps)
+		drum(HUB + Vector3.BACK * r * .59, r * .79, .13 * r, IRON, METAL, axes, steps)
+		drum(HUB + Vector3.BACK * r * .66, r * .58, .12 * r, trim, METAL, axes, steps)
+	drum(HUB, r + 1., 6., SEAL)
+	drum(HUB, r + 1.4, 2.3, trim)
+	var socket := HUB + Vector3.FORWARD * front
+	drum(socket, aperture * 1.15, 7., SEAL)
+	lens(socket + Vector3.FORWARD * 2., aperture, lamp)
+	# Sweep the lens bezel as well as the rotor before sizing the next race.
+	return maxf(r * 1.2, Vector2(aperture, front + 11. + aperture * .4).length())
+
+
+func _bearings(axis: Vector3, start: float, end: float, gauge: float):
+	for sign_x: float in [-1., 1.]:
+		var pin := axis * sign_x
+		var foot := HUB + pin * start
+		var seat := HUB + pin * end
+		rod(foot, seat + pin * 2., 3.6, STEEL)
+		rod(seat - pin * 4., seat + pin * 2., gauge + 1., SEAL)
+		rod(seat - pin * 4.5, seat - pin * 2., gauge + 1.5, trim)
+
+
+func _race(axes: Basis, r: float, gauge: float, span: float, color: Color, finish: int):
+	# Close the section around the inside wall, leaving the bore open.
+	var inner := r - gauge
+	var half := span * .5
+	var section: Array[Vector3] = [
+		Vector3(inner, -half + 1., PI), Vector3(inner + 1., -half, -PI/2),
+		Vector3(r - 1., -half, -PI/2), Vector3(r, -half + 1., 0),
+		Vector3(r, half - 1., 0), Vector3(r - 1., half, PI/2),
+		Vector3(inner + 1., half, PI/2), Vector3(inner, half - 1., PI),
+		Vector3(inner, -half + 1., PI),
+	]
+	loft(HUB, axes, section, color, finish, 14, Vector2.ZERO, false, false)
+
+
+func _register(axes: Basis, r: float, gauge: float, span: float):
+	var teeth := choice("drive", 2) == 0
+	var count := 24 if teeth else 12
+	for i in count:
+		var frame := axes * Basis(Vector3.BACK, TAU * i / count)
+		if teeth:
+			var cog := HUB + frame.x * (r + 1.5)
+			plate(cog, Vector3(5, 7, span * .74), 1., trim, METAL, frame)
+		if not teeth or i % 2 == 0:
+			var tick := HUB + frame.x * (r - gauge * .5) - frame.z * span * .5
+			plate(tick, Vector3(gauge - 2, 4, 1.5), 1., lamp, LIGHT, frame)
+	if choice("counterweights", 2):
+		var angle := deg_to_rad(35 + choice("weight_angle", 110))
+		for side in 2:
+			var frame := axes * Basis(Vector3.BACK, angle + side * PI)
+			var p := HUB + frame.x * (r + 1.)
+			plate(p, Vector3(11, 28, span + 10), 4, IRON, METAL, frame)
+			drum(p - frame.z * (span * .5 + 5), 4., 3., trim, METAL, frame, 2)
+
+
+func _cradle(r: float):
+	# The yoke leans behind the rotor and meets the neck at the lower swivel.
+	var socket := Vector3(0, -75, 65)
+	drum(socket, 35, 17, SEAL, METAL, UP)
+	drum(socket, 36, 5, trim, METAL, UP)
+	drum(socket + Vector3.UP * 10, 32, 8, enamel, PAINT, UP)
+	for side: float in [-1., 1.]:
+		var axis := Vector3.RIGHT * side
+		var hub := HUB + axis * (r + 10)
+		drum(hub, 7, 26, STEEL, METAL, SIDE)
+		drum(hub, 16, 13, IRON, METAL, SIDE)
+		drum(hub + axis * 7, 13, 6, enamel, PAINT, SIDE)
+		drum(hub + axis * 11, 8, 5, trim, METAL, SIDE)
+		drum(hub + axis * 14, 4, 2, lamp, LIGHT, SIDE)
+		var bend := hub + Vector3(0, -43, 38)
+		var end := socket + axis * 26
+		rod(hub, bend, 7, IRON)
+		drum(bend, 9, 16, enamel, PAINT, SIDE)
+		rod(bend, end, 7, IRON)
+		rod(bend.lerp(end, .16), bend.lerp(end, .68), 8.6, trim)

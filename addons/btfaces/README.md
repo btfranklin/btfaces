@@ -27,7 +27,11 @@ add_child(head)
 To choose the optics while keeping the identity, use
 `faces.generate_robot(person, BTFaces.RobotLayout.CLUSTER)`.
 The choices are `GENERATED` (seeded), `CYCLOPS`, `CLUSTER`, `SCANNER`,
-`BINOCULAR` and `DOME`. A null person or invalid choice returns null.
+`BINOCULAR`, `DOME`, `HAMMERHEAD`, `GYROSCOPE`, `PERISCOPE`, `RESONATOR`
+and `SENTINEL`. Pick an explicit layout to keep the same family when the
+pool grows. The identity still determines the parts, dimensions and
+finishes. All robot assemblies are rigid. A null person or invalid choice
+returns null.
 
 To mount a head on a [BTBodies](https://github.com/btfranklin/btbodies)
 body, call `body.attach_head(head)` instead of adding it to the tree.

@@ -28,8 +28,29 @@ paint, lights, trim, aerials and cooling. The layout determines the
 mounting clearances. A cluster fits two to four smaller lenses beside
 the main barrel. A scanner places a row of cells around a bright point.
 A dome encloses one or two lenses and a support frame under a tinted
-cover. Parts with the same finish share an indexed surface. The lenses
-and scanner are static.
+cover. Parts with the same finish share an indexed surface. All assemblies
+are static.
+
+Generated selection samples all ten layouts. Growing this set can change
+which layout a given person gets. Specify the layout to keep the family
+fixed. The following assemblies each use their own child of `robot` for
+geometry and share the person's paint, trim and signal choices.
+
+- [Hammerhead](../addons/btfaces/internal/hammerhead.gd) sets the span
+  first. Wider bridges leave less room for each optical pod. A truss,
+  box beam or exposed rails connect the pods to a common bearing.
+- [Gyroscope](../addons/btfaces/internal/gyroscope.gd) fits two to four
+  tilted rings around the rotor and lens. Their planes determine the
+  bearing axes. The outer ring carries lights or a toothed drive.
+- [Periscope](../addons/btfaces/internal/periscope.gd) spaces one to
+  three cameras on telescopic, hinged or curved supports. Each cable
+  runs from its socket to the corresponding camera pivot.
+- [Resonator](../addons/btfaces/internal/resonator.gd) pairs an optical
+  sensor with a single horn, a matched pair, a bass and treble pair or
+  three diverging horns. The bell profile sets the diaphragm diameter.
+- [Sentinel](../addons/btfaces/internal/sentinel.gd) stacks two to five
+  decks on a round, octagonal or rectangular chassis. The exhaust and
+  optics sit below any beacon, radio and rangefinder decks.
 
 ## Human heads
 

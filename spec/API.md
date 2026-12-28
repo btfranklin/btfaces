@@ -15,8 +15,9 @@ The two [rigid types](BEHAVIOR.md#rigid-heads) return independent
 
 `generate_robot(person, layout)` defaults to `BTFaces.RobotLayout.GENERATED`,
 the same choice as `generate_head(person, BTFaces.HeadType.ROBOT)`.
-Specify `CYCLOPS`, `CLUSTER`, `SCANNER`, `BINOCULAR` or `DOME` for a
-particular assembly. The robot surfaces are `Enamel`, `Alloy`, `Optics`
+Specify `CYCLOPS`, `CLUSTER`, `SCANNER`, `BINOCULAR`, `DOME`, `HAMMERHEAD`,
+`GYROSCOPE`, `PERISCOPE`, `RESONATOR` or `SENTINEL` for a particular
+[assembly](BEHAVIOR.md#rigid-heads). The robot surfaces are `Enamel`, `Alloy`, `Optics`
 and, for a dome, `Canopy`. Both calls return null for a missing identity
 or an invalid enumeration value.
 

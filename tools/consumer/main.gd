@@ -105,8 +105,11 @@ func _ready() -> void:
 		digest.update(small.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].to_byte_array())
 	small.free()
 	cache.clear()
-	for kind in [BTFaces.HeadType.SKULL, BTFaces.HeadType.ROBOT]:
-		var rigid := faces.generate_head(person, kind)
+	var generators := [faces.generate_head.bind(BTFaces.HeadType.SKULL)]
+	for layout in BTFaces.RobotLayout.values():
+		generators.append(faces.generate_robot.bind(layout))
+	for generate: Callable in generators:
+		var rigid: MeshInstance3D = generate.call(person)
 		if not rigid or not rigid.mesh or rigid.mesh.get_surface_count() == 0:
 			get_tree().quit(1)
 			return

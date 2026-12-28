@@ -13,46 +13,52 @@ func _initialize():
 	assert(faces.generate_head(first, 99 as BTFaces.HeadType) == null)
 	assert(faces.generate_robot(null) == null)
 	assert(faces.generate_robot(first, 99 as BTFaces.RobotLayout) == null)
+	var other := BTFaces.new()
 	for kind in [SKULL, ROBOT]:
-		var shapes := {}
-		for i in 25:
-			var seed := root_seed.child("port/%02d" % i)
-			var head := faces.generate_head(seed, kind)
-			assert(head.transform == Transform3D.IDENTITY and head.get_parent() == null)
-			var mesh := head.mesh as ArrayMesh
-			check_surface(mesh)
-			var bounds := mesh.get_aabb()
-			assert(bounds.has_point(Vector3.ZERO))
-			assert(bounds.has_point(Vector3(0., -.018, .065)))
-			assert(bounds.size.x > .11 and bounds.size.x < .32)
-			var signature := mesh.get_faces().to_byte_array()
-			assert(not shapes.has(signature))
-			shapes[signature] = true
-			head.free()
-		first.child("body").random().uint32()
-		var replay := BTFaces.new().generate_head(Seedpath.from_hash(first.hex), kind)
-		var original := faces.generate_head(first, kind)
-		assert(replay.mesh != original.mesh)
-		assert(shapes.has(replay.mesh.get_faces().to_byte_array()))
-		for i in original.mesh.get_surface_count():
-			assert(original.mesh.surface_get_arrays(i) == replay.mesh.surface_get_arrays(i))
-			assert(original.mesh.surface_get_material(i) != replay.mesh.surface_get_material(i))
-		replay.free()
-		original.free()
+		check_cast(root_seed, faces.generate_head.bind(kind), other.generate_head.bind(kind))
 	var human := faces.generate_head(first)
 	assert(human is BTFaces.Portrait and human.set_pose("resting"))
 	human.free()
 	for layout in BTFaces.RobotLayout.values():
-		var robot := faces.generate_robot(first, layout)
-		var mesh := robot.mesh as ArrayMesh
-		assert(mesh.surface_find_by_name("Optics") >= 0)
-		if layout == BTFaces.RobotLayout.DOME:
-			assert(mesh.surface_get_material(mesh.surface_find_by_name("Canopy")) is ShaderMaterial)
 		if layout != BTFaces.RobotLayout.GENERATED:
-			assert(mesh.resource_name == BTFaces.RobotLayout.find_key(layout).to_pascal_case())
-		robot.free()
+			check_cast(root_seed, faces.generate_robot.bind(layout), other.generate_robot.bind(layout), layout)
 	print("Head generation passed")
 	quit()
+
+
+func check_cast(root_seed: Seedpath.Seed, generate: Callable, regenerate: Callable,
+		layout := BTFaces.RobotLayout.GENERATED):
+	var first := root_seed.child("port/00")
+	var shapes := {}
+	for i in 25:
+		var seed := root_seed.child("port/%02d" % i)
+		var head: MeshInstance3D = generate.call(seed)
+		assert(head.transform == Transform3D.IDENTITY and head.get_parent() == null)
+		var mesh := head.mesh as ArrayMesh
+		check_surface(mesh)
+		if layout != BTFaces.RobotLayout.GENERATED:
+			assert(mesh.resource_name == BTFaces.RobotLayout.find_key(layout).to_pascal_case())
+			assert(mesh.surface_find_by_name("Optics") >= 0)
+		if layout == BTFaces.RobotLayout.DOME:
+			assert(mesh.surface_get_material(mesh.surface_find_by_name("Canopy")) is ShaderMaterial)
+		var bounds := mesh.get_aabb()
+		assert(bounds.has_point(Vector3.ZERO))
+		assert(bounds.has_point(Vector3(0., -.018, .065)))
+		assert(bounds.size.x > .11 and bounds.size.x < .32)
+		var signature := mesh.get_faces().to_byte_array()
+		assert(not shapes.has(signature))
+		shapes[signature] = true
+		head.free()
+	first.child("body").random().uint32()
+	var replay: MeshInstance3D = regenerate.call(Seedpath.from_hash(first.hex))
+	var original: MeshInstance3D = generate.call(first)
+	assert(replay.mesh != original.mesh)
+	assert(shapes.has(replay.mesh.get_faces().to_byte_array()))
+	for i in original.mesh.get_surface_count():
+		assert(original.mesh.surface_get_arrays(i) == replay.mesh.surface_get_arrays(i))
+		assert(original.mesh.surface_get_material(i) != replay.mesh.surface_get_material(i))
+	replay.free()
+	original.free()
 
 
 func check_surface(mesh: ArrayMesh):

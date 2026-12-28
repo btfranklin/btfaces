@@ -12,6 +12,7 @@
 - [Architecture and performance](architecture.md)
 - [Model sources and reconstruction](model.md)
 - [Render and measure the reference cast](comparisons.md)
+- [Compare 25 seeds across five robot layouts](comparisons.md#robot-heads)
 - [Quality checks and release procedure](quality.md)
 - [Godot Asset Store listing and installation](store.md)
 - [Five improvements to generated faces](face-design.md) records the completed

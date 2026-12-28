@@ -175,3 +175,24 @@ static and animated draws. Repeat with `--sweeps-only` to isolate moving
 portraits or `--gallery-only --static-only` for the 25-person comparison.
 Compare medians on the same renderer and investigate the slowest frames.
 Software-renderer wall times include CPU scheduling and draw completion.
+
+## Robot heads
+
+With Godot, Seedpath and a graphical display, run the
+[robot renderer](../tools/review/robots.gd) from the project root.
+Choose an empty directory for the PNG files.
+
+```sh
+out=$(mktemp -d)
+godot --audio-driver Dummy --script tools/review/robots.gd -- "$out"
+echo "$out"
+```
+
+View the rendered sheets for [Hammerhead](images/hammerhead.webp),
+[Gyroscope](images/gyroscope.webp), [Periscope](images/periscope.webp),
+[Resonator](images/resonator.webp) and [Sentinel](images/sentinel.webp).
+Each uses world seed `2857927792` and person IDs `port/00`
+through `port/24` in workshop order. The light and viewing angle stay
+fixed. Each sheet fits its largest head and uses that scale for all 25.
+To inspect a particular head, enter its world seed and ID in the workshop,
+choose **Robot** and select the matching **Optics** layout.

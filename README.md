@@ -49,9 +49,14 @@ two dental arches with 32 individually shaped teeth.
 
 ### Robot heads
 
-Select **Optics** to try a central lens, a cluster of sensors, a scanner
-band, a binocular pair or a glass dome. The choice applies to the entire
-gallery. **Clay** and **Wireframe** reveal the assembly under the glass.
+Choose **Robot** and open **Optics**. Try a central lens, a sensor
+cluster, a scanner band, binoculars or a glass dome. Hammerhead,
+Gyroscope, Periscope, Resonator and Sentinel build the head around a
+rangefinder, gimbals, camera stalks, acoustic horns or instrument decks.
+
+Choose **Generated** to mix all ten layouts. Pick one layout to apply it
+to the whole gallery or [render five comparison sheets](docs/comparisons.md#robot-heads).
+**Clay** and **Wireframe** reveal the assembly under the glass dome.
 
 ![The workshop gallery with 25 generated robot heads](docs/images/robots.jpg)
 
