@@ -1,6 +1,7 @@
 extends SceneTree
-## Neutral half skull in millimetres, +Z anterior. Build once, then vary
-## landmarks on the resulting surface rather than resampling a volume per head.
+## Neutral half cranium and mandible in millimetres, +Z anterior. Seeded
+## landmarks shape each bone at runtime without resampling either volume.
+const CONDYLE := Vector3(52, -22, 3)
 const STEP := 2.45
 const ORIGIN := Vector3(-STEP * .5, -109, -114)
 const SIZE := Vector3i(37, 91, 90)
@@ -13,6 +14,16 @@ var shade := PackedFloat32Array()
 
 
 func _initialize():
+	_cranium()
+	var data := _bake()
+	_mandible()
+	data.set_meta("mandible", _bake())
+	data.set_meta("condyle", CONDYLE)
+	var error := ResourceSaver.save(data, "res://addons/btfaces/data/skull.res", ResourceSaver.FLAG_COMPRESS)
+	quit(error)
+
+
+func _cranium():
 	density.resize(Z * SIZE.z)
 	density.fill(100.)
 	# Vault, occiput, frontal bone and cranial base.
@@ -51,9 +62,21 @@ func _initialize():
 	_sculpt(Vector3(0, -27, 65), Vector3(1.8, 15, 14), 1)
 	_sculpt(Vector3(9, -28, 65), Vector3(4, 4, 11), 1)
 	_sculpt(Vector3(0, -40, 83), Vector3(4, 4, 5), 2)
-	# The mandibular ramus divides into condylar and coronoid processes.
-	_sculpt(Vector3(48, -22, 3), Vector3(10, 6, 7), 3)
-	_sculpt(Vector3(47, -40, 5), Vector3(5, 19, 8), 3)
+	for i in 8:
+		var t := (i + .5) * .21
+		var rise := 5 * sin(t) * sin(t)
+		_sculpt(Vector3(28 * sin(t), -43 + rise, 43 + 38 * cos(t)), Vector3(6, 9, 7), 2)
+	# The temporal socket is slightly wider than the condyle. The shallow
+	# depression extends forward along the path of the opening joint.
+	_sculpt(CONDYLE + Vector3(0, 0, 3), Vector3(12, 6.5, 12), 2, true)
+
+
+func _mandible():
+	density.resize(Z * SIZE.z)
+	density.fill(100.)
+	# The ramus splits into a blunt hinge and a smaller forward process.
+	_sculpt(CONDYLE, Vector3(9, 4.5, 6), 2)
+	_sculpt(Vector3(50, -39, 5), Vector3(5.5, 18, 7), 3, false, Vector3(-.12, 0, 0))
 	_sculpt(Vector3(46, -36, 24), Vector3(4, 15, 8), 2)
 	_sculpt(Vector3(46, -51, 14), Vector3(6, 22, 18), 4)
 	_sculpt(Vector3(43, -62, 21), Vector3(7, 14, 21), 4)
@@ -64,9 +87,11 @@ func _initialize():
 		var x := 28 * sin(t)
 		var z := 44 + 38 * cos(t)
 		var rise := 5 * sin(t) * sin(t)
-		_sculpt(Vector3(x, -43 + rise, z - 1), Vector3(6, 9, 7), 2)
 		_sculpt(Vector3(x, -78 + rise, z - 5), Vector3(7, 12, 10), 3)
 	_sculpt(Vector3(23, -75, 72), Vector3(2.5, 2.2, 5), 1, true)
+
+
+func _bake() -> Resource:
 	_extract()
 	density.clear()
 	_smooth()
@@ -74,8 +99,10 @@ func _initialize():
 	data.set_meta("points", points)
 	data.set_meta("shade", shade)
 	data.set_meta("triangles", triangles)
-	var error := ResourceSaver.save(data, "res://addons/btfaces/data/skull.res", ResourceSaver.FLAG_COMPRESS)
-	quit(error)
+	points = PackedVector3Array()
+	triangles = PackedInt32Array()
+	shade = PackedFloat32Array()
+	return data
 
 
 # A shear in XY, YZ or XZ inclines a landmark without rotating the field.

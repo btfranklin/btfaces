@@ -109,13 +109,18 @@ func _ready() -> void:
 	for layout in BTFaces.RobotLayout.values():
 		generators.append(faces.generate_robot.bind(layout))
 	for generate: Callable in generators:
-		var rigid: MeshInstance3D = generate.call(person)
+		var rigid: BTFaces.Articulated = generate.call(person)
 		if not rigid or not rigid.mesh or rigid.mesh.get_surface_count() == 0:
 			get_tree().quit(1)
 			return
+		if not rigid.sample_at(1.25) or rigid.rig.get_bone_count() < 2:
+			get_tree().quit(1)
+			return
+		for i in rigid.rig.get_bone_count():
+			digest.update(var_to_bytes(rigid.rig.get_bone_pose(i)))
 		for i in rigid.mesh.get_surface_count():
 			var arrays := rigid.mesh.surface_get_arrays(i)
-			for slot in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_INDEX, Mesh.ARRAY_COLOR]:
+			for slot in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_INDEX, Mesh.ARRAY_COLOR, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
 				digest.update(var_to_bytes(arrays[slot]))
 		rigid.free()
 	print("BTFaces mesh ", digest.finish().hex_encode())

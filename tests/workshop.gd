@@ -18,6 +18,11 @@ func _check_example(workshop: Control) -> void:
 	sample.call("build")
 	var portrait := sample.get_child(0) as MeshInstance3D
 	assert(portrait.mesh.get_faces() == workshop.studio.original.get_faces())
+	if portrait is BTFaces.Articulated:
+		var source: BTFaces.Articulated = workshop.studio.subject
+		assert(portrait.playing == source.playing)
+		assert(is_equal_approx(portrait.time_seconds, source.time_seconds))
+		assert(is_equal_approx(portrait.jaw_open, source.jaw_open))
 	if not portrait is BTFaces.Portrait:
 		sample.free()
 		return
@@ -272,6 +277,52 @@ func _check_head_types(workshop: Control) -> void:
 	assert(workshop.studio.subject is BTFaces.Portrait and workshop.export_button.visible)
 
 
+func _check_head_motion(workshop: Control) -> void:
+	var motion = workshop.motion
+	workshop.head_type.item_selected.emit(BTFaces.HeadType.SKULL)
+	var skull: BTFaces.Articulated = workshop.studio.subject
+	assert(motion.visible and motion.jaw_row.visible and not skull.playing)
+	motion.timeline.value = 1.25
+	assert(is_equal_approx(skull.time_seconds, 1.25) and skull.jaw_open > 0.0)
+	_check_example(workshop)
+	motion.jaw.value = .8
+	assert(is_equal_approx(skull.jaw_open, .8) and not skull.playing)
+	assert(workshop.code.text.contains("head.set_jaw("))
+	_check_example(workshop)
+	workshop._mode(2)
+	var wire_arrays := skull.mesh.surface_get_arrays(0)
+	assert(wire_arrays[Mesh.ARRAY_BONES].has(skull.rig.find_bone("Mandible")))
+	assert(is_equal_approx(skull.jaw_open, .8))
+	workshop._mode(0)
+	motion.reset_button.pressed.emit()
+	assert(skull.jaw_open == 0.0 and skull.time_seconds == 0.0)
+	_check_example(workshop)
+
+	workshop.head_type.item_selected.emit(BTFaces.HeadType.ROBOT)
+	workshop.robot_layout.item_selected.emit(BTFaces.RobotLayout.keys().find("SENTINEL"))
+	var robot: BTFaces.Articulated = workshop.studio.subject
+	assert(motion.visible and not motion.jaw_row.visible)
+	motion.timeline.value = 1.6
+	motion.playback.pressed.emit()
+	assert(robot.playing and motion.is_processing())
+	await process_frame
+	await process_frame
+	var elapsed := robot.time_seconds
+	assert(elapsed > 1.6)
+	workshop._example()
+	_check_example(workshop)
+	workshop._toggle_gallery()
+	await process_frame
+	assert(not motion.visible and not motion.is_processing() and not robot.playing)
+	assert(robot.time_seconds == elapsed)
+	workshop._toggle_gallery()
+	assert(motion.visible and robot.playing)
+	workshop._move(1)
+	assert(workshop.studio.subject.time_seconds == 0 and not workshop.studio.subject.playing)
+	workshop.head_type.item_selected.emit(BTFaces.HeadType.HUMAN)
+	assert(not motion.visible and not motion.is_processing())
+
+
 func _run() -> void:
 	var workshop := preload("res://examples/face_workshop/main.tscn").instantiate()
 	root.add_child(workshop)
@@ -368,5 +419,6 @@ func _run() -> void:
 	await _check_pose(workshop)
 	await _check_detail(workshop)
 	await _check_head_types(workshop)
+	await _check_head_motion(workshop)
 	print("Workshop checks passed")
 	quit()

@@ -32,10 +32,11 @@ func check_cast(root_seed: Seedpath.Seed, generate: Callable, regenerate: Callab
 	var shapes := {}
 	for i in 25:
 		var seed := root_seed.child("port/%02d" % i)
-		var head: MeshInstance3D = generate.call(seed)
+		var head: BTFaces.Articulated = generate.call(seed)
 		assert(head.transform == Transform3D.IDENTITY and head.get_parent() == null)
 		var mesh := head.mesh as ArrayMesh
-		check_surface(mesh)
+		check_motion(head)
+		check_surface(mesh, head.rig.get_bone_count())
 		if layout != BTFaces.RobotLayout.GENERATED:
 			assert(mesh.resource_name == BTFaces.RobotLayout.find_key(layout).to_pascal_case())
 			assert(mesh.surface_find_by_name("Optics") >= 0)
@@ -61,7 +62,43 @@ func check_cast(root_seed: Seedpath.Seed, generate: Callable, regenerate: Callab
 	original.free()
 
 
-func check_surface(mesh: ArrayMesh):
+func check_motion(head: BTFaces.Articulated):
+	var rig := head.rig
+	var mesh := head.mesh
+	assert(head.get_node(head.skeleton) == rig)
+	assert(rig.get_bone_count() > 1 and head.skin.get_bind_count() == rig.get_bone_count())
+	assert(not head.playing and not head.is_processing())
+	assert(head.sample_at(1.15))
+	var sample: Array[Transform3D] = []
+	for i in rig.get_bone_count():
+		sample.append(rig.get_bone_pose(i))
+	assert(head.sample_at(4.))
+	assert(head.sample_at(1.15 + BTFaces.Articulated.PERIOD))
+	for i in rig.get_bone_count():
+		assert(rig.get_bone_pose(i).is_equal_approx(sample[i]))
+	if head.name == "Skull":
+		assert(head.set_jaw(1.))
+		var jaw := rig.get_bone_pose(rig.find_bone("Mandible"))
+		var incisor := Vector3(0, -.060, -.014)
+		assert((jaw * incisor).y < incisor.y - .025)
+		assert(not head.set_jaw(1.1) and head.jaw_open == 1.)
+		assert(not head.set_controls(Vector2.ZERO))
+	else:
+		assert(head.set_controls(Vector2(1., -1.), 1., 1.))
+		assert(not head.set_controls(Vector2(NAN, 0)))
+		assert(not head.set_jaw(.5))
+	assert(rig.get_bone_pose(0) == Transform3D.IDENTITY)
+	for i in range(1, rig.get_bone_count()):
+		var pose := rig.get_bone_pose(i)
+		assert(pose.is_finite() and is_equal_approx(pose.basis.determinant(), 1.))
+		assert(not pose.is_equal_approx(Transform3D.IDENTITY))
+	head.reset_pose()
+	assert(head.mesh == mesh and head.transform == Transform3D.IDENTITY)
+	for i in rig.get_bone_count():
+		assert(rig.get_bone_pose(i).is_equal_approx(Transform3D.IDENTITY))
+
+
+func check_surface(mesh: ArrayMesh, joint_count: int):
 	assert(mesh.get_surface_count() > 0)
 	for i in mesh.get_surface_count():
 		assert(mesh.surface_get_material(i))
@@ -69,12 +106,18 @@ func check_surface(mesh: ArrayMesh):
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		assert(weights.size() == points.size() * 4 and weights.size() == bones.size())
 		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		assert(points.size() > 0 and points.size() == normals.size() and points.size() == colors.size())
 		assert(indices.size() > 0 and indices.size() % 3 == 0)
 		for j in points.size():
+			assert(weights[j*4] == 1. and bones[j*4] >= 0 and bones[j*4] < joint_count)
 			assert(points[j].is_finite() and absf(normals[j].length() - 1.) < .001)
 		for j in range(0, indices.size(), 3):
+			var joint := bones[4*indices[j]]
+			assert(joint == bones[4*indices[j + 1]] and joint == bones[4*indices[j + 2]])
 			var a := points[indices[j]]
 			var b := points[indices[j + 1]]
 			var c := points[indices[j + 2]]

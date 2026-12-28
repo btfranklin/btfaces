@@ -138,18 +138,41 @@ func set_mode(index: int) -> void:
 			inspected = original.duplicate()
 			inspected.surface_remove(canopy)
 	if index == 2 and not lines:
-		# Nonindexed triangles give every vertex a unique barycentric corner.
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = inspected.get_faces()
-		lines = ArrayMesh.new()
-		lines.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var wire := ShaderMaterial.new()
-		wire.shader = Wire
-		lines.surface_set_material(0, wire)
+		lines = _wire_mesh(inspected)
 	subject.mesh = lines if index == 2 else inspected
 	subject.material_override = clay if index == 1 else null
 	refresh()
+
+
+func _wire_mesh(inspected: ArrayMesh) -> ArrayMesh:
+	# Nonindexed triangles give every vertex a unique barycentric corner.
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	if subject is BTFaces.Articulated:
+		var points := PackedVector3Array()
+		var bones := PackedInt32Array()
+		var weights := PackedFloat32Array()
+		for i in inspected.get_surface_count():
+			var surface := inspected.surface_get_arrays(i)
+			var source_points: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+			var source_bones: PackedInt32Array = surface[Mesh.ARRAY_BONES]
+			var source_weights: PackedFloat32Array = surface[Mesh.ARRAY_WEIGHTS]
+			for index in surface[Mesh.ARRAY_INDEX]:
+				points.append(source_points[index])
+				for slot in range(index * 4, index * 4 + 4):
+					bones.append(source_bones[slot])
+					weights.append(source_weights[slot])
+		arrays[Mesh.ARRAY_VERTEX] = points
+		arrays[Mesh.ARRAY_BONES] = bones
+		arrays[Mesh.ARRAY_WEIGHTS] = weights
+	else:
+		arrays[Mesh.ARRAY_VERTEX] = inspected.get_faces()
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var wire := ShaderMaterial.new()
+	wire.shader = Wire
+	mesh.surface_set_material(0, wire)
+	return mesh
 
 
 func add_portrait(head: MeshInstance3D, index: int) -> void:

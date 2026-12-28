@@ -196,3 +196,19 @@ through `port/24` in workshop order. The light and viewing angle stay
 fixed. Each sheet fits its largest head and uses that scale for all 25.
 To inspect a particular head, enter its world seed and ID in the workshop,
 choose **Robot** and select the matching **Optics** layout.
+
+## Head motion
+
+Run the [animation capture](../tools/review/articulation.gd) with a
+graphical Godot editor. Use FFmpeg to combine the 144 frames.
+
+```sh
+frames=$(mktemp -d)
+godot --audio-driver Dummy --script tools/review/articulation.gd -- "$frames"
+ffmpeg -framerate 24 -i "$frames/%03d.png" -c:v libx264 -crf 16 -pix_fmt yuv420p "$frames/heads.mp4"
+```
+
+The grid shows all ten mechanisms and the same skull from two angles.
+Check clearance at both ends of travel, the fixed upper teeth and the
+transition back to rest. Append `--stills` after the directory in the
+Godot command to sample four frames for inspection.

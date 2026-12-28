@@ -1,10 +1,11 @@
 # Model construction and provenance
 
-## Rigid heads
+## Articulated heads
 
 [Robot housings](../addons/btfaces/internal/housing.gd) and optics use
 procedural profiles and require no model file. The [skull compiler](../tools/model/skull.gd)
-sculpts a half skull and stores its surface, indices and ambient shading
+sculpts the cranium and mandible separately and stores each half surface,
+indices, ambient shading and the jaw pivot
 in `addons/btfaces/data/skull.res`. Its inputs are the dimensions and
 shapes in the script. Rebuild it in a disposable checkout with
 `godot --headless --script tools/model/skull.gd`. Review the 25 skulls

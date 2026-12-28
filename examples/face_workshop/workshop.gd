@@ -69,6 +69,7 @@ var styles: Dictionary[String, OptionButton] = {}
 var tabs: Array[Button] = []
 var pages: Array[ScrollContainer] = []
 var pose := preload("pose.gd").new()
+var motion := preload("motion_panel.gd").new()
 var gallery_button: Button
 var gallery_layer := Control.new()
 var gallery_hint: Label
@@ -236,6 +237,9 @@ func _stage(column: VBoxContainer) -> void:
 	gallery.mouse_filter = MOUSE_FILTER_IGNORE
 	gallery_layer.gui_input.connect(_pick)
 	gallery_layer.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	column.add_child(motion)
+	motion.setup(self)
+	motion.changed.connect(_example)
 	gallery_hint = _label(column, "Drag to orbit    /    Scroll to zoom", 14, MUTED)
 	gallery_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var views := _row(column)
@@ -389,10 +393,10 @@ func _rebuild() -> void:
 	_render()
 
 
-func _rigid_head(seed: Seedpath.Seed) -> MeshInstance3D:
+func _articulated_head(seed: Seedpath.Seed) -> BTFaces.Articulated:
 	if layout_menu.visible and robot_layout.selected > 0:
 		return faces.generate_robot(seed, BTFaces.RobotLayout.values()[robot_layout.selected])
-	return faces.generate_head(seed, head_type.get_selected_id())
+	return faces.generate_head(seed, head_type.get_selected_id()) as BTFaces.Articulated
 
 
 func _apply() -> void:
@@ -452,7 +456,7 @@ func _render() -> void:
 	dirty = false
 	var start := Time.get_ticks_usec()
 	if not _human():
-		var rigid := _rigid_head(person)
+		var rigid := _articulated_head(person)
 		if not rigid:
 			status.text = "Head generation failed."
 			return
@@ -460,6 +464,8 @@ func _render() -> void:
 		pose.bind_head(null)
 		studio.replace_head(rigid)
 		rigid.position = -studio.original.get_aabb().get_center()
+		motion.bind_head(rigid, head_type.get_selected_id() == BTFaces.HeadType.SKULL)
+		_example()
 		_geometry_info()
 		return
 	var level := detail.selected if studio.mode == 0 else 0
@@ -473,6 +479,7 @@ func _render() -> void:
 	for layer in layers:
 		head.set_layer(layer, layers[layer].button_pressed)
 	head.set_grooming(studio.mode == 0 and not uncovered.button_pressed)
+	motion.bind_head(null, false)
 	studio.replace_head(head)
 	var positions := faces.get_control_values(person, edits)
 	positions.merge(faces.get_traits(person, edits))
@@ -573,8 +580,8 @@ func _example() -> void:
 			var key: String = BTFaces.RobotLayout.keys()[robot_layout.selected]
 			snippet += "var head := faces.generate_robot(person, BTFaces.RobotLayout.%s)\n" % key
 		else:
-			snippet += "var head := faces.generate_head(person, BTFaces.HeadType.%s)\n" % type_key
-		code.text = snippet + "add_child(head)"
+			snippet += "var head := faces.generate_head(person, BTFaces.HeadType.%s) as BTFaces.Articulated\n" % type_key
+		code.text = snippet + motion.example() + "add_child(head)"
 		return
 	snippet += "var controls := BTFaces.Controls.new()\n"
 	for key in keys:
@@ -657,6 +664,7 @@ func _toggle_gallery() -> void:
 	var showing := not gallery_layer.visible
 	gallery_layer.visible = showing
 	studio.visible = not showing
+	motion.set_stage_visible(not showing)
 	gallery_button.text = "Return to head" if showing else "Reference gallery   ·   25"
 	gallery_hint.text = "Choose a reference head to inspect" if showing else "Drag to orbit    /    Scroll to zoom"
 	for field in slider_list + readouts + modes:
@@ -698,9 +706,9 @@ func _process(_delta: float) -> void:
 		var i := gallery.pivot.get_child_count()
 		if i < 25:
 			var p := Seedpath.create(WORLD).child("person", "port/%02d" % i)
-			var head := (
+			var head: MeshInstance3D = (
 				faces.generate_portrait(p, null, _estimated_level(gallery))
-				if _human() else _rigid_head(p)
+				if _human() else _articulated_head(p)
 			)
 			head.position.x = (2 - i % 5) * _height() * Studio.GALLERY_RATIO
 			head.position.y = (2 - floori(i / 5.0)) * _height()

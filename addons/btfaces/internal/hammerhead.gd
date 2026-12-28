@@ -19,10 +19,16 @@ func assemble() -> void:
 		var start := joint + Vector3.RIGHT * side * (half - 5)
 		bridge(start, end, frame)
 		var optics := choice("pod%d" % side, 4)
+		var suffix := "Left" if side < 0 else "Right"
+		var pan := hinge("Pod" + suffix, end, Vector3.UP, .31, Drive.YAW)
+		var converge := hinge("Range" + suffix, end, Vector3.UP, side * .16, Drive.FOCUS, pan)
+		hinge("Elevation" + suffix, end, Vector3.RIGHT, .26, Drive.PITCH, converge)
 		pod(end, size, housing, optics, sweep)
+		select_joint(0)
 	if choice("survey", 3):
 		var axis := Basis(Vector3.RIGHT, -.55)
 		var chin := Vector3(0, -35, 31)
+		hinge("Survey", chin, Vector3.RIGHT, -.35, Drive.FOCUS)
 		drum(chin, 18, 35, IRON, METAL, axis)
 		lens(chin - axis.z * 16, 14, lamp, axis)
 

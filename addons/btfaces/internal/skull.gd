@@ -1,9 +1,11 @@
 extends RefCounted
 ## Shape the paired bones and dental arches in millimetres around the eye line.
+const Motion := preload("articulation.gd")
 static var field: Resource
 var vertices := PackedVector3Array()
 var colors := PackedColorArray()
 var indices := PackedInt32Array()
+var joints := PackedInt32Array()
 var seed: Seedpath.Seed
 var bone: Color
 var breadth: float
@@ -57,10 +59,12 @@ func _build(identity: Seedpath.Seed) -> MeshInstance3D:
 	bite = _sample("bite")
 	asymmetry = _sample("asymmetry")
 	suture = _sample("suture")
+	var mandible: Resource = field.get_meta("mandible")
 	for side in [1, -1]:
-		_half(side)
-		_teeth(side, false)
+		_half(field, side, 0)
 		_teeth(side, true)
+		_half(mandible, side, 1)
+		_teeth(side, false)
 	var normals := PackedVector3Array()
 	normals.resize(vertices.size())
 	for i in range(0, indices.size(), 3):
@@ -82,6 +86,7 @@ func _build(identity: Seedpath.Seed) -> MeshInstance3D:
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_INDEX] = indices
 	arrays[Mesh.ARRAY_COLOR] = colors
+	Motion.bind_vertices(arrays, joints)
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.vertex_color_is_srgb = true
@@ -89,9 +94,13 @@ func _build(identity: Seedpath.Seed) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, material)
-	var head := MeshInstance3D.new()
-	head.mesh = mesh
+	var head := Motion.new()
 	head.name = "Skull"
+	var condyle: Vector3 = field.get_meta("condyle")
+	var hinge := (_shape(condyle, 1) + _shape(condyle, -1)) * .5
+	head.setup_jaw(hinge)
+	head.mesh = mesh
+	head.finish()
 	return head
 
 
@@ -135,14 +144,15 @@ func _sutures(p: Vector3, side: int) -> float:
 	return 1. - .20 * (1. - smoothstep(.1, 1.9, seam)) * smoothstep(0., 28., p.y)
 
 
-func _half(side: int):
-	var points: PackedVector3Array = field.get_meta("points")
-	var shading: PackedFloat32Array = field.get_meta("shade")
-	var triangles: PackedInt32Array = field.get_meta("triangles")
+func _half(part: Resource, side: int, joint: int):
+	var points: PackedVector3Array = part.get_meta("points")
+	var shading: PackedFloat32Array = part.get_meta("shade")
+	var triangles: PackedInt32Array = part.get_meta("triangles")
 	var start := vertices.size()
 	for i in points.size():
 		var p := points[i]
 		vertices.append(_shape(p, side))
+		joints.append(joint)
 		var shade := shading[i] * _sutures(p, side)
 		shade *= .988 + .012 * sin(37.7 * p.y + 53.63 * p.z + 17.91 * p.x * side)
 		colors.append(Color(bone.r * shade, bone.g * shade, bone.b * shade))
@@ -160,6 +170,7 @@ func _teeth(side: int, upper: bool):
 	const DEPTH := [.50, .97, 1., .72]
 	const HEIGHT := [14., 9., 4., .57]
 	const SHADE := [.45, .79, 1., .95]
+	var joint := 0 if upper else 1
 	var tooth := bone.lerp(Color("fff7e4"), .48)
 	for i in ANGLES.size():
 		var rng := seed.child("tooth", side, int(upper), i).random()
@@ -190,6 +201,7 @@ func _teeth(side: int, upper: bool):
 				var point := Vector3(x + basis.x * width - basis.y * thick, y + (h if upper else -h),
 						z + basis.y * width + basis.x * thick)
 				vertices.append(_shape(point, side))
+				joints.append(joint)
 				var shade: float = SHADE[row]
 				colors.append(Color(tooth.r * shade, tooth.g * shade, tooth.b * shade))
 				if row > 0:
@@ -201,6 +213,8 @@ func _teeth(side: int, upper: bool):
 		var h := wear + (-.2 if i == 2 else .12)
 		vertices.append(_shape(Vector3(x, y + (h if upper else -h), z), side))
 		vertices.append(_shape(Vector3(x, y + (15. if upper else -15.), z), side))
+		joints.append(joint)
+		joints.append(joint)
 		colors.append(tooth.darkened(.18))
 		colors.append(tooth.darkened(.58))
 		var crown := start + (HEIGHT.size() - 1) * STEPS

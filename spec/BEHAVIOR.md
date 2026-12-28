@@ -5,22 +5,26 @@ A person can come from any stable Seedpath hierarchy. The workshop uses
 or restore the same node with `Seedpath.from_hash(person.hex)`. Store edits
 separately. The identity hash does not include edits.
 
-## Rigid heads
+## Articulated heads
 
 The [head types](API.md#head-types) share an eye frame and use separate
 Seedpath children. The original `face` stream belongs to human portraits.
-A type change leaves the other two streams untouched. Rigid heads have
+A type change leaves the other two streams untouched. Skulls and robots have
 one detail level. Expression, grooming, automatic detail and the OBJ
 exporter apply to humans.
 
 The [skull compiler](../tools/model/skull.gd) combines
-solid and hollow shapes for a neutral half skull. Surface nets extract
+solid and hollow shapes separately for the cranium and mandible. Surface nets extract
 a mesh from the zero crossings at build time. The generator shares the neutral points
 and shading across calls. It mirrors the two sides, shapes the vault,
 orbits, nasal opening, cheekbones and jaw from the person's `skull`
 child, and varies the sutures and bone color. Each of the 32 teeth
 has its own stream by side, arch and position. The teeth follow the
-same deformation as their sockets. This is a visual model for games.
+same deformation as their sockets. Opening the jaw rotates the mandible
+and all 16 lower teeth together about the shaped condyles by up to 0.48
+radians. Beyond 28% opening, the joint glides up to 8 mm forward and
+3.5 mm down. The cranium and upper teeth stay fixed. This is a visual
+model for games.
 
 The [robot generator](../addons/btfaces/internal/robot.gd) samples
 `robot/layout` for the optics. Named siblings control case proportions,
@@ -28,8 +32,23 @@ paint, lights, trim, aerials and cooling. The layout determines the
 mounting clearances. A cluster fits two to four smaller lenses beside
 the main barrel. A scanner places a row of cells around a bright point.
 A dome encloses one or two lenses and a support frame under a tinted
-cover. Parts with the same finish share an indexed surface. All assemblies
-are static.
+cover. Parts with the same finish share an indexed surface. Each vertex
+follows one bone. The [controller](API.md#head-motion) composes rotations
+and translations around the original part pivots. It leaves the root
+transform and the rest mesh intact.
+
+| Layout | Response |
+| --- | --- |
+| Cyclops | Aim pans and tilts the eye. Focus advances the sleeve and turns the bezel. |
+| Cluster | The primary eye aims and extends. Focus indexes the smaller lenses by one station. |
+| Scanner | Horizontal aim sweeps the illuminated carriage across the rail. |
+| Binocular | Both lenses aim together. Focus extends and converges the barrels. |
+| Dome | The inner turret turns and elevates under the stationary canopy. |
+| Hammerhead | The pods steer and converge. Focus lowers the optional survey lens. |
+| Gyroscope | Nested hoops turn about their bearing pins and carry the rotor with them. |
+| Periscope | Cameras pan and tilt. Focus extends telescopes or swings elbows where fitted. |
+| Resonator | Horns steer at their throats. Signal level moves the diaphragms inside them. |
+| Sentinel | The optical tier turns against the optional rangefinder. Focus moves the beacon and sunshade when fitted. |
 
 Generated selection samples all ten layouts. Growing this set can change
 which layout a given person gets. Specify the layout to keep the family

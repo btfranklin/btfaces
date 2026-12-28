@@ -43,7 +43,8 @@ identity and edits into a game. For humans, **Export OBJ** saves geometry and li
 ### Skulls
 
 Compare the vault, cheekbones, eye sockets and lower jaw. Each skull has
-two dental arches with 32 individually shaped teeth.
+two dental arches with 32 individually shaped teeth. Use **Jaw opening**
+to move the mandible and lower teeth together.
 
 ![The workshop gallery with 25 generated skulls](docs/images/skulls.jpg)
 
@@ -57,6 +58,10 @@ rangefinder, gimbals, camera stalks, acoustic horns or instrument decks.
 Choose **Generated** to mix all ten layouts. Pick one layout to apply it
 to the whole gallery or [render five comparison sheets](docs/comparisons.md#robot-heads).
 **Clay** and **Wireframe** reveal the assembly under the glass dome.
+
+On either a skull or a robot, press **Play** or drag the time slider
+to inspect a six-second loop. **Reset motion** returns to rest. Use the
+[motion API](spec/API.md#head-motion) to control a head directly in a game.
 
 ![The workshop gallery with 25 generated robot heads](docs/images/robots.jpg)
 
@@ -77,9 +82,10 @@ extends Node3D
 func _ready() -> void:
     var faces := BTFaces.new()
     var person := Seedpath.create(2857927792).child("person", "captain")
-    var head := faces.generate_head(person, BTFaces.HeadType.ROBOT)
+    var head := faces.generate_robot(person)
     if head:
         add_child(head)
+        head.play()
 ```
 
 The origin is halfway between the eyes. A camera at (0, 0, -0.6) looking at
@@ -97,7 +103,7 @@ var mesh := faces.generate_mesh(person, controls)
 
 ## How it works
 
-The [skull and robot generators](spec/BEHAVIOR.md#rigid-heads) construct their own meshes.
+The [skull and robot generators](spec/BEHAVIOR.md#articulated-heads) construct their own meshes.
 The human generator starts with the MIT-licensed ICT Face Model Light. A mathematical
 decomposition separates 15 measured changes from 20 smaller variations. A
 broad change such as face width influences the narrower choices that follow.

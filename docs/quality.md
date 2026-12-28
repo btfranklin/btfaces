@@ -19,7 +19,9 @@ landmark edits, topology and OBJ notices, and exercises workshop controls.
 The [head checks](../tests/heads.gd) evaluate 25 identities as skulls,
 automatically selected robots and each explicit robot layout. They check
 distinct shapes, seed replay, mesh bounds, triangle areas, normals and
-material ownership. The exported consumer also generates every layout.
+material ownership. They also check rigid triangle bindings, joint travel,
+repeatable seeks and the return to rest. The exported consumer includes
+the posed joints and skin weights of every layout in its signature.
 The suite packages just the add-on and installs the ZIP with Seedpath in a minimal
 project. The signature covers vertex positions, indices, reference coordinates and skin
 parameters and the portrait attachments. It must match before and after PCK export. Godot

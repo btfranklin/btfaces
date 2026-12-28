@@ -17,7 +17,7 @@ var depth: float
 var corner: float
 
 
-static func build(person: Seedpath.Seed, layout: Layout) -> MeshInstance3D:
+static func build(person: Seedpath.Seed, layout: Layout) -> Motion:
 	if layout == Layout.GENERATED:
 		layout = person.child("robot", "layout").random().below(Layout.size() - 1) as Layout
 	var parts = ASSEMBLIES[layout].new() if ASSEMBLIES.has(layout) else new()
@@ -26,9 +26,10 @@ static func build(person: Seedpath.Seed, layout: Layout) -> MeshInstance3D:
 		parts.assemble()
 	else:
 		parts.assemble_case(layout)
-	var result := MeshInstance3D.new()
+	var result: Motion = parts.head
 	result.name = "Robot"
 	result.mesh = parts.mesh()
+	result.finish()
 	result.mesh.resource_name = Layout.find_key(layout).to_pascal_case()
 	return result
 
@@ -53,7 +54,7 @@ func assemble_case(layout: Layout) -> void:
 		chassis()
 		match layout:
 			Layout.CYCLOPS:
-				lens(Vector3(0, 0, 2), height * .425, lamp)
+				objective("Eye", Vector3(0, 0, 2), height * .425)
 			Layout.CLUSTER:
 				cluster()
 			Layout.SCANNER:
@@ -61,7 +62,7 @@ func assemble_case(layout: Layout) -> void:
 			Layout.BINOCULAR:
 				var r := minf(height*.38, width*.229)
 				for side in [-1, 1]:
-					lens(Vector3(side*width*.234, 0, 1), r, lamp)
+					objective("Left" if side < 0 else "Right", Vector3(side*width*.234, 0, 1), r, side)
 		receivers()
 
 
@@ -126,11 +127,27 @@ func receivers():
 		drum(tip+Vector3.UP*6, 4, 6, lamp, LIGHT, UP)
 
 
+# The fixed socket overlaps a sliding sleeve. The optics sit on a two-axis
+# bearing inside it. Binocular focus also toes both barrels inward.
+func objective(label: String, center: Vector3, r: float, side := 0):
+	drum(center, r * 1.03, 18, SEAL)
+	var sleeve := slide(label + "Focus", Vector3.FORWARD * r * .18, Drive.FOCUS)
+	drum(center, r * .94, 21, trim)
+	var pan := hinge(label + "Pan", center, Vector3.UP, .31, Drive.YAW, sleeve)
+	if side:
+		pan = hinge(label + "Convergence", center, Vector3.UP, side * .105, Drive.FOCUS, pan)
+	var tilt := hinge(label + "Tilt", center, Vector3.RIGHT, .23, Drive.PITCH, pan)
+	if not side:
+		hinge(label + "Bezel", center, Vector3.BACK, .92, Drive.FOCUS, tilt)
+	lens(center, r, lamp)
+	select_joint(0)
+
+
 func cluster():
 	var side := 1 if choice("handedness", 2) else -1
 	var span := width - 22
 	var major := minf(span*.273, (height-16)*.46)
-	lens(Vector3(-side*span*.198, 0, 1), major, lamp)
+	objective("Primary", Vector3(-side*span*.198, 0, 1), major)
 	var origin := Vector3(side * span*.284, 0, -1)
 	var count := 2 + choice("rangefinders", 3)
 	var secondary := Color("ff6240") if lamp.r < .85 else Color("68eaff")
@@ -146,10 +163,14 @@ func cluster():
 		spacing = 1.51
 	var radius := minf(span*.091, height*.139) if count != 2 else minf(height*.18, span*.16)
 	var distance := radius * spacing
+	# A carrier rotates the colored rangefinder into the measuring position.
+	hinge("Rangefinder", origin, Vector3.BACK, side * TAU/count, Drive.FOCUS)
+	drum(origin, distance + radius, 10, IRON)
 	for i in count:
 		var angle := TAU*i/count + phase
 		var delta := Vector3(cos(angle)*side, sin(angle), 0)
 		lens(origin + delta * distance, radius, secondary if i == 0 else lamp)
+	select_joint(0)
 
 
 func scanner():
@@ -159,14 +180,21 @@ func scanner():
 	plate(Vector3(0, 3, -11), Vector3(width_bar-5, band+12, 7), 9, BLACK)
 	plate(Vector3(0, 3, -15), Vector3(width_bar-11, band, 4), 8, lamp.darkened(.82), LIGHT)
 	var count := 23 + 2*choice("pixels", 7)
-	var active := choice("hotspot", count-6)+3
+	var offset := choice("hotspot", 5) - 2
 	var step := (width_bar-21)/count
 	for j in count:
-		var glow := exp(-pow((j-active)*.34, 2))
-		var tint := lamp * (.48+.52*glow)
+		var tint := lamp * .33
 		var x := (j-.5*(count-1))*step
-		plate(Vector3(x, 3, -17), Vector3(step*.8, (band-6)*(.66+.34*glow), 2), 1, tint, LIGHT)
+		plate(Vector3(x, 3, -17), Vector3(step*.8, (band-6)*.66, 2), 1, tint, LIGHT)
 	plate(Vector3(0, 3, -18), Vector3(width_bar-23, 1.8, 1), .6, lamp, LIGHT)
+	# The illuminated read head rides a rail just in front of the cells.
+	slide("Sweep", Vector3.LEFT * (width_bar*.5 - 12 - step * (2.5 + absf(offset))), Drive.YAW)
+	for i in range(-2, 3):
+		var glow := exp(-i*i*.46)
+		var pos := Vector3((i + offset)*step, 3, -19.4)
+		plate(pos, Vector3(step*.92, (band-3)*(.58+.42*glow), 1.5), .6,
+				lamp.lerp(Color.WHITE, .9*glow) * (.42+.58*glow), LIGHT)
+	select_joint(0)
 	for j in 9:
 		plate(Vector3(7*(j-4), -height*.323, -6), Vector3(3, 9, 3), 1, IRON, METAL)
 
@@ -188,20 +216,23 @@ func dome():
 	for i in 5:
 		drum(c+Vector3.UP*(45+7*i), 14-i*1.6, 4, lamp if i%2 else trim, LIGHT if i%2 else METAL, UP)
 	for side in [-1, 1]:
-		var p := c + Vector3(side*r*.61, 0, 5)
+		var p := c + Vector3(side*r*.61, 0, 20)
 		drum(p, 12, 60, STEEL, METAL, UP)
 		for j in banks:
 			var level := lerpf(-17., 26., float(j)/(banks-1))
 			drum(p+Vector3.UP*level, 13, 4, lamp, LIGHT, UP)
 		rod(p+Vector3.UP*28, c+Vector3.UP*18, 4, trim)
-	# A horizontal bearing links the barrel to the central post.
+	# Turn the carriage on the central post inside the stationary canopy.
+	var bearing := hinge("Turret", c, Vector3.UP, .55 if not twin else .34, Drive.YAW)
+	hinge("Trunnion", Vector3(0, 13, 33), Vector3.RIGHT, .23, Drive.PITCH, bearing)
 	if not twin:
-		drum(Vector3(0, 6, 37), 20, 24, IRON)
-		lens(Vector3(0, 6, 30), 28 + choice("aperture", 6), lamp)
+		drum(Vector3(0, 13, 37), 20, 24, IRON)
+		lens(Vector3(0, 13, 30), 26 + choice("aperture", 5), lamp)
 	else:
-		plate(c+Vector3(0, 5, -20), Vector3(98, 51, 32), 18, enamel)
+		plate(c+Vector3(0, 13, -20), Vector3(98, 51, 32), 18, enamel)
 		for i in [-1, 1]:
-			lens(Vector3(24*i, 5, 25), 23, lamp)
+			lens(Vector3(24*i, 13, 25), 23, lamp)
+	select_joint(0)
 	var profile: Array[Vector3] = []
 	for k in 19:
 		var angle := k * PI/38.

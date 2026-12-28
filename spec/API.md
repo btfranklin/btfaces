@@ -10,14 +10,14 @@ main thread. The shared model initializes on first use.
 
 `generate_head(person, type)` accepts `BTFaces.HeadType.HUMAN` (default),
 `SKULL` or `ROBOT`. The human option calls `generate_portrait(person)`.
-The two [rigid types](BEHAVIOR.md#rigid-heads) return independent
-`MeshInstance3D` nodes. Each has an indexed ArrayMesh with vertex colors.
+The two [articulated types](BEHAVIOR.md#articulated-heads) return independent
+`BTFaces.Articulated` nodes derived from `MeshInstance3D`. Each has an indexed ArrayMesh with vertex colors.
 
 `generate_robot(person, layout)` defaults to `BTFaces.RobotLayout.GENERATED`,
 the same choice as `generate_head(person, BTFaces.HeadType.ROBOT)`.
 Specify `CYCLOPS`, `CLUSTER`, `SCANNER`, `BINOCULAR`, `DOME`, `HAMMERHEAD`,
 `GYROSCOPE`, `PERISCOPE`, `RESONATOR` or `SENTINEL` for a particular
-[assembly](BEHAVIOR.md#rigid-heads). The robot surfaces are `Enamel`, `Alloy`, `Optics`
+[assembly](BEHAVIOR.md#articulated-heads). The robot surfaces are `Enamel`, `Alloy`, `Optics`
 and, for a dome, `Canopy`. Both calls return null for a missing identity
 or an invalid enumeration value.
 
@@ -27,6 +27,34 @@ unparented node to a body or add it directly to your scene. Free the
 node if you do neither. The generators have independent Seedpath streams.
 A skull shares the person's identity but does not reconstruct the bones
 of that person's human portrait.
+
+## Head motion
+
+The [motion controller](../addons/btfaces/internal/articulation.gd) starts
+paused at rest. Call `generate_robot` for a typed robot or cast the result
+of `generate_head` to `BTFaces.Articulated` for a skull or robot. The
+head owns its skeleton and skin. The indexed mesh contains rest positions.
+
+| Call | Effect |
+| --- | --- |
+| `play()` | Advance the six-second demonstration while visible in the scene tree. |
+| `pause()` | Stop advancing and keep the current pose. |
+| `sample_at(seconds)` | Seek to a nonnegative time modulo `PERIOD` without changing playback. |
+| `reset_pose()` | Pause at time zero with all joints at rest. |
+| `set_jaw(opening)` | Set a skull's opening from 0 (closed) to 1 (fully open). |
+| `set_controls(aim, focus, signal_level)` | Aim a robot with a Vector2 and optionally set focus and diaphragm travel. |
+
+Read `playing`, `time_seconds` and `jaw_open` to inspect the state. Manual
+controls change the current pose without changing time. Pause first to
+hold that pose. Sampling and manual calls return false for nonfinite or
+out-of-range inputs or a control on the wrong head type. The pose stays
+unchanged on failure.
+
+Each component of aim ranges from −1 to 1. Positive horizontal aim turns
+toward local −X and positive vertical aim toward +Y. Focus and signal
+range from 0 to 1 and default to zero. The [mechanisms](BEHAVIOR.md#articulated-heads)
+determine the response. Attach the head normally and use the same controls
+while the parent moves.
 
 ## Human head API
 

@@ -15,25 +15,50 @@ func assemble() -> void:
 	var turn := deg_to_rad(39 + choice("crossing", 55))
 	if choice("hand", 2):
 		turn = -turn
+	var planes: Array[Basis] = []
+	var axles: Array[Vector3] = []
 	var previous := Vector3.BACK
+	for i in count:
+		# The outer hoop sits on the cradle's horizontal axle. The other
+		# axles lie in the planes of both of their connected parts.
+		var tilt := pitch if i == count - 1 else deg_to_rad(25 + choice("tilt%d" % i, 25))
+		var axes := Basis(Vector3.BACK, (count - i - 1) * turn) * Basis(Vector3.RIGHT, tilt)
+		planes.append(axes)
+		axles.append(previous.cross(axes.z).normalized())
+		previous = axes.z
+
+	# Define the joints from the cradle inward so each bearing carries the
+	# full assembly inside it. The geometry below still builds outward.
+	var rings: Array[int] = []
+	rings.resize(count)
+	var parent := 0
+	for i in range(count - 1, -1, -1):
+		var axis := Vector3.RIGHT if i == count - 1 else axles[i + 1]
+		rings[i] = _gimbal("Gimbal%d" % (count - i), axis, 16. if i == count - 1 else 12., parent)
+		parent = rings[i]
+	var core := _gimbal("Rotor", axles[0], 17., rings[0])
 	var radius := _core(rotor)
-	# Fit the entire stack between the two carrier bearings.
+	# Concentric rings keep a full spherical clearance around the rotor
+	# and the beveled edges of the next hoop throughout hinge travel.
 	gap = minf(gap, (122. - radius) / count - gauge)
 	for i in count:
-		# Roll each successive plane back toward the horizontal carrier pins.
 		var outer := i == count - 1
-		var tilt := pitch if outer else deg_to_rad(25 + choice("tilt%d" % i, 25))
-		var axes := Basis(Vector3.BACK, (count - i - 1) * turn) * Basis(Vector3.RIGHT, tilt)
-		var axle := previous.cross(axes.z).normalized()
 		var inner := radius + gap
-		_bearings(axle, rotor * .78 if i == 0 else radius - 1., inner, gauge)
+		_bearings(axles[i], rotor * .78 if i == 0 else radius - 1., inner, gauge,
+				core if i == 0 else rings[i - 1], rings[i])
 		radius = inner + gauge
 		var color := enamel if outer else (trim if i % 2 == 0 else IRON)
-		_race(axes, radius, gauge, span, color, PAINT if outer else METAL)
+		_race(planes[i], radius, gauge, span, color, PAINT if outer else METAL)
 		if outer:
-			_register(axes, radius, gauge, span)
-		previous = axes.z
+			_register(planes[i], radius, gauge, span)
+	select_joint(0)
 	_cradle(radius)
+
+
+func _gimbal(label: String, axis: Vector3, degrees: float, parent: int) -> int:
+	if absf(axis.x) > absf(axis.y):
+		return hinge(label, HUB, axis * signf(axis.x), deg_to_rad(degrees), Drive.PITCH, parent)
+	return hinge(label, HUB, axis * signf(axis.y), deg_to_rad(degrees), Drive.YAW, parent)
 
 
 func _core(r: float) -> float:
@@ -62,12 +87,14 @@ func _core(r: float) -> float:
 	return maxf(r * 1.2, Vector2(aperture, front + 11. + aperture * .4).length())
 
 
-func _bearings(axis: Vector3, start: float, end: float, gauge: float):
+func _bearings(axis: Vector3, start: float, end: float, gauge: float, axle: int, ring: int):
 	for sign_x: float in [-1., 1.]:
 		var pin := axis * sign_x
 		var foot := HUB + pin * start
 		var seat := HUB + pin * end
+		select_joint(axle)
 		rod(foot, seat + pin * 2., 3.6, STEEL)
+		select_joint(ring)
 		rod(seat - pin * 4., seat + pin * 2., gauge + 1., SEAL)
 		rod(seat - pin * 4.5, seat - pin * 2., gauge + 1.5, trim)
 

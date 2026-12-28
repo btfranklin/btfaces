@@ -4,6 +4,7 @@ extends RefCounted
 ## The nose points toward -Z. The origin is midway between the eyes.
 
 enum HeadType { HUMAN, SKULL, ROBOT }
+const Articulated := preload("internal/articulation.gd")
 const Skull := preload("internal/skull.gd")
 const Robot := preload("internal/robot.gd")
 const RobotLayout := Robot.Layout
@@ -124,7 +125,7 @@ func generate_head(person: Seedpath.Seed, type := HeadType.HUMAN) -> MeshInstanc
 
 
 ## Fix the optical layout while allowing the seed to choose the other parts.
-func generate_robot(person: Seedpath.Seed, layout := RobotLayout.GENERATED) -> MeshInstance3D:
+func generate_robot(person: Seedpath.Seed, layout := RobotLayout.GENERATED) -> Articulated:
 	if person == null or not RobotLayout.values().has(layout):
 		return null
 	return Robot.build(person, layout)

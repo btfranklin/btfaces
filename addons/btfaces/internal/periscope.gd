@@ -31,13 +31,36 @@ func assemble() -> void:
 		var yaw := channel.child("pan").random().random() * .55 - .275
 		var tilt := channel.child("tilt").random().random() * .39 - .16
 		var axes := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, tilt)
-		var pivot := eye + axes.z * (size + 17.)
-		_stalk(foot, pivot, side, boom)
+		var pivot := eye + axes.z * (2. * size + 5.)
+		select_joint(0)
+		var travel := channel.child("focus_travel").random().random()
+		var stalk := _stalk(foot, pivot - Vector3.UP * 14., side, boom, i + 1, travel)
+		var pan := hinge("Pan%d" % (i + 1), pivot, Vector3.UP,
+				deg_to_rad(14. + channel.child("pan_travel").random().below(5)), Drive.YAW, stalk)
+		_gimbal(pivot, axes, size)
+		hinge("Tilt%d" % (i + 1), pivot, axes.x,
+				deg_to_rad(19. + channel.child("tilt_travel").random().below(8)), Drive.PITCH, pan)
+		# The camera pivots on a cross pin concentric with the yoke ears.
+		drum(pivot, 6, size * 1.2 + 5., STEEL, METAL, axes * SIDE)
+		rod(pivot, pivot - axes.z * (size * .5 + 10.), 8, IRON)
 		# A secondary camera can serve a different purpose than the main pair.
 		var mode := camera
 		if count > 1 and i == count - 1 and choice("mixed", 2):
 			mode = (camera + 1) % Camera.size()
 		_camera(eye, axes, size, mode)
+	select_joint(0)
+
+
+func _gimbal(pivot: Vector3, axes: Basis, size: float):
+	# The yaw shaft enters the stationary cable socket. The fork above it
+	# carries pitch bearings on the sides, clear of the turning barrel.
+	drum(pivot - Vector3.UP * 15., 8, 15, STEEL, METAL, UP)
+	var root := pivot - Vector3.UP * 10. + axes.z * 3.
+	for side: float in [-1., 1.]:
+		var ear := pivot + axes.x * side * (size * .6 + 3.)
+		rod(root, ear, 4.7, IRON)
+		drum(ear, 9, 7, IRON, METAL, axes * SIDE)
+		drum(ear + axes.x * side * 4., 6, 3, trim, METAL, axes * SIDE)
 
 
 func _base(span: float):
@@ -64,46 +87,64 @@ func _base(span: float):
 		drum(axle + Vector3.RIGHT * side * 10, 6, 4, IRON, METAL, SIDE, 2)
 
 
-func _stalk(foot: Vector3, pivot: Vector3, side: float, boom: int):
+func _stalk(foot: Vector3, pivot: Vector3, side: float, boom: int, index: int, travel: float) -> int:
 	drum(foot, 14, 11, trim, METAL, UP, 5)
 	drum(foot + Vector3.UP * 6, 12, 7, SEAL, METAL, UP, 5)
 	var bend := Vector3(side * 21, 0, 15)
+	var joint := 0
+	var cable_end := pivot
 	match boom:
 		Boom.TELESCOPIC:
-			rod(foot, pivot, 7, STEEL)
 			rod(foot, foot.lerp(pivot, .54), 10, enamel, PAINT)
 			rod(foot.lerp(pivot, .43), foot.lerp(pivot, .54), 11, IRON)
 			rod(foot.lerp(pivot, .48), foot.lerp(pivot, .51), 11.4, trim)
+			# Leave the shaft engaged at full extension. The fixed service
+			# loop enters the gland and feeds an internal coiled lead.
+			cable_end = foot.lerp(pivot, .49)
+			var stroke := minf(26., foot.distance_to(pivot) * lerpf(.18, .25, travel))
+			joint = slide("Extension%d" % index, foot.direction_to(pivot) * stroke, Drive.FOCUS)
+			rod(foot.lerp(pivot, .24), pivot, 7, STEEL)
 		Boom.ELBOW:
-			var joint := foot.lerp(pivot, .53) + bend
-			rod(foot, joint, 9, IRON)
-			rod(foot.lerp(joint, .22), foot.lerp(joint, .76), 10, enamel, PAINT)
-			for i in [-1, 1]:
-				var shift := Vector3(5*i, 0, 0)
-				rod(joint + shift, pivot + shift, 4, STEEL)
-			drum(joint, 13, 17, IRON, METAL, Basis.IDENTITY, 5)
-			drum(joint + Vector3.FORWARD * 9, 10, 4, trim, METAL, Basis.IDENTITY, 5)
-			drum(joint + Vector3.FORWARD * 12, 5, 3, SEAL, METAL, Basis.IDENTITY, 2)
+			var elbow := foot.lerp(pivot, .53) + bend
+			rod(foot, elbow, 9, IRON)
+			rod(foot.lerp(elbow, .22), foot.lerp(elbow, .76), 10, enamel, PAINT)
+			drum(elbow, 13, 17, IRON, METAL, Basis.IDENTITY, 5)
+			drum(elbow + Vector3.FORWARD * 9, 10, 4, trim, METAL, Basis.IDENTITY, 5)
+			drum(elbow + Vector3.FORWARD * 12, 5, 3, SEAL, METAL, Basis.IDENTITY, 2)
+			cable_end = elbow + Vector3.BACK * 6.
+			joint = hinge("Elbow%d" % index, elbow, Vector3.FORWARD * side,
+					deg_to_rad(lerpf(8., 12., travel)), Drive.FOCUS)
+			for sign_x in [-1, 1]:
+				var shift := Vector3(5 * sign_x, 0, 0)
+				rod(elbow + shift, pivot + shift, 4, STEEL)
+			# Both cable segments meet inside the elbow's hollow axle.
+			_hose(cable_end, cable_end + Vector3.BACK * 18., pivot + Vector3.BACK * 20.,
+					pivot, 2.9, SEAL, METAL)
 		Boom.GOOSENECK:
 			var upper := pivot - Vector3.UP * 34 + bend
 			_hose(foot, foot + Vector3.UP * 46 - bend * .35, upper, pivot, 8, enamel, PAINT)
 			rod(foot, foot + Vector3.UP * 14, 11, STEEL)
-	drum(pivot, 12, 27, IRON, METAL, SIDE, 5)
-	# Leave a service loop outside the moving linkage.
+	drum(pivot, 12, 16, IRON, METAL, UP, 5)
+	drum(pivot + Vector3.UP * 6., 10, 5, trim, METAL, UP, 5)
+	select_joint(0)
 	var socket := foot + Vector3(side * 12, -6, 10)
-	var slack := Vector3(side * 37, 0, 23)
-	_hose(socket, socket + slack, pivot + slack + Vector3.DOWN * 21, pivot, 2.9, SEAL, METAL)
+	var slack := Vector3(side * 37, 0, 23) if boom == Boom.GOOSENECK else Vector3(side * 18, 0, 20)
+	_hose(socket, socket + slack, cable_end + slack + Vector3.DOWN * 21, cable_end, 2.9, SEAL, METAL)
+	return joint
 
 
 # Sweep a continuous cable along a cubic centerline.
 func _hose(a: Vector3, b: Vector3, c: Vector3, d: Vector3, r: float, hue: Color, finish: int):
 	const SIDES := 10
 	var batch: Batch = surfaces[finish]
+	var tangent := a.direction_to(b)
+	var reference := Vector3.UP if absf(tangent.z) > .98 else Vector3.BACK
+	var u := tangent.cross(reference).normalized()
 	for i in 17:
 		var t := i / 16.
 		var center := a.bezier_interpolate(b, c, d, t)
 		var axis := a.bezier_derivative(b, c, d, t).normalized()
-		var u := axis.cross(Vector3.BACK).normalized()
+		u = (u - axis * axis.dot(u)).normalized()
 		var v := axis.cross(u)
 		var start := batch.points.size()
 		for j in SIDES:

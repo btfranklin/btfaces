@@ -7,6 +7,7 @@ var petals: int
 var flare: float
 var dish: bool
 var grille: bool
+var horns := 0
 
 
 func assemble() -> void:
@@ -88,21 +89,31 @@ func _receiver(p: Vector3, direction: Vector3, radius: float):
 	rod(Vector3(p.x * .65, -9, 65), p, throat * .91, BRONZE)
 	drum(p, throat + 5, 23, SEAL, METAL, axis)
 	drum(p, throat + 6, 8, brass, METAL, axis)
+	horns += 1
+	# Sweep each collector on its throat bearing, preserving the splay
+	# between adjacent bells. A short throw drives its recessed diaphragm.
+	var aim := hinge("Bell%d" % horns, p, Vector3.UP, .22, Drive.YAW)
+	var lift := hinge("Throat%d" % horns, p, Vector3.RIGHT, .21, Drive.PITCH, aim)
 	var start := p - axis.z * 7
 	_bell(start, axis, throat, radius, length)
 	# The membrane sits part way up the flare. Its size follows the bore.
 	var t := .49 if dish else .31
 	var center := start - axis.z * length * t
 	var r := _radius(throat, radius, t)
+	slide("Diaphragm%d" % horns, -axis.z * r * .22, Drive.SIGNAL, lift)
 	drum(center, r + 1, 5, BLACK, PAINT, axis, 6)
 	drum(center - axis.z * 2, r * .80, 3, brass, METAL, axis, 6)
 	drum(center - axis.z * 3, r * .68, 3, IRON, PAINT, axis, 6)
 	drum(center - axis.z * 4, r * .44, 3, lamp, LIGHT, axis, 6)
 	drum(center - axis.z * 5, r * .31, 4, SEAL, METAL, axis, 6)
+	select_joint(lift)
 	if grille:
+		var grille_depth := 11 + r * .22
+		var reach := _radius(throat, radius, t + grille_depth / length)
 		for i in [-3, -1, 1, 3]:
-			var size := Vector3(r * .13, r * (1.82 if absi(i) == 1 else 1.45), 8)
-			plate(center - axis.z * 6 + axis.x * (i * r * .195), size, .7, BRONZE, METAL, axis)
+			var size := Vector3(r * .13, reach * 2., 4)
+			plate(center - axis.z * grille_depth + axis.x * (i * r * .195), size, .7, BRONZE, METAL, axis)
+	select_joint(0)
 
 
 func _radius(throat: float, lip: float, t: float) -> float:

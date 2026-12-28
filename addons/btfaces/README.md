@@ -21,8 +21,8 @@ add_child(head)
 | HeadType | Result |
 | --- | --- |
 | `HUMAN` (default) | An animated portrait at full detail, initially at rest |
-| `SKULL` | A rigid skull with a shaped cranium, facial bones, jaw and teeth |
-| `ROBOT` | A rigid mechanical head with optics and a matching case |
+| `SKULL` | A skull with a hinged, sliding mandible and two dental arches |
+| `ROBOT` | A mechanical head with articulated optics and a matching case |
 
 To choose the optics while keeping the identity, use
 `faces.generate_robot(person, BTFaces.RobotLayout.CLUSTER)`.
@@ -30,14 +30,38 @@ The choices are `GENERATED` (seeded), `CYCLOPS`, `CLUSTER`, `SCANNER`,
 `BINOCULAR`, `DOME`, `HAMMERHEAD`, `GYROSCOPE`, `PERISCOPE`, `RESONATOR`
 and `SENTINEL`. Pick an explicit layout to keep the same family when the
 pool grows. The identity still determines the parts, dimensions and
-finishes. All robot assemblies are rigid. A null person or invalid choice
+finishes. A null person or invalid choice
 returns null.
 
 To mount a head on a [BTBodies](https://github.com/btfranklin/btbodies)
 body, call `body.attach_head(head)` instead of adding it to the tree.
 Use `body.rig.identity` as the person. BTBodies supplies the neck and
-poses rigid heads. Human portraits fit their own neck to the body.
+positions the skull or robot. Human portraits fit their own neck to the body.
 BTFaces works on its own with Seedpath.
+
+## Head motion
+
+Skulls and robots are `BTFaces.Articulated` mesh instances. They start
+paused. Call `play()` to loop the demonstration, `pause()` to hold a pose,
+`sample_at(seconds)` to seek or `reset_pose()` to stop and return to rest.
+The loop takes six seconds. Pause before setting a manual pose.
+
+```gdscript
+var skull := faces.generate_head(person, BTFaces.HeadType.SKULL) as BTFaces.Articulated
+add_child(skull)
+skull.set_jaw(0.65)
+
+var robot := faces.generate_robot(person, BTFaces.RobotLayout.PERISCOPE)
+add_child(robot)
+robot.position.x = 0.4
+robot.set_controls(Vector2(0.5, -0.25), 0.8)
+```
+
+Jaw opening, focus and signal level each range from 0 to 1. The two aim
+components range from −1 to 1. Positive values turn toward −X and +Y
+in the head's local frame. `set_controls(aim, focus, signal_level)` uses
+zero for omitted focus and signal. Layouts use only the inputs their
+mechanisms support. Signal level drives the Resonator diaphragms.
 
 ## Human portraits
 

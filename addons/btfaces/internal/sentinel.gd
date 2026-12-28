@@ -36,11 +36,14 @@ func assemble() -> void:
 			Deck.OPTICAL:
 				camera(p, r, tall, frame)
 			Deck.BEACON:
+				hinge("Beacon", p, Vector3.UP, PI, Drive.FOCUS)
 				beacon(p, r, tall, frame)
 			Deck.RADIO:
 				receiver(p, r, tall)
 			Deck.RANGE:
+				hinge("Rangefinder", p, Vector3.UP, -1.4, Drive.YAW)
 				rangefinder(p, r, tall, frame)
+		select_joint(0)
 		y += tall
 		drum(CENTER + Vector3.UP * (y+2.), r*.73, 7, SEAL, METAL, UP)
 		drum(CENTER + Vector3.UP * (y+2.), r*.77, 2, trim, METAL, UP)
@@ -77,6 +80,7 @@ func vent(p: Vector3, r: float, h: float, frame: Basis):
 
 
 func camera(p: Vector3, r: float, h: float, frame: Basis):
+	var bearing := hinge("Optical", p, Vector3.UP, .75, Drive.YAW)
 	section(p, frame, r, h, IRON, METAL)
 	var mount := p - frame.z * (apothem(r)-5.)
 	var count := 1 + choice("eyes", 3)
@@ -87,7 +91,9 @@ func camera(p: Vector3, r: float, h: float, frame: Basis):
 		lens(pos, size, lamp, frame)
 	if choice("shutter", 2):
 		var shade := mount + frame.y * (h*.5-2.)
+		slide("Shutter", -frame.z * 19., Drive.FOCUS, bearing)
 		plate(shade, Vector3(1.74*r, 6, 63), 2, trim, METAL, frame)
+		select_joint(bearing)
 	for side: int in [-1, 1]:
 		var offset := frame.x * side
 		var journal := p + offset * (r-4)
