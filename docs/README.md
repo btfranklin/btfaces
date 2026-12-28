@@ -7,6 +7,7 @@
 - [Anatomical controls](controls.md)
 - [Architecture and performance](architecture.md)
 - [Model sources and reconstruction](model.md)
+- [Render and measure the reference cast](comparisons.md)
 - [Quality checks and release procedure](quality.md)
 - [Godot Asset Store listing and installation](store.md)
 - [Future work](future.md)

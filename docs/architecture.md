@@ -14,6 +14,9 @@ triangle fan with reversed winding for Godot. The builder sums face normals
 weighted by area and normalizes the result. Reference-space skin colors and
 eye coordinates follow the deformed geometry.
 
+The [comparison tool](comparisons.md) evaluates both the 25 reference
+identities and a separate 100-person sample after removing scale and pose.
+
 The [workshop](../examples/face_workshop/main.tscn) lives outside the add-on.
 It creates a wireframe inspection mesh on demand and builds the gallery one
 head per frame. The shaded preview uses the materials shipped to consumers.

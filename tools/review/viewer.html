@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BTFaces · Portrait review</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme:dark; --ink:#f1f4f8; --sub:#a2b2c7; --mint:#7edec2; --line:#303e52; }
+* { box-sizing:border-box }
+body { margin:0; background:#0e151f; color:var(--ink); font:15px/1.55 system-ui,sans-serif }
+main { max-width:1840px; margin:auto; padding:20px clamp(12px,3vw,50px) }
+header,nav,section,footer { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+header { justify-content:space-between; padding-bottom:18px; border-bottom:1px solid var(--line) }
+h1 { margin:0; font-size:22px; letter-spacing:-.03em }
+h1 span { color:var(--mint); margin-right:12px }
+button,select { border:1px solid var(--line); background:#1d2838; color:inherit; font:inherit;
+  padding:7px 12px; border-radius:7px; cursor:pointer; max-width:100% }
+button:hover,select:hover { border-color:var(--mint) }
+button[aria-pressed=true] { background:var(--mint); color:#112a28; border-color:var(--mint) }
+nav { margin:16px 0 10px; gap:10px }
+section { margin:10px 0 18px }
+label { display:flex; align-items:center; gap:8px; min-width:0; color:var(--sub) }
+select { color:var(--ink) }
+input { accent-color:var(--mint) }
+#person { font:600 15px monospace }
+#gallery { display:grid; gap:10px; overflow:auto; align-items:start; justify-content:safe center;
+  grid-template-columns:repeat(var(--cols),minmax(0,1fr)) }
+#gallery.native { grid-template-columns:repeat(var(--cols),max-content) }
+figure { margin:0; overflow:hidden; background:#192332; border-radius:8px; text-align:center }
+figcaption { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 12px;
+  color:var(--sub); font-size:14px; text-align:left }
+figcaption b { color:var(--ink); font-family:monospace }
+figure a { display:block; width:fit-content; max-width:100%; margin:auto }
+img { display:block; max-width:100%; height:auto; margin:auto }
+#gallery.native img { max-width:none }
+summary { overflow-wrap:anywhere }
+aside,footer { color:var(--sub); font-size:14px }
+aside { margin:15px 0 20px }
+footer { border-top:1px solid var(--line); padding:18px 0 }
+footer a { margin-right:12px }
+a { color:var(--mint); text-underline-offset:3px }
+details { width:100%; margin-top:8px }
+summary { cursor:pointer }
+[hidden] { display:none!important }
+@media(max-width:680px) { header { gap:14px } button,select { padding:6px 9px }
+  main { padding-top:12px } figcaption { font-size:12px; padding:6px } }
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1><span>BTFaces</span>Portrait review</h1>
+<div id="modes">
+<button data-mode="pair" aria-pressed="true">Compare</button>
+<button data-mode="cast">All 25</button>
+<button data-mode="stages">Progression</button>
+</div>
+</header>
+<nav aria-label="Views">
+<div id="people">
+<button id="prev" aria-label="Previous person">←</button>
+<select id="person" aria-label="Person"></select>
+<button id="next" aria-label="Next person">→</button>
+</div>
+<select id="view" aria-label="Portrait size or diagnostic"></select>
+<button id="pixels">Native pixels</button>
+<label><input type="checkbox" id="hide">Hide revisions</label>
+</nav>
+<section id="settings" aria-label="Revisions">
+<label id="leftField">Left <select id="left"></select></label>
+<label id="rightField">Right <select id="right"></select></label>
+</section>
+<div id="gallery"></div>
+<aside id="help"></aside>
+<footer id="links"></footer>
+</main>
+<script>
+const {stages, sheets} = /*CAST*/;
+const $ = id => document.getElementById(id);
+const names = ["large", "directory", "call", "front", "clay", "profile"];
+const titles = ["Close-up", "Directory", "Ship call", "Clay · Front", "Clay · Three-quarter", "Clay · Profile"];
+const tag = i => String(i).padStart(2, "0");
+const person = i => "port/" + tag(i);
+const views = new Map();
+const last = stages.length - 1;
+let mode = "pair", native = false;
+for (let i=0; i<25; i++) $("person").add(new Option(person(i), i));
+stages.forEach((stage, i) => {
+  for (const id of ["left","right"]) $(id).add(new Option(stage.name, i));
+  for (const [key,size] of Object.entries(stage.views)) views.set(key,size);
+});
+$("left").value = last - 1;
+$("right").value = last;
+for (const [key, size] of views) {
+  const label = titles[names.indexOf(key)] || key.replaceAll(/[-_]/g, " ");
+  $("view").add(new Option(label + "  ·  " + size.join(" × "), key));
+}
+
+function link(parent, path, label) {
+  const a = document.createElement("a");
+  a.href = path;
+  a.textContent = label;
+  a.target = "_blank";
+  parent.append(a);
+  return a;
+}
+function resources() {
+  const links = $("links");
+  for (const sheet of sheets) link(links, sheet, sheet.replace(".png","").replaceAll("-"," ") + " sheet");
+  link(links, "manifest.json", "Bundle manifest");
+  link(links, "ICT-CREDITS.txt", "Model credits");
+  for (const stage of stages) {
+    const section = document.createElement("details");
+    const title = document.createElement("summary");
+    title.textContent = stage.name + "  ·  " + stage.revision;
+    section.append(title);
+    for (const name of ["overview.png", ...stage.reports])
+      link(section, stage.folder + "/" + encodeURIComponent(name), name);
+    links.append(section);
+  }
+}
+function show() {
+  const view = $("view").value;
+  const hidden = $("hide").checked;
+  const cast = mode === "cast";
+  const gallery = $("gallery");
+  const valid = stages.filter(s => s.views[view]);
+  for (const id of ["left","right"]) {
+    const selector = $(id);
+    for (const option of selector.options) option.disabled = !stages[option.value].views[view];
+    if (valid.length > 1 && !stages[selector.value].views[view])
+      selector.value = stages.indexOf(id === "left" ? valid.at(-2) : valid.at(-1));
+  }
+  const pair = mode === "pair" && valid.length > 1;
+  const picks = mode === "stages" ? valid :
+    pair ? [stages[$("left").value], stages[$("right").value]] : valid.length === 1 ? valid : [stages[$("right").value]];
+  $("people").hidden = cast;
+  $("settings").hidden = hidden || mode === "stages" || valid.length === 1;
+  $("links").hidden = hidden;
+  $("leftField").hidden = !pair;
+  $("rightField").firstChild.textContent = pair ? "Right " : "Cast ";
+  $("pixels").setAttribute("aria-pressed", native);
+  for (const button of $("modes").children)
+    button.setAttribute("aria-pressed", button.dataset.mode === mode);
+  gallery.replaceChildren();
+  gallery.classList.toggle("native", native);
+  gallery.style.setProperty("--cols", cast ? 5 : Math.min(picks.length,3));
+  const ids = cast ? Array.from({length:25}, (_,i) => i) : [+ $("person").value];
+  for (const id of ids) for (const stage of picks) {
+    const figure = document.createElement("figure");
+    const caption = document.createElement("figcaption");
+    const code = document.createElement("b");
+    code.textContent = person(id);
+    caption.append(code);
+    if (!hidden) caption.append(stage.name);
+    figure.append(caption);
+    const file = stage.folder + "/" + view + "/port-" + tag(id) + ".png";
+    const anchor = link(figure, file, "");
+    const image = document.createElement("img");
+    image.alt = caption.textContent;
+    image.src = file;
+    image.onerror = () => caption.append(" Missing frame");
+    anchor.append(image);
+    if (cast) anchor.onclick = event => {
+      event.preventDefault();
+      $("person").value = id;
+      mode = "pair";
+      show();
+    };
+    gallery.append(figure);
+  }
+  $("help").textContent = cast ? "Choose a portrait to compare that person." :
+    "Use ← and → to change person. Open a portrait for the full PNG. " +
+    (valid.length === 1 ? "Only one capture contains this diagnostic." : "");
+}
+function step(n) {
+  $("person").value = (+$("person").value + n + 25) % 25;
+  show();
+}
+$("next").onclick = () => step(1);
+$("prev").onclick = () => step(-1);
+$("pixels").onclick = () => { native = !native; show() };
+for (const button of $("modes").children)
+  button.onclick = () => { mode = button.dataset.mode; show() };
+for (const id of ["left","right","hide","person","view"]) $(id).onchange = show;
+document.onkeydown = event => {
+  if (event.target.matches("input,select") || mode === "cast" || event.altKey || event.metaKey) return;
+  if (event.key === "ArrowLeft") step(-1);
+  if (event.key === "ArrowRight") step(1);
+};
+resources();
+show();
+</script>
+</body>
+</html>

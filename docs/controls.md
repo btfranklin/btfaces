@@ -24,6 +24,10 @@ A positive value increases the indicated measurement.
 | lips | Combined lip height | 0.98–2.13 |
 | lip_gap | Lip separation | 0.046–0.165 |
 
+Generated jaw and length values offset some of the change in width.
+This allows a wide face with a tapered jaw. Nose and brow projection
+vary independently of the finer Seedpath detail channels.
+
 Read these rows in evaluation order. Wide structural changes can move later
 features. Later controls preserve earlier measurements to quantization
 precision. Limits describe this generator's tuning, not population norms.

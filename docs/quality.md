@@ -21,7 +21,8 @@ project. The mesh signature must match before and after PCK export. Godot
 errors, leaks, failed assertions, missing success markers and timeouts fail
 the check. Release archives exclude the workshop, tools and Seedpath.
 
-For visual review, use the reference gallery and compare profiles, lips,
+For a matched review of all 25 people, follow the [comparison guide](comparisons.md).
+For workshop publicity images, use the reference gallery and compare profiles, lips,
 eyelids, winding and the neck join. Run `godot --audio-driver Dummy --script tools/capture.gd`
 with a graphical display in a disposable checkout to regenerate review
 images. Check the output before replacing published media.

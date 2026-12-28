@@ -58,6 +58,7 @@ func _initialize() -> void:
 		check(faces.get_weights(first, edited) == faces.get_weights(first), "Reset")
 	check(not BTFaces.Model.new().decode(Resource.new()), "Invalid model")
 	_test_mesh(faces, first, heads[0])
+	_check_population(faces, root)
 	var asset := FileAccess.open("res://addons/btfaces/data/head.res", FileAccess.READ)
 	check(asset.get_length() < 5 * 1024 * 1024, "Packed model exceeds 5 MiB")
 	var smallest := INF
@@ -123,3 +124,34 @@ func _test_mesh(faces: BTFaces, person: Seedpath.Seed, points: PackedVector3Arra
 	var obj := FileAccess.get_file_as_string(path)
 	check(obj.count("\nv ") == points.size() and obj.contains("USC Institute") and obj.contains("g M_Face"), "OBJ contents")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _check_population(faces: BTFaces, people: Seedpath.Seed) -> void:
+	var near_limit := 0
+	for i in 100:
+		var id := "check/%03d" % i
+		var person := people.child(id)
+		var values := faces.get_control_values(person)
+		for key in BTFaces.CONTROLS:
+			check(is_finite(values[key]) and absf(values[key]) <= 2.10002, id + " " + key)
+		if absf(values.lip_gap) > 2.09:
+			near_limit += 1
+		var weights := faces.get_weights(person)
+		for j in BTFaces.DETAILS:
+			check(absf(weights[15 + j]) <= (1.75 if j < 4 else 2.25), id + " residual")
+	check(near_limit < 10, "Too many mouths pinned at a limit")
+	for key in BTFaces.LIMITS:
+		for value in [-2.1, 0.0, 2.1]:
+			var edit := BTFaces.Controls.new()
+			edit.set(key, value)
+			var person := people.child("check/000")
+			var actual := faces.get_control_values(person, edit)
+			var limits: Array = BTFaces.LIMITS[key]
+			var error_mm: float = absf(actual[key] - value) * (limits[1] - limits[0]) * 10.0 / 4.2
+			check(error_mm < .05, key + " target within 0.05 mm after quantization")
+			var base := faces.get_control_values(person)
+			for earlier in BTFaces.CONTROLS:
+				if earlier == key:
+					break
+				# Quantized displacement fields leave small cross-responses.
+				check(absf(actual[earlier] - base[earlier]) < .12, earlier + " drift from " + key)

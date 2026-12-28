@@ -1,0 +1,31 @@
+extends SceneTree
+## Export base measurements separately from graphical review. Never rewrite fixtures.
+
+func _initialize() -> void:
+	var out := OS.get_cmdline_user_args()[0]
+	DirAccess.make_dir_recursive_absolute(out)
+	var generator := BTFaces.new()
+	var people := Seedpath.create(2857927792).child("person")
+	var values := []
+	var weights := []
+	var ids := {}
+	var vertices := FileAccess.open(out.path_join("vertices.bin"), FileAccess.WRITE)
+	var neutral := FileAccess.open(out.path_join("reference.bin"), FileAccess.WRITE)
+	var zeros := PackedFloat32Array()
+	zeros.resize(BTFaces.FIELD_COUNT)
+	neutral.store_buffer(generator._model.vertices(zeros).to_byte_array())
+	for i in 125:
+		var id := "port/%02d" % i if i < 25 else "check/%03d" % (i - 25)
+		var person := people.child(id)
+		var points := generator.generate_vertices(person)
+		assert(points.size() == 24591)
+		vertices.store_buffer(points.to_byte_array())
+		values.append(generator.get_control_values(person))
+		if i < 25:
+			ids[id] = person.hex
+			weights.append(Array(generator.get_weights(person)))
+	for item in [["identities", ids], ["values", values], ["weights", weights]]:
+		var file := FileAccess.open(out.path_join(item[0] + ".json"), FileAccess.WRITE)
+		file.store_line(JSON.stringify(item[1], "", true, true))
+	print("Sampled 125 heads")
+	quit()

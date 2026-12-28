@@ -8,9 +8,13 @@ separately. The identity hash does not include edits.
 Each of the 15 controls samples `person.child("face", "anatomy", key)`.
 Each residual uses `person.child("face", "detail", i)` for integer i from
 0 to 19. Two uniform draws from the node's own stream feed a Box–Muller
-transform. Detail samples clamp to ±2.25. Anatomical values use a bounded
-hyperbolic tangent and conditional landmark limits. Eyelid and lip openings
-have separate centers and spreads. Read [controls](../docs/controls.md)
+transform. The four strongest detail directions use 1.75 × tanh(sample / 1.75).
+The other 16 use 2.25 × tanh(0.8 × sample). This gives local contours
+more influence while limiting the largest changes. Anatomical samples
+favor brow depth and nasal profile. Length and jaw samples compensate
+for some width variation. The default lip gap gently approaches its
+limits. Explicit edits still reach both endpoints. These changes affect
+the appearance of existing seeds without changing their identity hashes. Read [controls](../docs/controls.md)
 for the distinction between measurements and coefficients.
 
 Drawing from unrelated streams, changing generation order and creating a
@@ -27,7 +31,7 @@ Up is +Y and forward is -Z. The mesh has 48,836 clockwise triangles.
 OBJ uses counterclockwise source polygons with the same transformed positions.
 
 The reference cast is world 2857927792, with 25 consecutive two-digit IDs
-beginning at `port/00`. The suite checks original coefficients, model byte
+beginning at `port/00`. The suite checks the current coefficients, model byte
 digests and face variation. For the extraction, the
 [full vertex comparison](https://github.com/btfranklin/btfaces/actions/runs/52158661741)
 measured zero maximum displacement over 614,775 points.

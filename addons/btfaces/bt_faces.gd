@@ -20,6 +20,12 @@ const LIMITS := {
 	"lip_gap": [.046, .165]
 }
 
+# Favor profile and brow relief over changes in overall head size.
+const CONTRAST := {
+	"width": .57, "length": .57, "brow": .95,
+	"nose_length": .88, "nose_tip": .96, "jaw": .84,
+}
+
 static var _model: Model
 static var _surfaces: Surfaces
 
@@ -81,11 +87,16 @@ func get_weights(person: Seedpath.Seed, controls: Controls = null) -> PackedFloa
 	var w := PackedFloat32Array()
 	w.resize(FIELD_COUNT)
 	for i in DETAILS:
-		w[CONTROLS.size() + i] = clampf(_sample(detail.child(i)), -2.25, 2.25)
+		# Temper the four largest residuals and bring out the finer contours.
+		var sample := _sample(detail.child(i))
+		w[CONTROLS.size() + i] = 1.75 * tanh(sample / 1.75) if i < 4 else 2.25 * tanh(.8 * sample)
 	for i in CONTROLS.size():
 		var key: String = CONTROLS[i]
-		var value := 2.1 * tanh(_sample(anatomy.child(key)) * .62)
-		if key == "opening":
+		var value := 2.1 * tanh(_sample(anatomy.child(key)) * float(CONTRAST.get(key, .62)))
+		# Length and jaw span retain some independence from the width field.
+		if key == "length" or key == "jaw":
+			value = clampf(value - .38 * w[0], -2.1, 2.1)
+		elif key == "opening":
 			value = -.64 + value * .67
 		if key == "lip_gap":
 			value = -.24 + value * .48
@@ -96,6 +107,10 @@ func get_weights(person: Seedpath.Seed, controls: Controls = null) -> PackedFloa
 			for j in FIELD_COUNT:
 				current += row[j + 1] * w[j]
 			var target := clampf(current, LIMITS[key][0], LIMITS[key][1])
+			if key == "lip_gap":
+				# The last landmark inherits movement from every earlier field.
+				# Center its remaining range before the mouth hits either limit.
+				target = .1055 + .0595 * tanh((current - .1055) / .067)
 			if edits.has(key):
 				target = lerpf(LIMITS[key][0], LIMITS[key][1], (w[i] + 2.1) / 4.2)
 			w[i] += (target - current) / row[i + 1]
