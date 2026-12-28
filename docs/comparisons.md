@@ -84,3 +84,18 @@ seeded and full strength. The diagnostic displacement view multiplies
 the change from zero to full strength by eight. Blue means no movement.
 Orange marks 1 mm or more before amplification. Judge expression on the
 ordinary views. The diagnostic shows the skin alone.
+
+## Skin and final gallery
+
+Combine `--skin --ages` on the final capture. It adds warmer side and
+cooler diffuse lights, close views of four skin regions, an orbit at
+three sizes, a five-step tone sweep and both age progressions. Compare
+the clay PNGs against the preceding capture on the same renderer.
+Supply all six capture folders in chronological order to the bundle
+command. Choose **Progression** to follow one person through the stages.
+
+For a separate check on a graphical display, run
+`python3 tools/check.py --output dist --portrait /tmp/btfaces-export.png`
+with a fresh output path. Inspect the resulting image. This renders the
+exported consumer with its own camera and light after checking that its
+geometry and skin parameters match those from the installed ZIP.

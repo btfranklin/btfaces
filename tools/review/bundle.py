@@ -174,6 +174,24 @@ def progression(root, stage, name, views, captions, width=240):
     return name
 
 
+def history(root, stages):
+    """Keep the full progression at native directory resolution for offline review."""
+    w, h = CORE["directory"]
+    sheet = Image.new("RGB", (102 + len(stages) * (w + 6), 92 + 25 * (h + 6)), PAPER)
+    label(sheet, (16, 12), "BTFaces   /   Portrait progression", 22)
+    for col, stage_info in enumerate(stages):
+        x = 90 + col * (w + 6)
+        label(sheet, (x, 52), stage_info["name"], 15, MINT)
+        for row, filename in enumerate(CAST):
+            y = 82 + row * (h + 6)
+            if not col:
+                label(sheet, (12, y + h // 2), f"port/{row:02}")
+            photo(sheet, root / stage_info["folder"] / "directory" / filename, x, y, w)
+    sheet.save(root / "progression.png")
+    grid(root, [stages[0], stages[-1]], "directory", root / "original-to-final.png")
+    return ["progression.png", "original-to-final.png"]
+
+
 def build(root, sources):
     baseline = json.loads((sources[0] / "manifest.json").read_text())
     stages = [stage(src, root / f"stage-{i:02}", baseline) for i, src in enumerate(sources)]
@@ -198,6 +216,17 @@ def build(root, sources):
                                       [f"balance-{key}{suffix}" for key in ("off", "seeded", "max")]
                                       + ["displacement-8x"],
                                       ["Off", "Seeded", "Maximum", "Front · motion ×8"]))
+    if "tone-000" in candidate["views"]:
+        sheets.append(progression(root, candidate, "tones.png",
+                                  [f"tone-{i:03}" for i in range(0, 101, 25)],
+                                  ["0", "0.25", "0.50", "0.75", "1"], width=180))
+        sheets.append(progression(root, candidate, "lights.png", ["warm", "cool"],
+                                  ["Warm side light", "Cool diffuse light"], width=330))
+        sheets.append(progression(root, candidate, "features.png",
+                                  ["detail-lid", "detail-cheek", "detail-nose", "detail-lips"],
+                                  ["Eyelid", "Cheek", "Nose", "Lips"]))
+        if len(stages) == 6:
+            sheets.extend(history(root, stages))
     data = {"stages": stages, "sheets": sheets}
     template = (HERE / "viewer.html").read_text(encoding="utf-8")
     # Embed the list so a browser opening file:// never needs a fetch or server.

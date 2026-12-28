@@ -27,8 +27,10 @@ Omit controls to use the generated defaults. Read effective adult age
 Set `controls.asymmetry` from 0 to 1 to adjust the added left–right
 differences. Age 35 and asymmetry 0 preserve the shape before both edits.
 
-Coordinates are meters, with +Y
-up and the nose toward -Z. Call `generate_mesh` to cache an ArrayMesh, or
+Use `controls.skin_tone` from 0 (lighter) to 1 (deeper) for pigmentation.
+It changes only the skin material. Other controls still work independently.
+
+Coordinates are meters, with +Y up and the nose toward -Z. Call `generate_mesh` to cache an ArrayMesh, or
 `generate_vertices` for 24,591 original-order positions. Generation runs on
 the calling thread. Build once per identity and reuse.
 

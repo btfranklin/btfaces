@@ -41,6 +41,7 @@ func displacement(person: Seedpath.Seed, controls: BTFaces.Controls, factor: flo
 		colors.append(Color("163359").lerp(Color("ff9d38"), minf(1, offset.length() * 1000)))
 		base[i] += offset * factor
 	var arrays: Array = surface.arrays(base)
+	arrays[Mesh.ARRAY_CUSTOM0] = null
 	arrays[Mesh.ARRAY_COLOR] = colors
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -51,18 +52,24 @@ func displacement(person: Seedpath.Seed, controls: BTFaces.Controls, factor: flo
 
 
 func inspect(person: Seedpath.Seed, views: Dictionary) -> void:
+	var previous: Variant = null
 	for view in views:
 		var settings: Dictionary = views[view]
 		var controls := BTFaces.Controls.new()
 		for key in settings.edits:
 			controls.set(key, settings.edits[key])
-		stage.replace_head(generator.generate(person, controls))
+		if previous != settings.edits or settings.has("magnification"):
+			stage.replace_head(generator.generate(person, controls))
+		previous = settings.edits
 		stage.set_mode(int(settings.get("mode", 0)))
 		if settings.has("magnification"):
 			displacement(person, controls, settings.magnification)
 		stage.camera.size = settings.height_m
 		stage.pivot.rotation = Vector3(0, settings.yaw, 0)
 		stage.pivot.position = Vector3(settings.get("shift_x", 0), Studio.CENTER_Y + settings.shift_y, 0)
+		stage.key_light.light_color = Color(settings.get("key_color", "ffebd6"))
+		stage.key_light.light_energy = settings.get("energy", 1.28)
+		stage.camera.environment.ambient_light_energy = settings.get("ambient", .38)
 		stage.light_angle(settings.key_degrees)
 		await shot(view, Vector2i(settings.size[0], settings.size[1]), settings.get("mirror", false))
 
@@ -81,6 +88,9 @@ func run() -> void:
 	for i in 25:
 		index = i
 		var person := people.child("port/%02d" % i)
+		stage.key_light.light_color = Color("ffebd6")
+		stage.key_light.light_energy = 1.28
+		stage.camera.environment.ambient_light_energy = .38
 		stage.light_angle(32)
 		stage.replace_head(generator.generate(person))
 		for view in VIEWS:

@@ -1,7 +1,7 @@
 # Anatomical controls
 
 Set one or more properties on `BTFaces.Controls.new()` and pass the object
-after the person. Each slider runs from −2.1 to +2.1. For measured controls
+after the person. Each anatomy slider runs from −2.1 to +2.1. For measured controls
 these endpoints map to the listed limits in centimeters. Zero targets the
 midpoint. For other controls the slider sets a conditional coefficient.
 A positive value increases the indicated measurement.
@@ -49,3 +49,6 @@ has its own range. Read or edit it independently of the base measurements.
 - `asymmetry` sets the strength of additional left–right differences from
   0 to 1. Zero retains any differences in the original face. The seeded
   directions stay fixed when the strength or age changes.
+- `skin_tone` selects continuous pigmentation from 0 (lighter) to 1
+  (deeper). It changes only the skin material. Shape, age, undertone
+  and the placement of small marks remain independent.

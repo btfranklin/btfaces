@@ -10,6 +10,6 @@
 - [Render and measure the reference cast](comparisons.md)
 - [Quality checks and release procedure](quality.md)
 - [Godot Asset Store listing and installation](store.md)
+- [Five improvements to generated faces](face-design.md) records the completed
+  design, acceptance criteria and 25-person review procedure.
 - [Future work](future.md)
-  - [Five improvements to generated faces](face-design.md) covers the implementation
-    order, tests and 25-person rendered comparisons.

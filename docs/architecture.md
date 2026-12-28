@@ -11,7 +11,7 @@ The [surface builder](../addons/btfaces/internal/surfaces.gd) prepares a
 local index map for each of five surfaces. The face and rear skull share a
 skin surface so normals are smooth at their join. Every polygon becomes a
 triangle fan with reversed winding for Godot. The builder sums face normals
-weighted by area and normalizes the result. Reference-space skin colors and
+weighted by area and normalizes the result. Reference-space skin coordinates and
 eye coordinates follow the deformed geometry.
 
 The [comparison tool](comparisons.md) evaluates both the 25 reference
@@ -25,7 +25,7 @@ head per frame. The shaded preview uses the materials shipped to consumers.
 
 ## Budgeting generation
 
-The packaged model takes about 1.8 MB on disk. In a
+The packaged model takes about 1.8 MB on disk. In a historical
 [Godot 4.7 headless run](https://github.com/btfranklin/btfaces/actions/runs/52159394417)
 on Linux x64, the first mesh including initialization took 157 ms. The
 median of 25 warm builds was 29 ms. The Godot static allocator grew by
@@ -97,3 +97,23 @@ pair midpoint. Opposed offsets pass smoothly through zero on the midline.
 Lateral offsets bend the contour without increasing the average width.
 The [contact and fold tests](../tests/eyes.gd) cover both directions,
 average bias and the combined limits at three ages.
+
+## Skin
+
+The [surface builder](../addons/btfaces/internal/surfaces.gd) stores one
+reference position per skin vertex in CUSTOM0. Face and scalp use the
+same coordinates. This adds 12 bytes per skin vertex to the mesh. The
+[skin shader](../addons/btfaces/materials/skin.gdshader) samples those
+coordinates in millimeters. The palette interpolates five sRGB colors.
+Separate fields vary undertone, capillary color, lip tint, freckling and
+sparse marks. Broad color follows the whole surface. The projected mark
+field fades before reaching the sides of the face.
+
+Derivatives estimate the reference distance covered by a pixel. Fine
+pores fade by 0.35 mm, freckles by 0.8 mm and finer mottling and creases
+by 2.5 mm. Height derivatives perturb normals. Local roughness keeps
+highlights stronger on lips, nose and the wet eyelid edge. A small warm
+backlight contribution follows the incident light around the cheek, ear
+and nose. This approximates scattering without a screen-space pass.
+All heads share one shader program. Each has independent parameters and
+requires no generated texture.

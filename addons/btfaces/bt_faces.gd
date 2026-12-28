@@ -7,7 +7,7 @@ const Surfaces := preload("internal/surfaces.gd")
 const Model := preload("internal/model.gd")
 const Asymmetry := preload("internal/asymmetry.gd")
 const Aging := preload("internal/aging.gd")
-const TRAITS := {"age_years": [18.0, 85.0], "asymmetry": [0.0, 1.0]}
+const TRAITS := {"age_years": [18.0, 85.0], "asymmetry": [0.0, 1.0], "skin_tone": [0.0, 1.0]}
 const Lids := preload("internal/lids.gd")
 const VERTICES := Model.COUNT
 const CONTROLS := [
@@ -56,6 +56,7 @@ class Controls extends RefCounted:
 	var lip_gap: Variant = null
 	var age_years: Variant = null
 	var asymmetry: Variant = null
+	var skin_tone: Variant = null
 
 
 func _init() -> void:
@@ -91,7 +92,9 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 		return {}
 	var age := person.child("face", "age", "years").random()
 	var strength := person.child("face", "asymmetry", "strength").random()
-	var traits := {"asymmetry": .55 + .4 * strength.uint32() / 4294967296.0,
+	var tone := person.child("face", "skin", "tone").random()
+	var traits := {"skin_tone": tone.uint32() / 4294967296.0,
+			"asymmetry": .55 + .4 * strength.uint32() / 4294967296.0,
 			"age_years": 18.0 + 67.0 * age.uint32() / 4294967296.0}
 	if controls != null:
 		for key in TRAITS:
@@ -195,7 +198,7 @@ func generate_mesh(person: Seedpath.Seed, controls: Controls = null) -> ArrayMes
 		_surfaces = Surfaces.new(_model, _lids)
 	var pigments := ["513323", "76462c", "936538", "635335", "546245", "4c646d", "597c90"]
 	var index := person.child("face", "eyes", "iris").random().below(pigments.size())
-	return _surfaces.build(points, Color(pigments[index]))
+	return _surfaces.build(points, Color(pigments[index]), person.child("face", "skin"), get_traits(person, controls))
 
 
 ## The caller owns the returned node and must add it to a tree or free it.

@@ -47,7 +47,7 @@ def build_zip(project, work, tag):
     return archive
 
 
-def verify_install(archive, work):
+def verify_install(archive, work, portrait=None):
     game = work / "game"
     shutil.copytree(ROOT / "tools/consumer", game, ignore=shutil.ignore_patterns(".gdignore"))
     shutil.copytree(ROOT / SEEDPATH, game / SEEDPATH)
@@ -62,6 +62,17 @@ def verify_install(archive, work):
     pack = player / "game.pck"
     godot(game, "--export-pack", "Linux", pack)
     godot(player, "--main-pack", pack, marker=signature.group())
+    if portrait:
+        with tempfile.TemporaryDirectory(dir=work) as tmp:
+            image = Path(tmp) / "portrait.png"
+            result = subprocess.run([os.environ.get("GODOT", "godot"), "--path", str(player),
+                                     "--main-pack", str(pack), "--audio-driver", "Dummy",
+                                     "--resolution", "640x696", "--", str(image)],
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=180)
+            if (result.returncode or FAILURES.search(result.stdout) or signature.group() not in result.stdout
+                    or not image.is_file()):
+                raise SystemExit(result.stdout)
+            shutil.copyfile(image, portrait)
     print(f"Verified {archive.name} in a clean project and exported game.")
     print(signature.group())
 
@@ -70,6 +81,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Copy the verified ZIP to this directory.")
     parser.add_argument("--tag", help="Name a release ZIP from its vX.Y.Z tag.")
+    parser.add_argument("--portrait", type=Path, help="Render the exported game to a PNG on a graphical display.")
     args = parser.parse_args()
     if args.tag is not None and not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", args.tag):
         parser.error("--tag must be vX.Y.Z")
@@ -90,7 +102,7 @@ def main():
         print(godot(project, "--script", "res://tests/eyes.gd", marker="Eye contact passed"))
         godot(project, "--script", "res://tests/workshop.gd", marker="Workshop checks passed")
         archive = build_zip(project, work, args.tag)
-        verify_install(archive, work)
+        verify_install(archive, work, args.portrait)
         if args.output:
             args.output.mkdir(parents=True, exist_ok=True)
             shutil.copy2(archive, args.output / archive.name)

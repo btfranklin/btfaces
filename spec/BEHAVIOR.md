@@ -55,3 +55,10 @@ Independent keys `brow`, `opening`, `cheek`, `nose`, `corner` and `jaw`
 contribute the remaining 45%. The [regional limits](../docs/architecture.md#asymmetry)
 apply after aging and before lid fitting. Seeded heads now include this
 variation. An explicit zero restores the shape before this addition.
+
+Under `face/skin`, the independent keys `tone`, `undertone`, `freckling`,
+`marks`, `grain` and `lines` each use one unsigned 32-bit draw divided by
+2³². Tone selects a continuous position in the pigment palette. Maturity
+follows the effective age with a smooth transition from 24 to 85.
+Existing seeds gain their own skin material. Pigmentation has no effect
+on weights, positions, clay geometry or OBJ output.

@@ -28,7 +28,10 @@ head.set_surface_override_material(skin, my_material)
 
 The other surface names are `Mouth`, `Teeth`, `Eyes` and `Irises`. Set the
 `iris` shader parameter on both eye materials for a consistent tint.
-The skin uses vertex colors and UV2 for lid moisture and tear duct masks.
+The skin passes neutral positions in millimeters through CUSTOM0 as
+three floats. UV2 carries lid moisture and tear duct masks. Its shader
+accepts `pigment` as a color and `maturity`, `undertone`, `freckling`,
+`marks`, `grain` and `lines` as unit floats.
 Eye UVs are local iris coordinates. There is
 no general-purpose skin unwrap. Surface arrays index their own vertices.
 Use `generate_vertices` for the original vertex order.
@@ -38,7 +41,7 @@ Use `generate_vertices` for the original vertex order.
 Use the [anatomy and trait properties](../docs/controls.md) on `BTFaces.Controls.new()`.
 Godot scalar floats cannot represent an unset value. Each property is a
 nullable Variant that accepts finite integers or floats. Anatomy clamps to
-[-2.1, 2.1]. `age_years` clamps to 18–85 and `asymmetry` to 0–1. Assign null to
+[-2.1, 2.1]. `age_years` clamps to 18–85. Both `asymmetry` and `skin_tone` clamp to 0–1. Assign null to
 remove an edit. Zero explicitly requests a value and is subject to clamping.
 Traits leave weights and anatomical slider readback unchanged.
 A missing person or invalid edit returns an empty array or dictionary, null

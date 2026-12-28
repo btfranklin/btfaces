@@ -13,7 +13,7 @@ const NAMES := ["Skin", "Mouth", "Teeth", "Eyes", "Irises"]
 class Surface:
 	var source := PackedInt32Array()
 	var indices := PackedInt32Array()
-	var colors := PackedColorArray()
+	var rest := PackedFloat32Array()
 	var uv := PackedVector2Array()
 	var moisture := PackedVector2Array()
 
@@ -38,8 +38,8 @@ class Surface:
 		result[Mesh.ARRAY_VERTEX] = vertices
 		result[Mesh.ARRAY_NORMAL] = normals
 		result[Mesh.ARRAY_INDEX] = indices
-		if not colors.is_empty():
-			result[Mesh.ARRAY_COLOR] = colors
+		if not rest.is_empty():
+			result[Mesh.ARRAY_CUSTOM0] = rest
 		if not moisture.is_empty():
 			result[Mesh.ARRAY_TEX_UV2] = moisture
 		if not uv.is_empty():
@@ -77,33 +77,40 @@ func _init(model: Model, lids) -> void:
 	var right := model._eye(model.reference, 23021)
 	for i in surfaces[0].source:
 		surfaces[0].moisture.append(lids.moisture.get(i, Vector2.ZERO))
-		surfaces[0].colors.append(_pigment(model.reference[i] - (left + right) * 0.5))
+		var p := model.rest[i] * 1000.0
+		surfaces[0].rest.append(p.x)
+		surfaces[0].rest.append(p.y)
+		surfaces[0].rest.append(p.z)
 	for surface in [surfaces[3], surfaces[4]]:
 		for i in surface.source:
 			var delta := model.reference[i] - (left if i < 23021 else right)
 			surface.uv.append(Vector2(delta.x, delta.y) / 0.585)
 
 
-# Paint the reference once so the shading follows the deformed landmarks.
-func _pigment(p: Vector3) -> Color:
-	var skin := Color("d6a388")
-	if p.z < 0.0:
-		return skin
-	var x := absf(p.x)
-	var socket := Vector2((x - 3.1) / 2.0, p.y / 1.35)
-	skin = skin.lerp(Color("874839"), 0.64 * exp(-socket.length_squared()))
-	var cheek := Vector2((x - 4.5) / 2.5, (p.y + 3.1) / 1.7)
-	skin = skin.lerp(Color("ce7562"), 0.43 * exp(-cheek.length_squared()))
-	var lip := Vector2(x / 2.47, (p.y + 6.78) / 0.98)
-	var tint := (1.0 - smoothstep(0.67, 1.18, lip.length())) * smoothstep(1.7, 2.5, p.z)
-	return skin.lerp(Color("ad5252"), tint)
+# Pigment is independent of anatomy. Interpolate the palette in sRGB.
+const PALETTE := ["b1917f", "a77c60", "936043", "75432d", "482921"]
 
 
-func _material(i: int, iris: Color) -> Material:
+static func _unit(seed_node: Seedpath.Seed, key: String) -> float:
+	return seed_node.child(key).random().uint32() / 4294967296.0
+
+
+func _complexion(seed_node: Seedpath.Seed, traits: Dictionary) -> ShaderMaterial:
+	var t: float = traits.skin_tone * (PALETTE.size() - 1)
+	var i := mini(int(t), PALETTE.size() - 2)
+	var pigment := Color(PALETTE[i]).lerp(Color(PALETTE[i + 1]), t - i)
+	var skin := ShaderMaterial.new()
+	skin.shader = SkinShader
+	skin.set_shader_parameter("pigment", pigment)
+	skin.set_shader_parameter("maturity", smoothstep(24, 85, traits.age_years))
+	for key in ["undertone", "freckling", "marks", "grain", "lines"]:
+		skin.set_shader_parameter(key, _unit(seed_node, key))
+	return skin
+
+
+func _material(i: int, iris: Color, seed_node: Seedpath.Seed, traits: Dictionary) -> Material:
 	if i == 0:
-		var skin := ShaderMaterial.new()
-		skin.shader = SkinShader
-		return skin
+		return _complexion(seed_node, traits)
 	if i >= 3:
 		var eye := ShaderMaterial.new()
 		eye.shader = Eye
@@ -115,10 +122,11 @@ func _material(i: int, iris: Color) -> Material:
 	return mat
 
 
-func build(points: PackedVector3Array, iris: Color) -> ArrayMesh:
+func build(points: PackedVector3Array, iris: Color, seed_node: Seedpath.Seed, traits: Dictionary) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	for i in surfaces.size():
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surfaces[i].arrays(points))
+		var flags := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT if i == 0 else 0
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surfaces[i].arrays(points), [], {}, flags)
 		mesh.surface_set_name(i, NAMES[i])
-		mesh.surface_set_material(i, _material(i, iris))
+		mesh.surface_set_material(i, _material(i, iris, seed_node, traits))
 	return mesh

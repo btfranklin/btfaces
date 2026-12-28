@@ -58,6 +58,7 @@ func _initialize() -> void:
 		check(faces.get_weights(first, edited) == faces.get_weights(first), "Reset")
 	check(not BTFaces.Model.new().decode(Resource.new()), "Invalid model")
 	_test_traits(faces, first)
+	_test_skin(faces, first)
 	_test_mesh(faces, first, heads[0])
 	_check_population(faces, root)
 	var asset := FileAccess.open("res://addons/btfaces/data/head.res", FileAccess.READ)
@@ -207,3 +208,38 @@ func _test_traits(faces: BTFaces, person: Seedpath.Seed) -> void:
 	edits.asymmetry = null
 	edits.age_years = traits.age_years
 	check(faces.generate_vertices(person, edits) == current, "Age restored")
+
+
+func _test_skin(faces: BTFaces, person: Seedpath.Seed) -> void:
+	var edits := BTFaces.Controls.new()
+	var mesh := faces.generate_mesh(person)
+	var skin := mesh.surface_get_material(0)
+	var other := faces.generate_mesh(Seedpath.from_hash(person.hex)).surface_get_material(0)
+	for key in ["pigment", "maturity", "undertone", "freckling", "marks", "grain", "lines"]:
+		var value: Variant = skin.get_shader_parameter(key)
+		check(value != null and value == other.get_shader_parameter(key), "Skin replay " + key)
+	skin.set_shader_parameter("pigment", Color.WHITE)
+	check(other.get_shader_parameter("pigment") != Color.WHITE, "Independent skin materials")
+	var rest: PackedFloat32Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0]
+	var surface = faces._surfaces.surfaces[0]
+	check(rest.size() == 3 * surface.source.size(), "Reference coordinates")
+	var path := "user://skin-%d.obj" % OS.get_process_id()
+	var geometry := faces.generate_vertices(person)
+	var digest := ""
+	for tone in [0.0, 1.0]:
+		edits.skin_tone = tone
+		check(faces.generate_vertices(person, edits) == geometry, "Tone changed vertices")
+		check(faces.export_obj(path, person, edits) == OK, "Tone export")
+		var current := FileAccess.get_sha256(path)
+		check(not current.is_empty() and (digest.is_empty() or digest == current), "Tone changed OBJ")
+		digest = current
+		var material := faces.generate_mesh(person, edits).surface_get_material(0)
+		var palette := BTFaces.Surfaces.PALETTE
+		check(material.get_shader_parameter("pigment") == Color(palette[0 if tone == 0 else -1]), "Tone endpoint")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	edits.width = -2.1
+	edits.age_years = 85
+	var aged := faces.generate_mesh(person, edits)
+	check(aged.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0] == rest, "Skin moved with edits")
+	for key in ["undertone", "freckling", "marks", "grain", "lines"]:
+		check(aged.surface_get_material(0).get_shader_parameter(key) == other.get_shader_parameter(key), "Changed " + key)

@@ -1,6 +1,6 @@
 # Five improvements to generated faces
 
-This is an implementation plan for [future work](future.md). The
+This design records the five completed changes and their acceptance criteria. The
 [public API](../spec/API.md) and [generation contract](../spec/BEHAVIOR.md)
 describe what ships today.
 
@@ -11,7 +11,7 @@ Keep the generator useful on its own in a small Godot project.
 
 ## Goal loop
 
-Use this goal to start the implementation.
+The original implementation goal follows.
 
 > Implement all five tranches in BTFaces `docs/face-design.md` in order.
 > For each tranche, run the required checks, render and review the complete

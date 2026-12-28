@@ -55,6 +55,25 @@ def asymmetry_views():
     return views
 
 
+def skin_views():
+    views = {}
+    for name, angle, color, energy in (("warm", 67, "ffbc84", 1.28), ("cool", 5, "c7e2ff", .62)):
+        views[name] = dict(size=[480, 522], height_m=.33, shift_x=.029, shift_y=.04,
+                           yaw=-.49, key_degrees=angle, key_color=color, energy=energy,
+                           ambient=.65 if name == "cool" else .38, edits={})
+    for name, x, y, span in (("cheek", 36, -29, 58), ("nose", 0, -32, 62),
+                             ("lid", 31, 0, 42), ("lips", 0, -69, 55)):
+        views[f"detail-{name}"] = dict(size=[480, 340], height_m=span/1000, shift_x=-x/1000,
+                                      shift_y=-.026-y/1000, yaw=0, key_degrees=32, edits={})
+    for i, (width, span, yaw) in enumerate(((80, .42, -.6), (160, .33, -.3), (800, .23, .12))):
+        views[f"orbit-{i}"] = dict(size=[width, width*87//80], height_m=span, shift_x=-.055*yaw,
+                                    shift_y=.021, yaw=yaw, key_degrees=32, edits={})
+    for level in (0, 25, 50, 75, 100):
+        views[f"tone-{level:03}"] = dict(size=[360, 390], height_m=.25, shift_y=.012, yaw=0,
+                                       key_degrees=32, edits={"skin_tone": level / 100})
+    return views
+
+
 def describe(project, output, label, graphics, diagnostics):
     cast = json.loads((output / "identities.json").read_text())
     if list(cast) != [f"port/{i:02}" for i in range(25)]:
@@ -95,12 +114,15 @@ def main():
     parser.add_argument("--eyes", action="store_true", help="Include paired eye views and lid extremes")
     parser.add_argument("--ages", action="store_true", help="Compare shaded and clay adult ages")
     parser.add_argument("--asymmetry", action="store_true", help="Include front, mirror and displacement views")
+    parser.add_argument("--skin", action="store_true", help="Lighting, detail, orbit and tone views")
     args = parser.parse_args()
     diagnostics = eye_views() if args.eyes else {}
     if args.ages:
         diagnostics.update(age_views())
     if args.asymmetry:
         diagnostics.update(asymmetry_views())
+    if args.skin:
+        diagnostics.update(skin_views())
     output = args.output.resolve()
     output.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix="btfaces-render-") as tmp:
