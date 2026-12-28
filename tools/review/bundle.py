@@ -39,7 +39,7 @@ def check_view(folder, name, expected):
             pixels = image.convert("RGBA")
             if pixels.getbbox() is None or pixels.getcolors(1):
                 raise ValueError(f"Empty frame at {path}")
-            if name in CORE:
+            if name in CORE or name.startswith(("auto-", "level-", "zoom-", "forced-")):
                 # The fixed studio has a solid backdrop. Even the neck must fit.
                 rgb = pixels.convert("RGB")
                 background = Image.new("RGB", size, rgb.getpixel((0, 0)))
@@ -99,6 +99,27 @@ def stage(source, dest, baseline):
         if len(timeline) != 16 or any(frame["seconds"] != i / 10 or frame["ids"] != [0, 4, 22]
                                       for i, frame in enumerate(timeline)):
             raise ValueError(f"Missing or out-of-order motion samples in {source}")
+    zoom = []
+    levels = {}
+    if "auto-large" in diagnostics:
+        for name, key in (("poses", "poses"), ("detail", "detail_samples")):
+            if digest(source / (name + ".json")) != manifest[key]:
+                raise ValueError(f"Stale {name} samples in {source}")
+        records = json.loads((source / "detail.json").read_text())
+        for view, settings in sorted(diagnostics.items()):
+            if view.startswith("zoom-"):
+                levels_in_frame = {records[f"port/{i:02}"][view]["level"] for i in settings["ids"]}
+                if len(levels_in_frame) != 1:
+                    raise ValueError(f"Unmatched detail at {view}")
+                zoom.append(dict(view=view, ids=settings["ids"], seconds=settings["seconds"],
+                                 pixels=settings["target_pixels"], cue=settings["cue"],
+                                 level=levels_in_frame.pop()))
+            if view.startswith("auto-"):
+                levels[view] = [[round(records[f"port/{i:02}"][view]["pixels"], 1),
+                                 records[f"port/{i:02}"][view]["level"]] for i in range(25)]
+        if not zoom or any(row["seconds"] != i / 10 or row["ids"] != [0, 4, 22]
+                           for i, row in enumerate(zoom)):
+            raise ValueError(f"Incomplete detail sweep in {source}")
     reports = []
     for path in sorted(source.iterdir()):
         if path.is_file() and path.suffix in (".json", ".md"):
@@ -107,6 +128,7 @@ def stage(source, dest, baseline):
     return {
         "folder": dest.name, "name": manifest.get("label") or source.name,
         "revision": manifest["revision"], "views": views, "reports": reports, "timeline": timeline,
+        "zoom": zoom, "levels": levels,
     }
 
 
@@ -133,7 +155,7 @@ def photo(sheet, path, x, y, width):
 
 def grid(root, stages, view, path):
     """Use actual portrait pixels for every cell, including the ship call view."""
-    w, h = CORE[view]
+    w, h = stages[0]["views"][stages[0].get("view", view)]
     dx, dy = (w + 6) * len(stages) + 16, h + 44
     sheet = Image.new("RGB", (dx * 5 + 20, dy * 5 + 88), PAPER)
     label(sheet, (20, 14), f"BTFaces   /   {view.capitalize()}   {w} × {h}", 22)
@@ -144,7 +166,7 @@ def grid(root, stages, view, path):
         draw.rounded_rectangle((x, y, x + dx - 12, y + dy - 10), 6, PANEL)
         label(sheet, (x + 8, y + 3), f"port/{i:02}", 13)
         for j, s in enumerate(stages):
-            photo(sheet, root / s["folder"] / view / name, x + 5 + j * (w + 6), y + 26, w)
+            photo(sheet, root / s["folder"] / s.get("view", view) / name, x + 5 + j * (w + 6), y + 26, w)
     sheet.save(path)
 
 
@@ -252,12 +274,29 @@ def history(root, stages):
             photo(sheet, root / stage_info["folder"] / "directory" / filename, x, y, w)
     sheet.save(root / "progression.png")
     grid(root, [stages[0], stages[-1]], "directory", root / "original-to-final.png")
-    return ["progression.png", "original-to-final.png"]
+    grid(root, [stages[0], stages[-1]], "call", root / "original-to-final-call.png")
+    return ["progression.png", "original-to-final.png", "original-to-final-call.png"]
+
+
+def match_full_detail(previous, current):
+    """Compare all six neutral views with the last stage before simplification."""
+    before, after = (json.loads((source / "manifest.json").read_text())
+                     for source in (previous, current))
+    for key in ("fixtures", "model", "pose", "detail", "grooming"):
+        if before[key] != after[key]:
+            raise ValueError(f"Full-detail {key} differs from the previous stage")
+    for view in CORE:
+        for filename in CAST:
+            path = f"{view}/{filename}"
+            if before["frames"][path] != after["frames"][path]:
+                raise ValueError(f"Full detail changed the previous neutral image at {path}")
 
 
 def build(root, sources):
     baseline = json.loads((sources[0] / "manifest.json").read_text())
     stages = [stage(src, root / f"stage-{i:02}", baseline) for i, src in enumerate(sources)]
+    if stages[-1]["zoom"] and stages[-2]["timeline"]:
+        match_full_detail(sources[-2], sources[-1])
     for s in stages:
         grid(root, [s], "directory", root / s["folder"] / "overview.png")
     sheets = []
@@ -318,6 +357,22 @@ def build(root, sources):
                                    "gaze-left", "gaze-right"],
                                   ["Open", "Half", "Closed", "Reopened", "Their left", "Their right"],
                                   width=320))
+    if all(s["timeline"] for s in stages[-2:]):
+        for pose in ("smile", "amusement"):
+            name = pose + "-comparison.png"
+            pair = [dict(s, name=label) for s, label in zip(stages[-2:], ("Previous", "Revised"))]
+            grid(root, pair, "pose-" + pose, root / name)
+            sheets.append(name)
+    if candidate["zoom"]:
+        labels = ["Full", "Medium", "Low", "Distant"]
+        sheets.append(progression(root, candidate, "detail-levels.png",
+                                  ["level-" + key.lower() for key in labels], labels, width=320))
+        for view in ("directory", "call", "distant"):
+            name = f"automatic-{view}.png"
+            full = "forced-distant" if view == "distant" else view
+            grid(root, [dict(candidate, name="Full", view=full),
+                        dict(candidate, name="Automatic", view="auto-" + view)], view, root / name)
+            sheets.append(name)
     if len(stages) == 6:
         sheets.extend(history(root, stages))
     data = {"stages": stages, "sheets": sheets}

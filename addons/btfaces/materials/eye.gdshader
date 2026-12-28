@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform int detail_level = 0;
 #include "../internal/pose.gdshaderinc"
 
 // Both slots use the same projected coordinates, in iris radii.
@@ -23,10 +24,13 @@ void fragment() {
 	// Parallax inside the cornea. The limbus stays attached to its rim.
 	vec2 p = UV - VIEW.xy * 0.12 * max(0.0, 1.0 - radius);
 	float r = length(p);
-	float angle = atan(p.y, p.x + 0.00001);
-	float fine = 1.0 - smoothstep(0.025, 0.13, pixel);
-	float fiber = sin(angle * 46.0 + sin(angle * 13.0) * 3.0 + 4.0 * r);
-	float rays = sin(angle * 102.0 + fiber * 2.0);
+	float fiber = 0., rays = 0., fine = 0.;
+	if (detail_level == 0) {
+		float angle = atan(p.y, p.x + 0.00001);
+		fine = 1.0 - smoothstep(0.025, 0.13, pixel);
+		fiber = sin(angle * 46.0 + sin(angle * 13.0) * 3.0 + 4.0 * r);
+		rays = sin(angle * 102.0 + fiber * 2.0);
+	}
 	vec3 pigment = iris * (1.05 + fine * (0.19 * fiber + 0.10 * rays));
 	pigment *= 1.0 - 0.66 * smoothstep(0.75, 1.01, radius);
 	pigment = mix(vec3(0.018, 0.012, 0.011), pigment, smoothstep(0.38 - pixel, 0.42 + pixel, r));

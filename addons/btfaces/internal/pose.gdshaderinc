@@ -44,12 +44,22 @@ vec3 expression(vec3 q, vec3 p, float lip_side) {
 		offset += vec3(0., 3.6, -2.1) * cheek;
 		float corner = falloff(vec2((x - 24.) / 18., (y + 68.) / 21.)) * smoothstep(0., 19., x);
 		float smile = mouth_pose.x;
-		offset += vec3(side * 5., smile < 0. ? 5.8 : 8.2, 2.6) * corner * smile;
+		if (smile > 0.) {
+			// A broad center and an upward arc at the corners. Lifting
+			// the inner lip flanks independently makes a pointed smile.
+			float span = min(x / 26., 1.);
+			float arc = smoothstep(.08, 1., span) * (.17 + .83 * span);
+			float mouth = falloff(vec2(max(x - 27., 0.) / 17., (y + 69.) / 20.));
+			offset += vec3(side * span * 6.1, 1.6 + 8.7 * arc + .75 * exp(-x*x / 43.),
+					1.0 + 2.4 * arc) * mouth * smile;
+		} else {
+			offset += vec3(side * 5., 5.8, 2.6) * corner * smile;
+		}
 		float lip = (1. - smoothstep(11., 21., x)) * (1. - smoothstep(5., 11., abs(y + 69.))) * smoothstep(15., 22., -q.z);
 		float lower = lip_side >= 0. ? lip_side : smoothstep(63., 75., -y);
 		float jaw = mix(smoothstep(56., 97., -y), lower, lip);
 		offset += (open_jaw(p, jaw) - p) * smoothstep(-146., -111., y);
-		offset.y += lip * ((lower - .5) * 2.4 * mouth_pose.y + (1. - lower) * max(smile, 0.) * 1.6);
+		offset.y += lip * ((lower - .5) * 2.4 * mouth_pose.y + (1. - lower) * max(smile, 0.) * .9);
 		offset.z += lip * mouth_pose.y * .9;
 	}
 	return offset * front;
@@ -59,8 +69,12 @@ vec3 expression(vec3 q, vec3 p, float lip_side) {
 // arc during descent clears the corneal bulge at intermediate closures.
 vec3 lid_motion(vec3 binding, float blink) {
 	float follow = binding.z * eye_pose.w * (1. - blink);
-	return vec3(0., binding.x * blink + follow * 1.55,
-			binding.y * blink - abs(binding.x) * .29 * blink * (1. - blink) - .55 * abs(follow));
+	// Cheek lift narrows the eyes from below. Release at full closure
+	// so both edges still meet on their fitted seam.
+	float squint = brow_pose.z * binding.z * (1. - blink);
+	float lift = mix(-.7, 1.6, smoothstep(-2., .6, binding.x)) * squint;
+	return vec3(0., binding.x * blink + follow * 1.55 + lift,
+			binding.y * blink - abs(binding.x) * .29 * blink * (1. - blink) - .55 * abs(follow) - .45 * abs(lift));
 }
 
 void pose_skin(inout vec3 position, inout vec3 normal, vec3 q, vec3 lid) {

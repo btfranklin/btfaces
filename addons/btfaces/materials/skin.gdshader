@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform int detail_level = 0;
 #include "../internal/pose.gdshaderinc"
 
 // The same program shades every person. All distances use reference millimeters.
@@ -63,9 +64,11 @@ void fragment() {
 	float brow = bell(vec2((q.x-31.0)/19.0, (q.y-arch)/4.8)) * front;
 	float lip_y = (q.y + 68.0 - 1.5 * exp(-pow(abs(q.x-6.0)/4.0, 2.0))) / 9.8;
 	float lip = (1.0 - smoothstep(0.75, 1.14, length(vec2(q.x/25.0, lip_y)))) * (1.0 - smoothstep(-27.0,-19.0,p.z));
-	float wet = max(UV2.x, UV2.y);
-	float broad = field(p * 0.071 + grain * 91.0);
-	float mottling = field((p + 0.35*p.yzx - 0.28*p.zxy) * 0.39 + grain * 63.0) * medium;
+	// A coarse triangle can span both the waterline and the cheek.
+	float moisture = detail_level == 0 ? 1. : (detail_level == 1 ? .62 : .12);
+	float wet = max(UV2.x, UV2.y) * moisture;
+	float broad = detail_level < 2 ? field(p * 0.071 + grain * 91.0) : 0.;
+	float mottling = detail_level == 0 ? field((p + 0.35*p.yzx - 0.28*p.zxy) * 0.39 + grain * 63.0) * medium : 0.;
 	vec3 skin = pigment * mix(vec3(1.012,0.965,1.025), vec3(0.99,1.025,0.95), undertone);
 	skin *= 1.0 + 0.065 * broad + (0.047 + 0.034*maturity) * mottling;
 	float blood = 0.95*cheek + 0.7*nose + ear;
@@ -73,33 +76,38 @@ void fragment() {
 	skin *= 1.0 - vec3(0.17,0.24,0.22)*socket - vec3(0.1,0.15,0.07)*under - 0.21*brow*drawn_brow;
 	vec3 vermilion = pigment * vec3(0.87,0.67,0.76) + vec3(0.024,0.006,0.012);
 	skin = mix(skin, vermilion * (0.97 + 0.07*mottling + 0.015*sin(q.x*3.0+5.0*broad+3.0*mottling)*fine), lip);
-	skin = mix(skin, vec3(0.56,0.215,0.18), UV2.y * 0.68);
+	skin = mix(skin, vec3(0.56,0.215,0.18), UV2.y * 0.68 * moisture);
 
-	float amount = freckling * freckling;
-	vec2 plane = p.xy + vec2(0.21, 0.33) * p.z;
-	float specks = spots(plane/3.8, freckling, 0.6*amount, mm/5.0) * (cheek+0.6*nose);
-	float flecks = spots(plane/8.5, marks, 0.009 + 0.018*marks, mm/10.0);
-	float visible = front * (1.0 - max(lip,socket)) * (1.0 - smoothstep(49.0,60.0,q.x));
-	skin *= 1.0 - visible * (0.23 * specks * fine + 0.29 * flecks * medium);
+	if (detail_level < 2) {
+		float amount = freckling * freckling;
+		vec2 plane = p.xy + vec2(0.21, 0.33) * p.z;
+		float specks = spots(plane/3.8, freckling, 0.6*amount, mm/5.0) * (cheek+0.6*nose);
+		float flecks = spots(plane/8.5, marks, 0.009 + 0.018*marks, mm/10.0);
+		float visible = front * (1.0 - max(lip,socket)) * (1.0 - smoothstep(49.0,60.0,q.x));
+		skin *= 1.0 - visible * (0.23 * specks * fine + 0.29 * flecks * medium);
+	}
 
-	// Shallow irregular folds across the forehead and lateral to each orbit.
 	float forehead = bell((q-vec2(0,38))/vec2(39,14));
-	float temple = bell((q-vec2(49,-2))/vec2(10,8));
-	float wave = q.y + 0.002*q.x*q.x + 2.9*broad + 0.45*mottling;
-	wave += 0.85*sin(p.x*0.14 + lines*12.0) + 0.4*cos(p.x*0.27 + q.y*0.28);
-	float crease = pow(0.5 + 0.5*cos(wave*(0.84+lines*0.24)+lines*15.0), 9.0) * forehead;
-	float radial = atan(q.y + 1.0, max(q.x-39.0, 0.1)) + 0.04*broad;
-	crease += pow(0.5 + 0.5*cos(radial*14.0 + lines*4.0), 6.0)*temple;
-	crease += pow(0.5 + 0.5*cos((q.y-0.02*pow(abs(q.x-31.0),2.0))*1.9+lines), 5.0)*under;
-	crease *= front * maturity * medium * (0.8+0.35*broad);
-	float pore = field(p*2.6 + 87.0*grain) * (1.0 - smoothstep(0.09,0.35,mm));
-	float relief = (pore*0.024 + mottling*0.039 - 0.15*crease) * (1.0-wet);
-	// Screen derivatives recover the tangent gradient of a surface-bound height.
-	vec3 a = dFdx(VERTEX)*1000.0, b = dFdy(VERTEX)*1000.0;
-	vec3 r1 = cross(b,NORMAL), r2 = cross(NORMAL,a);
-	float det = dot(a,r1);
-	vec3 slope = dFdx(relief)*r1 + dFdy(relief)*r2;
-	NORMAL = normalize(NORMAL - sign(det)*slope/max(abs(det),0.00001));
+	float crease = 0.;
+	if (detail_level == 0) {
+		// Shallow irregular folds across the forehead and lateral to each orbit.
+		float temple = bell((q-vec2(49,-2))/vec2(10,8));
+		float wave = q.y + 0.002*q.x*q.x + 2.9*broad + 0.45*mottling;
+		wave += 0.85*sin(p.x*0.14 + lines*12.0) + 0.4*cos(p.x*0.27 + q.y*0.28);
+		crease = pow(0.5 + 0.5*cos(wave*(0.84+lines*0.24)+lines*15.0), 9.0) * forehead;
+		float radial = atan(q.y + 1.0, max(q.x-39.0, 0.1)) + 0.04*broad;
+		crease += pow(0.5 + 0.5*cos(radial*14.0 + lines*4.0), 6.0)*temple;
+		crease += pow(0.5 + 0.5*cos((q.y-0.02*pow(abs(q.x-31.0),2.0))*1.9+lines), 5.0)*under;
+		crease *= front * maturity * medium * (0.8+0.35*broad);
+		float pore = field(p*2.6 + 87.0*grain) * (1.0 - smoothstep(0.09,0.35,mm));
+		float relief = (pore*0.024 + mottling*0.039 - 0.15*crease) * (1.0-wet);
+		// Screen derivatives recover the tangent gradient of a surface-bound height.
+		vec3 a = dFdx(VERTEX)*1000.0, b = dFdy(VERTEX)*1000.0;
+		vec3 r1 = cross(b,NORMAL), r2 = cross(NORMAL,a);
+		float det = dot(a,r1);
+		vec3 slope = dFdx(relief)*r1 + dFdy(relief)*r2;
+		NORMAL = normalize(NORMAL - sign(det)*slope/max(abs(det),0.00001));
+	}
 	ALBEDO = skin * (1.0 - 0.13*crease - 0.09*wet);
 	ROUGHNESS = mix(clamp(0.65 - 0.16*nose - 0.08*forehead*front - 0.15*lip + 0.06*mottling,0.32,0.8), 0.21, wet);
 	SPECULAR = mix(0.34, 0.63, wet);

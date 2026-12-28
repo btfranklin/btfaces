@@ -9,15 +9,20 @@ var triangles := PackedInt32Array()
 var rest := PackedVector3Array()
 var axes := PackedVector3Array()
 var counts := PackedInt32Array()
+var model
+var layouts
+var shells := {}
 
 
-func _init(model, surfaces) -> void:
-	var skin = surfaces.surfaces[0]
+func _init(data, surfaces, level := 0) -> void:
+	model = data
+	layouts = surfaces
+	var skin = surfaces.at_level(level)[0]
 	var lookup := {}
 	for i in range(0, skin.indices.size(), 3):
 		var a: int = skin.source[skin.indices[i]]
 		var p: Vector3 = model.rest[a] * 1000.0
-		if _edge(p, 0.0, 0.0) < -18.0:
+		if _edge(p, 0.0, 0.0) < (-38.0 if level else -18.0):
 			continue
 		var start := triangles.size()
 		for j in 3:
@@ -137,7 +142,7 @@ class Style:
 
 
 func _lock(batch: Batch, root: Vector3, normal: Vector3, guide: Vector3, height: float,
-		style: Style, r: PackedByteArray, color: Color) -> void:
+		style: Style, r: PackedByteArray, color: Color, level: int) -> void:
 	var across := normal.cross(guide).normalized()
 	var length := (6.0 if style.crop else 18.0 + 1.8 * height) * (.7 + r[2] / 510.0)
 	var radius := 1.24 + r[3] / 190.0
@@ -150,6 +155,9 @@ func _lock(batch: Batch, root: Vector3, normal: Vector3, guide: Vector3, height:
 		length *= .40
 		loft += 2.0
 		step_count = 7
+	if level:
+		step_count = 3 if level == 1 else 2
+		width *= 1.9 if level == 1 else 2.9
 	if root.y < .0 and root.z < 110:
 		length *= .62
 		width *= .65
@@ -179,7 +187,30 @@ func _lock(batch: Batch, root: Vector3, normal: Vector3, guide: Vector3, height:
 				batch.indices.append(start + k)
 
 
-func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary) -> ArrayMesh:
+# At smaller sizes the fitted foundation carries the silhouette and the
+# reduced lock set supplies the flow. Derive it directly from this level.
+func _shell(batch: Batch, points: PackedVector3Array, traits: Dictionary, style: Style, base: Color, level: int) -> void:
+	var distances := PackedFloat32Array()
+	for i in scalp.size():
+		var p := rest[i]
+		var d := _edge(p, traits.hairline, traits.thinning)
+		var height := style.height(p, d)
+		var root := points[scalp[i]] * 1000.0
+		var shade := .19 - .095 * cos(p.x * .14 + style.wave) * sin(p.z * .13)
+		var lift := .4 + (height + 1.4) * float([0., .25, .75, 1.07][level])
+		batch.vertex(root + axes[i] * lift, axes[i], base.darkened(shade), Vector2(-d - 8.0, -300. + p.x + p.z * .4 + p.y * .17))
+		distances.append(d)
+	for i in range(0, triangles.size(), 3):
+		var a := triangles[i]
+		var b := triangles[i + 1]
+		var c := triangles[i + 2]
+		if maxf(distances[a], maxf(distances[b], distances[c])) >= 1.0:
+			batch.indices.append(a)
+			batch.indices.append(b)
+			batch.indices.append(c)
+
+
+func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary, level: int = 0) -> ArrayMesh:
 	if traits.hair_style == "bare" or traits.thinning >= 1:
 		return null
 	var seed_node := person.child("face", "hair", "scalp")
@@ -189,6 +220,12 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 	var heights := PackedFloat32Array()
 	var roots := PackedVector3Array()
 	var base := Pigment.sample(traits, .34, 1.0).lerp(Color("a39a91"), traits.gray_amount)
+	if level:
+		if not shells.has(level):
+			shells[level] = get_script().new(model, layouts, level)
+		shells[level]._shell(batch, points, traits, style, base, level)
+		if level == 3:
+			return batch.mesh()
 	var ground := base.darkened(.32)
 	for i in scalp.size():
 		var p := rest[i]
@@ -198,18 +235,22 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 		roots.append(root)
 		distances.append(d)
 		heights.append(h)
-		batch.vertex(root + axes[i] * (.26 + h * .12), axes[i], ground, Vector2(-d, -2))
+		if not level:
+			batch.vertex(root + axes[i] * (.26 + h * .12), axes[i], ground, Vector2(-d, -2))
 	for i in counts.size():
 		var a := triangles[3 * i]
 		var b := triangles[3 * i + 1]
 		var c := triangles[3 * i + 2]
 		if maxf(distances[a], maxf(distances[b], distances[c])) < -3:
 			continue
-		batch.indices.append(a)
-		batch.indices.append(b)
-		batch.indices.append(c)
+		if not level:
+			batch.indices.append(a)
+			batch.indices.append(b)
+			batch.indices.append(c)
 		var extra := 2 if rest[a].z < 48 and distances[a] < 9 else 1
 		for k in counts[i] * extra:
+			if level and (i * 11 + k) % (3 if level == 1 else 15):
+				continue
 			var r := seed_node.child(i * 1024 + k).bytes
 			var u := r[0] / 256.0
 			var v := r[1] / 256.0
@@ -223,11 +264,15 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 			var p := rest[a] * u + rest[b] * v + rest[c] * w
 			var root := roots[a] * u + roots[b] * v + roots[c] * w
 			var normal := (axes[a] * u + axes[b] * v + axes[c] * w).normalized()
+			if level:
+				root = layouts.at_level(level)[0].project(p, normal, points, model.rest)
+				if root == Vector3.ZERO:
+					continue
 			var guide := style.direction(p, normal)
 			if p.z < 30 and p.y > 18:
 				guide = guide.lerp(Vector3(signf(p.x) * .14, 1, .5).slide(normal).normalized(), .66 * (1.0 - smoothstep(0, 20, distance))).normalized()
 			var height := heights[a] * u + heights[b] * v + heights[c] * w
 			var color := Pigment.sample(traits, r[10] / 256.0, r[11] / 256.0).lerp(base, .62)
 			color = color.darkened(r[12] / 1900.0)
-			_lock(batch, root, normal, guide, height, style, r, color)
+			_lock(batch, root, normal, guide, height, style, r, color, level)
 	return batch.mesh()

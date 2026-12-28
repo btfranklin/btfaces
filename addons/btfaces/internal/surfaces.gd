@@ -16,6 +16,41 @@ class Surface:
 	var rest := PackedFloat32Array()
 	var uv := PackedVector2Array()
 	var moisture := PackedVector2Array()
+	var projector: TriangleMesh
+
+	# Shoot from just outside the reference skin. Interpolate the displayed
+	# triangle's current positions, including age, contours and asymmetry.
+	func project(root: Vector3, normal: Vector3, points: PackedVector3Array, reference: PackedVector3Array, reach := 8.0) -> Vector3:
+		if not projector:
+			var faces := PackedVector3Array()
+			for index in indices:
+				faces.append(reference[source[index]] * 1000.0)
+			projector = TriangleMesh.new()
+			projector.create_from_faces(faces)
+		var hit := projector.intersect_segment(root + normal * reach, root - normal * reach)
+		if hit.is_empty():
+			return Vector3.ZERO
+		var i: int = hit.face_index * 3
+		var a := source[indices[i]]
+		var b := source[indices[i + 1]]
+		var c := source[indices[i + 2]]
+		var w := Geometry3D.get_triangle_barycentric_coords(hit.position,
+				reference[a] * 1000, reference[b] * 1000, reference[c] * 1000)
+		return (points[a] * w.x + points[b] * w.y + points[c] * w.z) * 1000.0
+
+	func reduced(map: Array) -> Surface:
+		var result := Surface.new()
+		result.indices = map[1]
+		for i in map[0]:
+			result.source.append(source[i])
+			if not rest.is_empty():
+				result.rest.append(rest[i * 3])
+				result.rest.append(rest[i * 3 + 1])
+				result.rest.append(rest[i * 3 + 2])
+				result.moisture.append(moisture[i])
+			if not uv.is_empty():
+				result.uv.append(uv[i])
+		return result
 
 	func arrays(points: PackedVector3Array, lids := PackedVector3Array()) -> Array:
 		var vertices := PackedVector3Array()
@@ -56,6 +91,19 @@ var surfaces: Array[Surface] = []
 var model_data: Model
 var lid_data
 var lip_loops := PackedInt32Array()
+var levels := {}
+
+
+func at_level(level: int) -> Array[Surface]:
+	if level == 0:
+		return surfaces
+	if not levels.has(level):
+		var maps: Array = load("res://addons/btfaces/data/detail.res").get_meta("level_%d" % level)
+		var selected: Array[Surface] = []
+		for i in surfaces.size():
+			selected.append(surfaces[i].reduced(maps[i]))
+		levels[level] = selected
+	return levels[level]
 
 
 # Near the opening the lips overlap in height. Follow their separate
@@ -166,7 +214,7 @@ func _material(i: int, iris: Color, seed_node: Seedpath.Seed, traits: Dictionary
 	return mat
 
 
-func build(points: PackedVector3Array, iris: Color, seed_node: Seedpath.Seed, traits: Dictionary, animated := false) -> ArrayMesh:
+func build(points: PackedVector3Array, iris: Color, seed_node: Seedpath.Seed, traits: Dictionary, animated := false, level: int = 0) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	var bindings: PackedVector3Array = lid_data.bind_closure(model_data, points) if animated else PackedVector3Array()
 	if animated:
@@ -174,11 +222,15 @@ func build(points: PackedVector3Array, iris: Color, seed_node: Seedpath.Seed, tr
 			_bind_lips()
 		for i in lip_loops:
 			bindings[absi(i)] = Vector3(1 if i > 0 else 0, 0, -1)
-	for i in surfaces.size():
+	var selected := at_level(level)
+	for i in selected.size():
 		var flags := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT if i == 0 else 0
 		if i == 0 and animated:
 			flags |= Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surfaces[i].arrays(points, bindings), [], {}, flags)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, selected[i].arrays(points, bindings), [], {}, flags)
 		mesh.surface_set_name(i, NAMES[i])
-		mesh.surface_set_material(i, _material(i, iris, seed_node, traits))
+		var material := _material(i, iris, seed_node, traits)
+		if level > 0 and (i == 0 or i >= 3):
+			material.set_shader_parameter("detail_level", level)
+		mesh.surface_set_material(i, material)
 	return mesh

@@ -1,9 +1,10 @@
 # Recognizable portraits in motion
 
-**Implemented through tranche 4.** This plan starts with the faces produced by the
+**All five tranches implemented.** This plan started with the faces produced by the
 [completed face design](face-design.md). The [API](../spec/API.md) and
 [generation contract](../spec/BEHAVIOR.md) describe the current library.
-Names and budgets below are design targets until their tranche ships.
+The original targets below are preserved for comparison. See the
+[chosen thresholds and budgets](controls.md#portrait-detail).
 
 A player should recognize a captain in a small portrait, see individual
 hairs and facial contours up close, and recognize the same person when
@@ -485,7 +486,9 @@ Run these for every tranche on its final code and assets.
    eye and mouth contact, neck continuity and OBJ agreement. Preserve
    the coefficient tolerance of 0.00002 and position tolerance of 0.000001 m
    across supported builds within a revision. Compare identical pixels
-   only on a fixed renderer and rig. Add a regression test for each defect.
+   only on a fixed renderer and rig. Test the current behavior contract.
+   Do not write tests for removed behavior. Use matched renders to review
+   artistic changes such as the shape of a smile.
    Review every reference face before any fixture change. Rebuild changed
    compiler outputs independently and verify their hashes and notices.
 4. Run `godot --headless --script tools/benchmark.gd` on both revisions.

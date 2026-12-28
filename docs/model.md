@@ -53,3 +53,27 @@ Stop on a checksum mismatch. Review numerical differences and compare the
 reference gallery before accepting a model change. Godot resource identifiers
 may differ between builds. The [checksums](../tools/model/checksums.txt)
 cover the inputs to the packer.
+
+## Rebuild the detail maps
+
+Start with a disposable checkout containing the verified head resource
+and installed Seedpath. Use Godot 4.8 and an isolated Python environment.
+The reference build used the MIT meshoptimizer Python package 0.2.30a0.
+Compiling its native module may require a C++ compiler.
+
+```sh
+python3 -m pip install 'meshoptimizer>=0.2.30a0' numpy
+godot --headless --import
+python3 tools/model/compile_detail.py
+shasum -a 256 addons/btfaces/data/detail.res
+python3 tools/check.py
+```
+
+The [packer](../tools/model/detail.gd) extracts the reference surfaces,
+eye rims and vertex positions. The [simplifier](../tools/model/compile_detail.py)
+locks landmarks and silhouette anchors, checks the retained indices and
+enforces per-surface budgets. The packer writes only maps and notices.
+The Godot 4.8 reference SHA-256 is
+`e2469dea0cef21a5cd1806b63991df1eaa4ea8f9ee8da380bdf251b192da36ee`.
+Check the toolchain if it differs. Repeat the [distance review](comparisons.md#automatic-detail-and-loading)
+before accepting changes. End users need neither Python nor meshoptimizer.

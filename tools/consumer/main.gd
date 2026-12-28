@@ -88,6 +88,23 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	head.set_pose("smile")
+	var cache := BTFaces.PortraitCache.new(2)
+	var job := faces.prepare(cache, person, edits, 2)
+	while not job.advance():
+		await get_tree().process_frame
+	var small := faces.generate_portrait(person, edits, 2, cache)
+	if not small or cache.hits != 1 or small.detail_level != 2:
+		get_tree().quit(1)
+		return
+	small.set_pose("concern")
+	for i in [2, 3, 1]:
+		small.set_detail(i)
+		if small.mesh.get_surface_count() != 5 or small.mesh.surface_get_array_len(0) >= mesh.surface_get_array_len(0):
+			get_tree().quit(1)
+			return
+		digest.update(small.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].to_byte_array())
+	small.free()
+	cache.clear()
 	print("BTFaces mesh ", digest.finish().hex_encode())
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():

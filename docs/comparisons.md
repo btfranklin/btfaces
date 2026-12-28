@@ -143,3 +143,35 @@ Other channels follow each identity's own idle schedule. Read the
 requested channels in the diagnostics and the sampled values in
 `poses.json`. The capture checks that reopening restores the open eye
 strip and that a reset reproduces the native directory frame.
+
+## Automatic detail and loading
+
+Use the completed motion capture as the previous stage. Combine both
+options to compare the smile and amusement poses as well as distance.
+
+```sh
+python3 tools/review/capture.py "$work/detail" --label Detail --motion --detail
+python3 tools/review/measure.py "$work/detail" "$work/motion"
+python3 tools/review/bundle.py "$work/distance" "$work/motion" "$work/detail"
+godot --headless --script tools/review/loading.gd
+godot --audio-driver Dummy --disable-vsync --resolution 96x96 --script tools/review/frames.gd -- --sweeps
+```
+
+Review the smile and amusement comparisons for the whole cast. Look
+at the curve of the lip opening and how the cheeks and eyes move
+together. Check that facial hair follows the expression.
+
+Compare the neutral core views at full detail with the previous stage.
+Inspect the automatic and forced images at native size before enlarging.
+Read `detail.json` for head height, level, triangles, materials and draws.
+Step through the zoom in both directions for 00, 04 and 22. Watch the
+hairline, jaw and changing smile across swaps. The capture verifies the
+sequence of levels and checks that jitter never triggers a swap.
+
+The loading probe compares staged builds, worker preparation, reuse and
+memory after warm-up. The draw probe uses an 800 × 870 viewport inside
+the small host window. Inspect cold draws separately from the repeated
+static and animated draws. Repeat with `--sweeps-only` to isolate moving
+portraits or `--gallery-only --static-only` for the 25-person comparison.
+Compare medians on the same renderer and investigate the slowest frames.
+Software-renderer wall times include CPU scheduling and draw completion.

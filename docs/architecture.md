@@ -176,3 +176,55 @@ region follows differently shaped faces. A hinge lowers the jaw, mouth
 interior and lower teeth. Lip pressure limits opening. The skin shader
 adjusts normals from nearby displacements. Idle and manual poses share
 these functions. Neither path constructs a new mesh per frame.
+
+A positive smile spreads the lips horizontally and lifts the center a
+little. The rise becomes steeper near the corners. This leaves a shallow
+curve under the incisors. Cheek lift raises the lower lids, with the
+effect fading as each eye closes so that both edges meet at the seam.
+
+## Choosing portrait detail
+
+The [compiler](model.md#rebuild-the-detail-maps) reduces each material
+surface separately. Its 113,524-byte resource holds three sets of vertex
+and triangle indices. The generator computes the identity once for a
+requested build, gathers the selected points with their original reference
+coordinates, eye UVs, lid bindings and masks, then recomputes normals from
+the new triangles. It can build Distant without creating any finer mesh.
+The plain mesh, vertex array and OBJ paths still use the full topology.
+
+The portrait projects its neutral crown and chin through the supplied
+camera. Hair, animated features and the viewer's current expression do
+not change those anchors. A directory head occupies about 80 pixels of
+its frame, and a call head about 40. The initial 96 and 40 pixel boundaries
+lost cheek curvature in the directory and split the call gallery between
+two levels. The [final thresholds](controls.md#portrait-detail) keep both
+sizes one level finer. A 10% margin on either side prevents oscillation.
+
+The generator takes nested subsets of the same hair samples and fits
+their roots to the displayed surface. A projected point on a reference
+triangle supplies the weights for its deformed position. Fewer, wider
+strands and fitted scalp and beard surfaces retain coverage. At Low the
+individual lashes disappear. At Distant only the scalp foundation remains
+for head hair. Shaders reduce fine highlights and skin detail. Switching
+levels rebinds the current pose and layer visibility to the new surfaces.
+
+## Loading and reuse
+
+The [cache](../addons/btfaces/portrait_cache.gd) holds meshes in order of
+last use. Its key combines the person hash, resolved weights, traits and
+level. Each entry contains all available layers. Each live portrait owns
+its material overrides, pose, visibility and selection history. Separate
+portraits can follow separate cameras and share the same cache. Evicting
+an entry releases the cache's reference. Live portraits retain the levels
+they have used, so budget for those meshes separately.
+
+[Preparation](../addons/btfaces/bt_faces.gd) snapshots the edits. A worker
+can evaluate vertices into a private buffer using the initialized model.
+The main thread builds the mesh, brows and lashes, scalp and beard in
+separate steps, then publishes the result. Cancellation joins the worker
+and drops the result. In a Godot 4.8 Linux loading trial with four Low
+portraits the worker reduced the longest main-thread step from 73 ms
+to 39 ms. A Medium cache hit took about 2.5 ms against 214 ms for a miss.
+These measurements vary with the machine. Prepare levels and draw them
+during loading to cover mesh creation and shader compilation before use.
+See the [cast example](../addons/btfaces/README.md#detail-and-loading).

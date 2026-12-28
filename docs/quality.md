@@ -22,6 +22,13 @@ parameters and the portrait attachments. It must match before and after PCK expo
 errors, leaks, failed assertions, missing success markers and timeouts fail
 the check. Release archives exclude the workshop, tools and Seedpath.
 
+The [detail checks](../tests/detail.gd) cover all four mesh budgets,
+vertex attributes, camera projection, hysteresis, pose continuity,
+edit snapshots, cancellation, eviction and independent materials.
+Rebuild changed [detail maps](model.md#rebuild-the-detail-maps) in a
+separate checkout. Use the [loading and draw probes](comparisons.md#automatic-detail-and-loading)
+to compare costs outside the correctness suite.
+
 For a matched review of all 25 people, follow the [comparison guide](comparisons.md).
 For workshop publicity images, use the reference gallery and compare profiles, lips,
 eyelids, winding and the neck join. Run `godot --audio-driver Dummy --script tools/capture.gd`

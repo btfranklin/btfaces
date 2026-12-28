@@ -14,13 +14,15 @@ func _init(head: MeshInstance3D) -> void:
 		centers.append(box.get_center() * 1000.0)
 	_bind(head)
 	for child in head.get_children():
-		if child is MeshInstance3D:
+		if child is MeshInstance3D and child.mesh:
 			_bind(child)
 
 
 func _bind(part: MeshInstance3D) -> void:
 	for i in part.mesh.get_surface_count():
-		var material := part.mesh.surface_get_material(i) as ShaderMaterial
+		var material := part.get_surface_override_material(i) as ShaderMaterial
+		if not material:
+			material = part.mesh.surface_get_material(i) as ShaderMaterial
 		if material:
 			material.set_shader_parameter("eye_left", centers[0])
 			material.set_shader_parameter("eye_right", centers[1])

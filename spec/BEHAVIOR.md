@@ -99,3 +99,23 @@ gaze at center during playback. `head.set_pose("neutral")` releases
 that direction. Use `head.reset_pose()` to stop idle as well. A reset
 bypasses the shader deformation path. Motion does not change seeded
 traits, identity edits, neutral geometry or later generation.
+
+## Detail selection
+
+A portrait measures its neutral crown-to-chin span in meters. It projects
+that span parallel to camera up at the eye midpoint, with the node's
+vertical scale. Hair, head turns and expressions cannot trigger a switch.
+Perspective and orthographic projection use the camera's own viewport.
+Each portrait keeps independent [thresholds and history](../docs/controls.md#portrait-detail).
+A forced choice clears that history. The first automatic sample uses
+the nominal thresholds. Subsequent samples move to finer detail at 110%
+of a boundary and coarser detail below 90%. A large jump can skip levels.
+
+Cache keys include the full identity hash, resolved coefficients, resolved
+traits including grooming and the selected level. Every entry includes
+all available layers. Visibility, clock, pose and camera settings are
+per-instance and never change a cached entry. A level change reapplies
+the current pose and layer choices. The neutral geometry, plain generation
+calls and OBJ stay at full resolution. Smile and amusement now move the
+outside of the mouth more than the center. Cheek lift also narrows the
+lid opening, easing off as a blink reaches its fitted seam.

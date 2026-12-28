@@ -8,6 +8,7 @@ var source := PackedInt32Array()
 var lids: Lids
 var rest: PackedVector3Array
 var model
+var layouts
 
 
 class Strips:
@@ -72,6 +73,7 @@ class Strips:
 func _init(data, fitted: Lids, surfaces) -> void:
 	lids = fitted
 	model = data
+	layouts = surfaces
 	rest = data.rest
 	var skin = surfaces.surfaces[0]
 	var faces := PackedVector3Array()
@@ -87,7 +89,10 @@ func _init(data, fitted: Lids, surfaces) -> void:
 	brow_surface.create_from_faces(faces)
 
 
-func _bind(points: PackedVector3Array, x: float, y: float, audit: Dictionary) -> Vector3:
+func _bind(points: PackedVector3Array, x: float, y: float, audit: Dictionary, level: int) -> Vector3:
+	if level:
+		var skin = layouts.at_level(level)[0]
+		return skin.project(Vector3(x, y, -20), Vector3.FORWARD, points, rest, 45.0)
 	var hit := brow_surface.intersect_segment(Vector3(x, y, -60), Vector3(x, y, 45))
 	if hit.is_empty():
 		return Vector3.ZERO
@@ -107,7 +112,7 @@ func _bind(points: PackedVector3Array, x: float, y: float, audit: Dictionary) ->
 
 
 func _brows(batch: Strips, points: PackedVector3Array, seed_node: Seedpath.Seed,
-		traits: Dictionary, pigment: Color, gray: float, audit: Dictionary) -> void:
+		traits: Dictionary, pigment: Color, gray: float, audit: Dictionary, level: int) -> void:
 	if traits.brow_density <= 0:
 		return
 	var shape := seed_node.child("shape").random()
@@ -118,13 +123,13 @@ func _brows(batch: Strips, points: PackedVector3Array, seed_node: Seedpath.Seed,
 	var peak := lerpf(.54, .74, shape.random())
 	var depth := lerpf(3.6, 8.8, shape.random())
 	var fall := lerpf(1.0, 5.0, shape.random())
-	var width := lerpf(.29, .44, shape.random())
+	var width := lerpf(.29, .44, shape.random()) * float([1, 1.85, 5.5, 11.0][level])
 	var unruly := lerpf(.3, 1.6, shape.random())
 	for side in 2:
 		var sign_x := side * 2 - 1
 		var strand_seed := seed_node.child(side)
 		var shift := strand_seed.child("height").random().random() * 1.3 - .65
-		for i in 580:
+		for i in range(0, 580, [1, 2, 8, 32][level]):
 			# Fixed candidate indices keep roots stable across density changes.
 			var r := strand_seed.child(i).bytes
 			if r[0] / 256.0 >= traits.brow_density:
@@ -148,7 +153,7 @@ func _brows(batch: Strips, points: PackedVector3Array, seed_node: Seedpath.Seed,
 				var h: float = y + shift + arch + v * thickness + across * t
 				if t == .5:
 					h += .25 + r[9] / 550.0
-				var pos := _bind(points, sign_x * (inner + at * span), h, audit)
+				var pos := _bind(points, sign_x * (inner + at * span), h, audit, level)
 				if pos == Vector3.ZERO:
 					break
 				arc = Vector3(sign_x * .55 * at, .1, -1).normalized()
@@ -162,8 +167,8 @@ func _brows(batch: Strips, points: PackedVector3Array, seed_node: Seedpath.Seed,
 
 
 func _lashes(batch: Strips, points: PackedVector3Array, seed_node: Seedpath.Seed,
-		length: float, pigment: Color, audit: Dictionary) -> void:
-	if length <= 0:
+		length: float, pigment: Color, audit: Dictionary, level: int) -> void:
+	if length <= 0 or level >= 2:
 		return
 	var closure := lids.closure(model, points)
 	for side in 2:
@@ -173,7 +178,7 @@ func _lashes(batch: Strips, points: PackedVector3Array, seed_node: Seedpath.Seed
 		for lower in 2:
 			var count := 43 if lower else 96
 			var seeds := seed_node.child(side, lower)
-			for i in count:
+			for i in range(0, count, 2 if level else 1):
 				var r := seeds.child(i).bytes
 				var t := (i + r[0] / 256.0) / count
 				var at := lerpf(29.0, 12.0, t) if lower else lerpf(39.0, 56.0, t)
@@ -198,11 +203,11 @@ func _lashes(batch: Strips, points: PackedVector3Array, seed_node: Seedpath.Seed
 				var normal := Vector3(0, -signf(curl), -absf(curl)).normalized()
 				var edge: int = side * (rim.size() + 1) + int(at) % rim.size()
 				var binding := closure[edge].lerp(closure[edge + 1], at - int(at))
-				batch.strand(root, mid, tip, normal, .18 if lower else .28, pigment, binding, lower + 1.0)
+				batch.strand(root, mid, tip, normal, (.18 if lower else .28) * (1.65 if level else 1.0), pigment, binding, lower + 1.0)
 
 
 func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary,
-		audit: Dictionary = {}) -> Dictionary:
+		audit: Dictionary = {}, level: int = 0) -> Dictionary:
 	var face := person.child("face")
 	var color: float = traits.hair_color
 	var gray := smoothstep(40, 92, traits.age_years) * .54
@@ -212,8 +217,8 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 	var result := {}
 	if audit.has("inspect"):
 		audit.merge({"root_mm": 0.0, "weight_error": 0.0, "min_weight": 1.0, "lash_mm": INF}, true)
-	_brows(brows, points, face.child("brows"), traits, pigment, gray, audit)
-	_lashes(lashes, points, face.child("lashes"), traits.lash_length, pigment.darkened(.55), audit)
+	_brows(brows, points, face.child("brows"), traits, pigment, gray, audit, level)
+	_lashes(lashes, points, face.child("lashes"), traits.lash_length, pigment.darkened(.55), audit, level)
 	brows.commit(result, "brows")
 	lashes.commit(result, "lashes")
 	return result

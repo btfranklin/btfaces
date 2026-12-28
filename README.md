@@ -14,7 +14,9 @@ uses GDScript and Godot shaders for eyes and skin.
 
 Call `head.set_pose("smile")` on a portrait to try an expression.
 Start idle movement with `head.play()`. The [pose controls](docs/controls.md#pose)
-also work in the workshop.
+also work in the workshop. Call `head.set_auto_detail(camera)` for a
+zoomable view or [prepare a cast](addons/btfaces/README.md#detail-and-loading)
+while a scene loads.
 
 ## Try the workshop
 

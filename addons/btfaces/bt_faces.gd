@@ -12,6 +12,7 @@ const Groom := preload("internal/groom.gd")
 const Scalp := preload("internal/scalp.gd")
 const Beard := preload("internal/beard.gd")
 const Portrait := preload("portrait.gd")
+const PortraitCache := preload("portrait_cache.gd")
 const STYLES := {
 	"hair_style": ["bare", "crop", "swept", "parted", "curly"],
 	"beard_style": ["clean", "stubble", "mustache", "goatee", "sideburns", "full"],
@@ -257,13 +258,20 @@ func generate_vertices(person: Seedpath.Seed, controls: Controls = null) -> Pack
 	var weights := get_weights(person, controls)
 	if weights.is_empty():
 		return PackedVector3Array()
+	_initialize_tables()
+	return _fit(_model.vertices(weights), person, weights, get_traits(person, controls))
+
+
+func _initialize_tables() -> void:
 	if _lids == null:
 		_lids = Lids.new(_model)
 		_aging = Aging.new(_model.rest)
 		_contours = Contours.new(_model.rest, _model.faces)
 		_asymmetry = Asymmetry.new(_model.rest)
-	var points := _model.vertices(weights)
-	var traits := get_traits(person, controls)
+
+
+func _fit(points: PackedVector3Array, person: Seedpath.Seed, weights: PackedFloat32Array,
+		traits: Dictionary) -> PackedVector3Array:
 	var values := _values(weights)
 	_contours.apply(points, traits, values)
 	_aging.apply(points, person.child("face", "age"), traits.age_years)
@@ -280,12 +288,12 @@ func generate_mesh(person: Seedpath.Seed, controls: Controls = null) -> ArrayMes
 	return _mesh(points, person, get_traits(person, controls))
 
 
-func _mesh(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary, animated := false) -> ArrayMesh:
+func _mesh(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary, animated := false, level := 0) -> ArrayMesh:
 	if _surfaces == null:
 		_surfaces = Surfaces.new(_model, _lids)
 	var pigments := ["513323", "76462c", "936538", "635335", "546245", "4c646d", "597c90"]
 	var index := person.child("face", "eyes", "iris").random().below(pigments.size())
-	return _surfaces.build(points, Color(pigments[index]), person.child("face", "skin"), traits, animated)
+	return _surfaces.build(points, Color(pigments[index]), person.child("face", "skin"), traits, animated, level)
 
 
 ## The caller owns the returned node and must add it to a tree or free it.
@@ -299,28 +307,143 @@ func generate(person: Seedpath.Seed, controls: Controls = null) -> MeshInstance3
 
 
 ## Optional groomed portrait. The caller owns the entire subtree.
-func generate_portrait(person: Seedpath.Seed, controls: Controls = null) -> Portrait:
-	var points := generate_vertices(person, controls)
-	if points.is_empty():
+func generate_portrait(person: Seedpath.Seed, controls: Controls = null, level: int = 0,
+		cache: PortraitCache = null) -> Portrait:
+	var request := _request(person, controls, level, cache)
+	if request.is_empty():
 		return null
+	var entry := _level(level, request)
+	return Portrait.new(entry, person, level, _level.bind(request), cache != null)
+
+
+func prewarm(cache: PortraitCache, person: Seedpath.Seed, controls: Controls = null,
+		level: int = 0) -> bool:
+	if cache == null:
+		return false
+	var request := _request(person, controls, level, cache)
+	if request.is_empty():
+		return false
+	_level(level, request)
+	return true
+
+
+# Resolve controls now. Editing the caller's object later cannot change an
+# already displayed head when the camera crosses a boundary.
+func _request(person: Seedpath.Seed, controls: Controls, level: int, cache: PortraitCache) -> Dictionary:
+	if level < 0 or level > 3 or not _valid(person, controls):
+		return {}
 	var traits := get_traits(person, controls)
-	var head := _mesh(points, person, traits, true)
-	if _groom == null:
-		_groom = Groom.new(_model, _lids, _surfaces)
-	var layers := _groom.build(points, person, traits)
-	if traits.hair_style != "bare":
-		if _scalp == null:
-			_scalp = Scalp.new(_model, _surfaces)
-		var scalp := _scalp.build(points, person, traits)
-		if scalp:
-			layers.scalp = scalp
-	if traits.beard_style != "clean" and traits.beard_density > 0:
-		if _beard == null:
-			_beard = Beard.new(_model, _surfaces)
-		var beard := _beard.build(points, person, traits)
-		if beard:
-			layers.beard = beard
-	return Portrait.new(head, layers, person)
+	var weights := get_weights(person, controls)
+	var key := ""
+	if cache:
+		key = person.hex + var_to_bytes([weights, traits]).hex_encode()
+	return {"cache": cache, "key": key, "person": person, "weights": weights,
+			"traits": traits, "points": PackedVector3Array()}
+
+
+## A loading job belongs to its caller. Advance on the main thread. Only
+## the weighted vertex sum can run off-thread, using a private point buffer.
+class Preparation extends RefCounted:
+	var _advance: Callable
+	var _worker: Thread
+	var _stage := 0
+	var _entry := {}
+	var _cancelled := false
+
+	func advance() -> bool:
+		if not _cancelled and _entry.is_empty():
+			_advance.call(self)
+		return _cancelled or not _entry.is_empty()
+
+	func cancel() -> void:
+		_cancelled = true
+		_advance = Callable()
+		_entry = {}
+		_join()
+
+	func _join() -> PackedVector3Array:
+		if _worker and _worker.is_started():
+			return _worker.wait_to_finish()
+		return PackedVector3Array()
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_PREDELETE and _worker and _worker.is_started():
+			_worker.wait_to_finish()
+
+
+## Stage one level into a caller-owned cache during loading. Controls are
+## resolved immediately. Cancel a superseded job before advancing it again.
+func prepare(cache: PortraitCache, person: Seedpath.Seed, controls: Controls = null,
+		level: int = 0, background := true) -> Preparation:
+	if cache == null:
+		return null
+	var request := _request(person, controls, level, cache)
+	if request.is_empty():
+		return null
+	return _start(level, request, background)
+
+
+func _level(level: int, request: Dictionary) -> Dictionary:
+	var job := _start(level, request, false)
+	while not job.advance():
+		pass
+	return job._entry
+
+
+func _start(level: int, request: Dictionary, background: bool) -> Preparation:
+	var job := Preparation.new()
+	var cache: PortraitCache = request.cache
+	var key: String = request.key + str(level)
+	if cache:
+		job._entry = cache._find(key)
+		if not job._entry.is_empty():
+			request.points = job._entry.points
+			return job
+	_initialize_tables()
+	if request.points.is_empty() and background:
+		job._worker = Thread.new()
+		job._worker.start(_model.vertices.bind(request.weights), Thread.PRIORITY_LOW)
+	job._advance = _advance.bind(level, request, key)
+	return job
+
+
+func _advance(job: Preparation, level: int, request: Dictionary, key: String) -> void:
+	var person: Seedpath.Seed = request.person
+	var traits: Dictionary = request.traits
+	var points: PackedVector3Array = request.points
+	match job._stage:
+		0:
+			if job._worker and job._worker.is_alive():
+				return
+			if points.is_empty():
+				points = job._join()
+				if points.is_empty():
+					points = _model.vertices(request.weights)
+				request.points = _fit(points, person, request.weights, traits)
+		1:
+			request.mesh = _mesh(points, person, traits, true, level)
+		2:
+			if _groom == null:
+				_groom = Groom.new(_model, _lids, _surfaces)
+			request.layers = _groom.build(points, person, traits, {}, level)
+		3:
+			if traits.hair_style != "bare":
+				if _scalp == null:
+					_scalp = Scalp.new(_model, _surfaces)
+				var scalp := _scalp.build(points, person, traits, level)
+				if scalp:
+					request.layers.scalp = scalp
+		4:
+			if traits.beard_style != "clean" and traits.beard_density > 0:
+				if _beard == null:
+					_beard = Beard.new(_model, _surfaces)
+				var beard := _beard.build(points, person, traits, level)
+				if beard:
+					request.layers.beard = beard
+			job._entry = {"mesh": request.mesh, "layers": request.layers, "points": points}
+			if request.cache:
+				request.cache._store(key, job._entry)
+	job._stage += 1
 
 
 ## Export the original polygon groups in meters with attribution.

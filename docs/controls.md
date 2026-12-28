@@ -135,3 +135,23 @@ Click a value to clear an override. **Play** adds idle motion to the
 undirected channels. Drag the timeline to pause and seek. **Reset pose**
 returns to the neutral still. Clay and wire inspection use the unposed
 mesh. The copied example includes the pose separately from identity edits.
+
+## Portrait detail
+
+The shaded preview starts at **Full**. Choose **Automatic** to follow
+the camera or force any level to see what it preserves. The gallery
+chooses automatically. Clay, wire and OBJ always use full geometry.
+
+| Level | Neutral head height on first selection | Head triangles |
+| --- | --- | ---: |
+| 0 Full | 240 px and above | 48,836 |
+| 1 Medium | 72 to less than 240 px | 15,940 |
+| 2 Low | 32 to less than 72 px | 3,950 |
+| 3 Distant | Below 32 px | 985 |
+
+Hair and other attachments are counted separately. The 160 × 174
+directory and 80 × 87 call put a typical head near 80 and 40 pixels
+respectively. The original 96 and 40 pixel boundaries pushed the
+directory into Low and split similar calls between two levels.
+The revised thresholds keep the directory at Medium and the call at Low.
+After selection, the camera must move 10% past a boundary to switch.

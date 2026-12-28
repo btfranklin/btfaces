@@ -11,12 +11,12 @@ const CHANNELS := {
 const EXPRESSIONS := ["neutral", "smile", "suspicion", "anger", "concern", "amusement", "resting"]
 const PRESETS := {
 	"neutral": {},
-	"smile": {"smile": .84, "cheek_lift": .6, "brow_lift": .1},
+	"smile": {"smile": .79, "cheek_lift": .64, "brow_lift": -.06},
 	"suspicion": {"brow_lift": -.35, "brow_pinch": .52, "lip_press": .5, "gaze_x": .46,
 			"blink_left": .22, "blink_right": .09, "smile": -.18},
 	"anger": {"brow_lift": -.82, "brow_pinch": .93, "smile": -.53, "lip_press": .86},
 	"concern": {"brow_lift": .72, "brow_pinch": .7, "smile": -.62, "jaw_open": .11},
-	"amusement": {"brow_lift": .47, "cheek_lift": .86, "smile": .96, "jaw_open": .46},
+	"amusement": {"brow_lift": .05, "cheek_lift": .9, "smile": .97, "jaw_open": .42},
 }
 
 var playing: bool:
@@ -38,21 +38,128 @@ var _grooming := true
 var _skin: ShaderMaterial
 
 
-func _init(head: ArrayMesh, layers: Dictionary, person: Seedpath.Seed) -> void:
+const THRESHOLDS := [240., 72., 32.]
+var detail_level: int:
+	get: return _level
+var _level := -1
+var _history := false
+var _camera: Camera3D
+var _height: float
+var _build: Callable
+var _shared := false
+var _levels := {}
+
+
+func _init(entry: Dictionary, person: Seedpath.Seed, level: int, build: Callable, shared: bool) -> void:
 	_person = person
+	_build = build
+	_shared = shared
+	# Crown and chin in the neutral mesh. Hair, pose and the neck are excluded.
+	_height = entry.points[10527].y - entry.points[965].y
 	set_process(false)
 	visibility_changed.connect(_update_processing)
 	for key in CHANNELS:
 		_pose[key] = 0.0
-	mesh = head
-	_skin = head.surface_get_material(head.surface_find_by_name("Skin"))
-	for key in layers:
-		var layer := MeshInstance3D.new()
-		layer.name = key
-		layer.mesh = layers[key]
-		add_child(layer)
-		_layers[key] = layer
-		set_layer(key, true)
+	_levels[level] = entry
+	_show_level(level)
+
+
+static func level_for_pixels(pixels: float) -> int:
+	if not is_finite(pixels) or pixels < 0:
+		return -1
+	for i in THRESHOLDS.size():
+		if pixels >= THRESHOLDS[i]:
+			return i
+	return THRESHOLDS.size()
+
+
+func projected_height(camera: Camera3D) -> float:
+	if not is_instance_valid(camera) or not camera.is_inside_tree() or not is_inside_tree():
+		return 0.0
+	if camera.is_position_behind(global_position):
+		return 0.0
+	var half := camera.global_basis.y.normalized() * (_height * global_basis.y.length() * .5)
+	return camera.unproject_position(global_position + half).distance_to(
+			camera.unproject_position(global_position - half))
+
+
+func set_detail(level: int) -> bool:
+	if level < 0 or level > THRESHOLDS.size():
+		return false
+	set_auto_detail(null)
+	_show_level(level)
+	return true
+
+
+func select_detail(pixels: float) -> int:
+	if not is_finite(pixels) or pixels < 0:
+		return -1
+	_camera = null
+	_update_processing()
+	_select(pixels)
+	return _level
+
+
+func set_auto_detail(camera: Camera3D) -> void:
+	_camera = camera
+	_history = false
+	_update_processing()
+	if is_visible_in_tree() and is_instance_valid(_camera) and _camera.is_inside_tree():
+		_select(projected_height(_camera))
+
+
+func _select(pixels: float) -> void:
+	var next := level_for_pixels(pixels)
+	if _history:
+		next = _level
+		while next > 0 and pixels >= THRESHOLDS[next - 1] * 1.1:
+			next -= 1
+		while next < THRESHOLDS.size() and pixels < THRESHOLDS[next] * .9:
+			next += 1
+	_history = true
+	_show_level(next)
+
+
+## Prepare during loading. All four results stay with this node until disposal.
+func prewarm_levels() -> void:
+	for level in THRESHOLDS.size() + 1:
+		if not _levels.has(level):
+			_levels[level] = _build.call(level)
+
+
+func _install(part: MeshInstance3D, shape: ArrayMesh) -> void:
+	part.mesh = shape
+	if _shared:
+		for i in shape.get_surface_count():
+			part.set_surface_override_material(i, shape.surface_get_material(i).duplicate())
+
+
+func _show_level(level: int) -> void:
+	if level == _level:
+		return
+	if not _levels.has(level):
+		_levels[level] = _build.call(level)
+	# Reset uniforms on the outgoing level before retaining it for reuse.
+	if _motion:
+		_motion.reset()
+	_level = level
+	var entry: Dictionary = _levels[level]
+	_install(self, entry.mesh)
+	_skin = get_surface_override_material(0) if _shared else mesh.surface_get_material(0)
+	for key in _layers:
+		if not entry.layers.has(key):
+			_layers[key].visible = false
+			_layers[key].mesh = null
+	for key in entry.layers:
+		if not _layers.has(key):
+			var node := MeshInstance3D.new()
+			node.name = key
+			add_child(node)
+			_layers[key] = node
+		_install(_layers[key], entry.layers[key])
+		set_layer(key, _enabled.get(key, true))
+	_motion = null
+	_evaluate()
 
 
 ## Restore each layer's own setting after inspecting the bare head.
@@ -63,9 +170,11 @@ func set_grooming(enabled: bool) -> void:
 
 
 func set_layer(layer: String, enabled: bool) -> void:
-	if not _layers.has(layer):
+	if layer not in ["brows", "lashes", "scalp", "beard"]:
 		return
 	_enabled[layer] = enabled
+	if not _layers.has(layer) or not _layers[layer].mesh:
+		return
 	_layers[layer].visible = _grooming and enabled
 	if layer == "brows":
 		_skin.set_shader_parameter("drawn_brow", .12 if _grooming and enabled else 1.0)
@@ -149,7 +258,7 @@ func _evaluate() -> void:
 
 
 func _update_processing() -> void:
-	set_process(_playing and is_visible_in_tree())
+	set_process((_playing or is_instance_valid(_camera)) and is_visible_in_tree())
 
 
 func _enter_tree() -> void:
@@ -162,5 +271,19 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(_camera):
+		if _camera.is_inside_tree():
+			_select(projected_height(_camera))
+	elif not _playing:
+		set_process(false)
 	if _playing:
 		sample_at(_elapsed + delta)
+
+
+func _notification(what: int) -> void:
+	# Detach private overrides before Godot destroys the shared mesh users.
+	if what == NOTIFICATION_PREDELETE and _shared:
+		for part in [self] + _layers.values():
+			if is_instance_valid(part):
+				for i in part.get_surface_override_material_count():
+					part.set_surface_override_material(i, null)

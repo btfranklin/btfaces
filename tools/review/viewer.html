@@ -59,6 +59,8 @@ summary { cursor:pointer }
 <button data-mode="cast">All 25</button>
 <button data-mode="stages">Progression</button>
 <button id="motion" data-mode="motion" hidden>Motion</button>
+<button id="auto" data-mode="auto" hidden>Automatic</button>
+<button id="zoom" data-mode="zoom" hidden>Zoom</button>
 </div>
 </header>
 <nav aria-label="Views">
@@ -68,6 +70,7 @@ summary { cursor:pointer }
 <button id="next" aria-label="Next person">→</button>
 </div>
 <select id="view" aria-label="Portrait size or diagnostic"></select>
+<select id="size" aria-label="Detail comparison size" hidden></select>
 <select id="track" aria-label="Motion cast" hidden>
 <option value="cast">All 25 · 160 × 174</option>
 <option value="close">Close-ups · 00, 04, 22</option>
@@ -100,16 +103,24 @@ const person = i => "port/" + tag(i);
 const views = new Map();
 const last = stages.length - 1;
 const movie = stages.findLast(stage => stage.timeline.length);
+const detail = stages.findLast(stage => stage.zoom.length);
+const level = ["Full", "Medium", "Low", "Distant"];
 let mode = "pair", native = false, timer;
-if (movie) {
-  $("motion").hidden = false;
-  $("time").max = movie.timeline.length - 1;
+$("motion").hidden = !movie;
+if (detail) {
+  $("auto").hidden = $("zoom").hidden = false;
+  for (const key of [...names, "distant"]) {
+    const label = titles[names.indexOf(key)] || "Distant";
+    $("size").add(new Option(label + "  ·  " + detail.views["auto-" + key].join(" × "), key));
+  }
+  $("size").value = "directory";
 }
 for (let i=0; i<25; i++) $("person").add(new Option(person(i), i));
 stages.forEach((stage, i) => {
   for (const id of ["left","right"]) $(id).add(new Option(stage.name, i));
   for (const [key,size] of Object.entries(stage.views))
-    if (!stage.timeline.some(frame => key === frame.cast || key === frame.close)) views.set(key,size);
+    if (!stage.timeline.some(frame => key === frame.cast || key === frame.close)
+        && !stage.zoom.some(frame => key === frame.view)) views.set(key,size);
 });
 $("left").value = last - 1;
 $("right").value = last;
@@ -147,13 +158,17 @@ function pause() {
   $("play").textContent = "Play";
 }
 function seek(index) {
-  const count = movie.timeline.length;
+  const zoom = mode === "zoom";
+  const sequence = zoom ? detail.zoom : movie.timeline;
+  const count = sequence.length;
   index = (index + count) % count;
-  const sample = movie.timeline[index];
+  const sample = sequence[index];
+  $("time").max = count - 1;
   $("time").value = index;
   $("cue").textContent = tag(index + 1) + " / " + count + "  ·  " +
     sample.seconds.toFixed(1) + " s  ·  " + sample.cue;
-  const path = movie.folder + "/" + sample[$("track").value];
+  if (zoom) $("cue").textContent += "  ·  " + sample.pixels.toFixed(1) + " px  ·  " + level[sample.level];
+  const path = zoom ? detail.folder + "/" + sample.view : movie.folder + "/" + sample[$("track").value];
   for (const image of $("gallery").querySelectorAll("img")) {
     const file = path + "/port-" + image.dataset.id + ".png";
     image.parentNode.href = file;
@@ -184,6 +199,9 @@ function show() {
   const hidden = $("hide").checked;
   const cast = mode === "cast";
   const motion = mode === "motion";
+  const zoom = mode === "zoom";
+  const auto = mode === "auto";
+  const animated = motion || zoom;
   const close = motion && $("track").value === "close";
   const gallery = $("gallery");
   const valid = stages.filter(s => s.views[view]);
@@ -194,12 +212,14 @@ function show() {
       selector.value = stages.indexOf(id === "left" ? valid.at(-2) : valid.at(-1));
   }
   const pair = mode === "pair" && valid.length > 1;
-  const picks = motion ? [movie] : mode === "stages" ? valid :
+  const picks = auto ? [detail, detail] : zoom ? [detail] : motion ? [movie] : mode === "stages" ? valid :
     pair ? [stages[$("left").value], stages[$("right").value]] : valid.length === 1 ? valid : [stages[$("right").value]];
-  $("timeline").hidden = $("track").hidden = !motion;
-  $("view").hidden = motion;
-  $("people").hidden = cast || motion;
-  $("settings").hidden = motion || hidden || mode === "stages" || valid.length === 1;
+  $("timeline").hidden = !animated;
+  $("track").hidden = !motion;
+  $("size").hidden = !auto;
+  $("view").hidden = animated || auto;
+  $("people").hidden = cast || animated;
+  $("settings").hidden = animated || auto || hidden || mode === "stages" || valid.length === 1;
   $("links").hidden = hidden;
   $("leftField").hidden = !pair;
   $("rightField").firstChild.textContent = pair ? "Right " : "Cast ";
@@ -208,22 +228,30 @@ function show() {
     button.setAttribute("aria-pressed", button.dataset.mode === mode);
   gallery.replaceChildren();
   gallery.classList.toggle("native", native);
-  gallery.style.setProperty("--cols", close ? 3 : cast || motion ? 5 : Math.min(picks.length,3));
-  const ids = close ? movie.timeline[0].ids : cast || motion ? Array.from({length:25}, (_,i) => i) : [+ $("person").value];
-  for (const id of ids) for (const stage of picks) {
+  gallery.style.setProperty("--cols", close || zoom ? 3 : cast || motion ? 5 : Math.min(picks.length,3));
+  const ids = zoom ? detail.zoom[0].ids : close ? movie.timeline[0].ids :
+    cast || motion ? Array.from({length:25}, (_,i) => i) : [+ $("person").value];
+  for (const id of ids) for (const [column,stage] of picks.entries()) {
     const figure = document.createElement("figure");
     const caption = document.createElement("figcaption");
     const code = document.createElement("b");
     code.textContent = person(id);
     caption.append(code);
-    if (!hidden) caption.append(stage.name);
+    let key = view, label = stage.name;
+    if (auto) {
+      const size = $("size").value, selected = "auto-" + size;
+      const [pixels, actual] = detail.levels[selected][id];
+      key = column ? selected : size === "distant" ? "forced-distant" : size;
+      label = column ? "Automatic · " + level[actual] + " · " + pixels.toFixed(1) + " px" : "Forced full";
+    }
+    if (!hidden) caption.append(label);
     figure.append(caption);
-    const file = motion ? "" : stage.folder + "/" + view + "/port-" + tag(id) + ".png";
+    const file = animated ? "" : stage.folder + "/" + key + "/port-" + tag(id) + ".png";
     const anchor = link(figure, file, "");
     const image = document.createElement("img");
     image.alt = caption.textContent;
     image.dataset.id = tag(id);
-    if (!motion) image.src = file;
+    if (!animated) image.src = file;
     image.onerror = () => caption.append(" Missing frame");
     anchor.append(image);
     if (cast) anchor.onclick = event => {
@@ -234,9 +262,11 @@ function show() {
     };
     gallery.append(figure);
   }
-  if (motion) {
+  if (animated) {
     seek(+$("time").value);
-    $("help").textContent = "A directed blink, glance and smile over each person’s idle motion. " +
+    $("help").textContent = zoom ?
+      "Follow the projected height from near to far and back. Watch for unwanted switches during jitter. Use ← and → to step." :
+      "A directed blink, glance and smile over each person’s idle motion. " +
       "Use ← and → to step. Switch between the cast and close-ups at the same instant.";
     return;
   }
@@ -252,11 +282,15 @@ $("next").onclick = () => step(1);
 $("prev").onclick = () => step(-1);
 $("pixels").onclick = () => { native = !native; show() };
 for (const button of $("modes").children)
-  button.onclick = () => { mode = button.dataset.mode; show() };
-for (const id of ["left","right","hide","person","view","track"]) $(id).onchange = show;
+  button.onclick = () => {
+    if (mode !== button.dataset.mode) $("time").value = 0;
+    mode = button.dataset.mode;
+    show();
+  };
+for (const id of ["left","right","hide","person","view","track","size"]) $(id).onchange = show;
 document.onkeydown = event => {
   if (event.target.matches("input,select") || mode === "cast" || event.altKey || event.metaKey) return;
-  const move = mode === "motion" ? advance : step;
+  const move = mode === "motion" || mode === "zoom" ? advance : step;
   if (event.key === "ArrowLeft") move(-1);
   if (event.key === "ArrowRight") move(1);
 };

@@ -13,8 +13,11 @@ func _check_example(workshop: Control) -> void:
 	assert(result == OK)
 	var sample := Node.new()
 	sample.set_script(example)
+	# Automatic examples choose the active camera in their own viewport.
+	workshop.studio.viewport.add_child(sample)
 	sample.call("build")
 	var portrait := sample.get_child(0) as MeshInstance3D
+	assert(portrait.detail_level == workshop.studio.subject.detail_level)
 	assert(portrait.mesh.get_faces() == workshop.studio.original.get_faces())
 	assert(portrait.playing == workshop.studio.subject.playing)
 	assert(is_equal_approx(portrait.elapsed, workshop.studio.subject.elapsed))
@@ -25,11 +28,52 @@ func _check_example(workshop: Control) -> void:
 	for layer in workshop.layers:
 		var copy := portrait.get_node_or_null(layer) as MeshInstance3D
 		var source := workshop.studio.subject.get_node_or_null(layer) as MeshInstance3D
+		if source and not source.mesh:
+			assert(not source.visible)
+			source = null
 		assert((copy == null) == (source == null))
 		if copy:
 			assert(copy.visible == source.visible)
 			assert(copy.mesh.get_faces() == source.mesh.get_faces())
 	sample.free()
+
+
+func _check_detail(workshop: Control) -> void:
+	var studio = workshop.studio
+	var head = studio.subject
+	assert(workshop.detail.selected == 0 and head.detail_level == 0)
+	var full: ArrayMesh = studio.original
+	workshop.pose.sliders.blink_left.value = .75
+	for level in [1, 2, 3]:
+		workshop.detail.item_selected.emit(level)
+		assert(head.detail_level == level and studio.original == head.mesh)
+		assert(head.get_pose().blink_left == .75)
+		assert(workshop.code.text.contains("generate_portrait(person, controls, %d)" % level))
+		_check_example(workshop)
+	workshop._mode(2)
+	assert(workshop.detail.disabled and studio.original == full and head.mesh == studio.lines)
+	workshop._mode(0)
+	assert(not workshop.detail.disabled and head.detail_level == 3 and head.get_pose().blink_left == .75)
+	workshop.detail.item_selected.emit(workshop.AUTOMATIC)
+	var scale: float = studio.camera.size * head.projected_height(studio.camera)
+	assert(scale > 0.0)
+	for pixels in [300, 150, 60, 28, 310]:
+		studio.camera.size = scale / pixels
+		await process_frame
+		await process_frame
+		assert(head.detail_level == BTFaces.Portrait.level_for_pixels(pixels))
+		assert(studio.original == head.mesh and head.get_pose().blink_left == .75)
+		assert(workshop.detail_info.text.begins_with(workshop.DETAIL[head.detail_level]))
+	assert(workshop.code.text.contains("set_auto_detail("))
+	_check_example(workshop)
+	workshop._toggle_gallery()
+	assert(not head.is_processing() and workshop.detail.disabled)
+	workshop._toggle_gallery()
+	assert(head.is_processing() and not workshop.detail.disabled)
+	workshop.detail.item_selected.emit(0)
+	assert(not head.is_processing() and studio.original == full)
+	workshop._reset()
+	workshop.pose.reset()
 
 
 func _check_contours(workshop: Control) -> void:
@@ -232,10 +276,12 @@ func _run() -> void:
 	for i in 30:
 		await process_frame
 	assert(workshop.gallery.pivot.get_child_count() == 25)
-	assert(workshop.gallery.pivot.get_child(0).get_node("lashes").visible)
 	for head in workshop.gallery.pivot.get_children():
+		var pixels: float = head.projected_height(workshop.gallery.camera)
+		assert(pixels > 0 and head.detail_level == BTFaces.Portrait.level_for_pixels(pixels))
+		assert(not head.is_processing())
 		var scalp: MeshInstance3D = head.get_node_or_null("scalp")
-		if scalp:
+		if scalp and scalp.mesh:
 			var top := scalp.mesh.get_aabb().end.y
 			var camera: Camera3D = workshop.studio.camera
 			assert(top + workshop.studio.pivot.position.y + workshop.studio.subject.position.y < camera.position.y + camera.size / 2.0)
@@ -255,5 +301,6 @@ func _run() -> void:
 	workshop._move(1)
 	assert(workshop.identity == "port/13")
 	await _check_pose(workshop)
+	await _check_detail(workshop)
 	print("Workshop checks passed")
 	quit()

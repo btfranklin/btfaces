@@ -3,6 +3,7 @@
 import argparse
 from hashlib import sha256
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -120,6 +121,75 @@ def motion_views():
     return views
 
 
+def detail_views():
+    studio = dict(size=[800, 870], height_m=.48, yaw=-.49, shift_x=.029, shift_y=.038,
+                  key_degrees=32, edits={}, detail="auto")
+    views = {"auto-large": studio, "auto-directory": dict(studio, size=[160, 174]),
+             "auto-call": dict(studio, size=[80, 87]), "auto-distant": dict(studio, size=[48, 52]),
+             "forced-distant": dict(studio, size=[48, 52], detail=0)}
+    for view, yaw, x in (("front", 0, 0), ("clay", -.49, .029), ("profile", -1.57079633, .062)):
+        views["auto-" + view] = dict(studio, mode=1, yaw=yaw, shift_x=x)
+    for level, label in enumerate(("full", "medium", "low", "distant")):
+        views["level-" + label] = dict(studio, size=[320, 348], detail=level)
+
+    # Zoom slowly in projected pixels, adding a short camera wobble inside
+    # each hysteresis band. Keep the identity, framing offsets and pose clock.
+    samples = []
+    sweep = [280, 267, 256, 246, 234, 224, 219, 213, 203, 181, 159, 140, 122, 105,
+             92, 81, 77, 74, 70, 67, 64, 56, 48, 41, 36, 33, 31, 29, 28, 25]
+    for pixels in sweep:
+        samples.append(("Zoom out", pixels))
+        if pixels in (246, 74, 33):
+            boundary = {246: 240, 74: 72, 33: 32}[pixels]
+            samples.extend(("Jitter", boundary * factor) for factor in (.97, 1.025, .98, 1.01))
+    samples.extend(("Zoom in", pixels) for pixels in reversed(sweep[:-1]))
+    for i, (cue, pixels) in enumerate(samples):
+        smile = .4 * (1 - math.cos(i * .42))
+        views[f"zoom-{i:02}"] = dict(
+            studio, size=[520, 566], ids=[0, 4, 22], target_pixels=pixels, cue=cue,
+            seconds=i / 10, expression="neutral", channels=dict(smile=smile, cheek_lift=smile * .6))
+    return views
+
+
+def verify_detail(output, cast, diagnostics, frames):
+    detail = json.loads((output / "detail.json").read_text())
+    core = {"large", "directory", "call", "front", "clay", "profile"}
+    for i, person in enumerate(cast):
+        samples = detail[person]
+        expected = {k for k, settings in diagnostics.items()
+                    if "detail" in settings and i in settings.get("ids", range(25))}
+        if set(samples) != expected | core:
+            raise ValueError(f"Incomplete detail samples for {person}")
+        transitions = []
+        for view, row in sorted(samples.items()):
+            settings = diagnostics.get(view, {})
+            request = settings.get("detail", 0)
+            level, pixels = row["level"], row["pixels"]
+            if row["requested"] != request or level not in range(4) or not 0 < pixels < 1000:
+                raise ValueError(f"Invalid detail selection for {person} in {view}")
+            if min(row["head_triangles"], row["materials"], row["surfaces"], row["draws"]) <= 0:
+                raise ValueError(f"Missing geometry for {person} in {view}")
+            if "target_pixels" in settings:
+                if abs(settings["target_pixels"] - pixels) > .1:
+                    raise ValueError(f"Missed target projection for {person} in {view}")
+                if not transitions or transitions[-1] != level:
+                    if settings["cue"] == "Jitter":
+                        raise ValueError(f"Camera jitter switched detail for {person} in {view}")
+                    transitions.append(level)
+            elif request != "auto" and request != level:
+                raise ValueError(f"Forced level mismatch for {person} in {view}")
+            elif request == "auto":
+                if level != sum(pixels < threshold for threshold in (240, 72, 32)):
+                    raise ValueError(f"Incorrect automatic level for {person} in {view}")
+                key = view.removeprefix("auto-")
+                if level == 0 and key in core:
+                    name = f"port-{i:02}.png"
+                    if frames[f"{key}/{name}"] != frames[f"{view}/{name}"]:
+                        raise ValueError(f"Full and automatic level 0 differ for {person} in {view}")
+        if transitions and transitions != [0, 1, 2, 3, 2, 1, 0]:
+            raise ValueError(f"Unexpected detail transitions for {person}: {transitions}")
+
+
 def age_views():
     return {f"age{years}{suffix}": dict(size=[480, 522], height_m=.32, shift_x=.029,
                                       shift_y=.033, yaw=-.49, key_degrees=32, mode=mode,
@@ -181,16 +251,21 @@ def describe(project, output, label, graphics, diagnostics):
         ids = settings.get("ids", range(25))
         if any(f"{view}/port-{i:02}.png" not in manifest["frames"] for i in ids):
             raise ValueError(f"Incomplete diagnostic {view}")
-    if "pose-reset" in diagnostics:
+    if "auto-large" in diagnostics:
+        verify_detail(output, cast, diagnostics, manifest["frames"])
+        manifest["detail_samples"] = digest(output / "detail.json")
+    if "pose-reset" in diagnostics or "auto-large" in diagnostics:
         poses = json.loads((output / "poses.json").read_text())
         for i, person in enumerate(cast):
             expected = {view for view, settings in diagnostics.items()
                         if "expression" in settings and i in settings.get("ids", range(25))}
-            if set(poses[person]) != expected:
+            if set(poses.get(person, {})) != expected:
                 raise ValueError(f"Incomplete motion samples for {person}")
             for view in expected:
                 if view.startswith("close-") and poses[person][view] != poses[person][view.replace("close-", "motion-")]:
                     raise ValueError(f"Unmatched close-up for {person} at {view}")
+            if "pose-reset" not in diagnostics:
+                continue
             frames = manifest["frames"]
             for a, b in (("directory", "pose-reset"), ("blink-open", "blink-reopened")):
                 if frames[f"{a}/port-{i:02}.png"] != frames[f"{b}/port-{i:02}.png"]:
@@ -212,6 +287,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--label", required=True)
     parser.add_argument("--source", type=Path, default=ROOT, help="Checkout with Seedpath installed")
+    parser.add_argument("--detail", action="store_true", help="Automatic and forced detail, zoom and jitter")
     parser.add_argument("--motion", action="store_true", help="Pose, blink, gaze and motion playback")
     parser.add_argument("--contours", action="store_true", help="Bare, zero-strength and signed surface maps")
     parser.add_argument("--hair", action="store_true", help="Hair, uncovered views and gray progression")
@@ -236,6 +312,8 @@ def main():
         diagnostics.update(contour_views())
     if args.motion:
         diagnostics.update(motion_views())
+    if args.detail:
+        diagnostics.update(detail_views())
     output = args.output.resolve()
     output.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix="btfaces-render-") as tmp:

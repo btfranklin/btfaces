@@ -81,3 +81,37 @@ The complete repository includes a runnable workshop.
 Keep the [MIT license](LICENSE), [ICT license](ICT-LICENSE.txt) and
 [ICT credits](ICT-CREDITS.txt) with redistributed copies, including game credits
 or accompanying notices when distributing generated assets.
+
+### Detail and loading
+
+The default portrait stays at full detail. Call `head.set_auto_detail(camera)`
+for automatic changes based on the projected crown-to-chin height. Use
+`head.select_detail(80.0)` to supply that height in pixels yourself or
+`head.set_detail(0)` to return to full. Read `head.detail_level` for the
+current selection. Levels 0, 1, 2 and 3 mean Full, Medium, Low and Distant.
+
+For a menu, create a bounded cache and prepare the cast during loading.
+This example builds Low directly. Keep the cache alive while the menu uses it.
+
+```gdscript
+var faces := BTFaces.new()
+var cache := BTFaces.PortraitCache.new(25)
+
+func load_cast(people: Seedpath.Seed) -> void:
+    for i in 25:
+        var person := people.child("port/%02d" % i)
+        var job := faces.prepare(cache, person, null, 2)
+        while not job.advance():
+            await get_tree().process_frame
+
+func show_person(person: Seedpath.Seed) -> void:
+    var portrait := faces.generate_portrait(person, null, 2, cache)
+    add_child(portrait)
+```
+
+Use `await load_cast(Seedpath.create(2857927792).child("person"))` before
+revealing the menu. For a zoomable portrait call `head.prewarm_levels()`
+during loading and draw it once in your viewport before interaction.
+First draws can still compile shaders. Call `job.cancel()` when an edit
+supersedes a pending job. `cache.clear()` releases the cache's references.
+Live nodes retain their displayed meshes. Treat cached meshes as read-only.

@@ -12,6 +12,7 @@ var out: String
 var generator := BTFaces.new()
 var index: int
 var poses := {}
+var detail := {}
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -110,6 +111,65 @@ func pose(view: String, settings: Dictionary) -> bool:
 	return true
 
 
+# Keep one prewarmed portrait throughout the zoom. Studio.set_mode restores
+# the original mesh, so only change the clay override and layer visibility.
+func choose_detail(view: String, settings: Dictionary) -> bool:
+	var head := stage.subject
+	if not head.has_method("select_detail"):
+		return false
+	if view == "auto-large":
+		head.call("prewarm_levels")
+	head.material_override = null
+	stage.viewport.size = Vector2i(settings.size[0], settings.size[1])
+	var moving := settings.has("target_pixels")
+	if moving:
+		var pixels: float = head.call("projected_height", stage.camera)
+		stage.camera.size *= pixels / settings.target_pixels
+		if not pose(view, settings):
+			return false
+	if settings.detail is String:
+		if not moving:
+			head.call("set_detail", 0)
+		head.call("select_detail", head.call("projected_height", stage.camera))
+	elif not head.call("set_detail", int(settings.detail)):
+		return false
+	var clay: bool = settings.get("mode", 0) == 1
+	head.material_override = stage.clay if clay else null
+	head.call("set_grooming", not clay)
+	return true
+
+
+func record_detail(view: String, requested: Variant) -> void:
+	var head := stage.subject
+	var materials := {}
+	var surfaces := 0
+	var triangles := [0, 0]
+	var parts: Array[Node] = head.get_children()
+	parts.append(head)
+	for part in parts:
+		if not part is MeshInstance3D or not part.is_visible_in_tree():
+			continue
+		var mesh: ArrayMesh = part.mesh
+		for i in mesh.get_surface_count():
+			var count: int = mesh.surface_get_array_index_len(i)
+			if count <= 0:
+				count = mesh.surface_get_array_len(i)
+			triangles[int(part != head)] += count / 3
+			materials[part.get_active_material(i)] = true
+			surfaces += 1
+	var id := "port/%02d" % index
+	if not detail.has(id):
+		detail[id] = {}
+	detail[id][view] = {
+		"requested": requested, "level": head.get("detail_level"),
+		"height_m": stage.camera.size, "pixels": head.call("projected_height", stage.camera),
+		"head_triangles": triangles[0], "hair_triangles": triangles[1],
+		"materials": materials.size(), "surfaces": surfaces,
+		"draws": stage.viewport.get_render_info(
+			Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+	}
+
+
 func inspect(person: Seedpath.Seed, views: Dictionary) -> void:
 	var previous: Variant = {}
 	var zero: ArrayMesh
@@ -122,7 +182,12 @@ func inspect(person: Seedpath.Seed, views: Dictionary) -> void:
 		var controls := BTFaces.Controls.new()
 		for key in settings.edits:
 			controls.set(key, settings.edits[key])
-		if view.begins_with("contour-"):
+		if settings.has("detail"):
+			if view == "auto-large":
+				if previous != {}:
+					stage.replace_head(portrait(person))
+				present(0)
+		elif view.begins_with("contour-"):
 			if zero == null:
 				controls.set("contour_strength", 0.0)
 				zero = generator.generate_mesh(person, controls)
@@ -154,7 +219,13 @@ func inspect(person: Seedpath.Seed, views: Dictionary) -> void:
 		stage.key_light.light_energy = settings.get("energy", 1.28)
 		stage.camera.environment.ambient_light_energy = settings.get("ambient", .38)
 		stage.light_angle(settings.key_degrees)
+		if settings.has("detail") and not choose_detail(view, settings):
+			push_error("Unable to select detail for ", view, " on this checkout")
+			quit(1)
+			return
 		await shot(view, Vector2i(settings.size[0], settings.size[1]), settings.get("mirror", false))
+		if settings.has("detail"):
+			record_detail(view, settings.detail)
 
 
 func run() -> void:
@@ -185,15 +256,22 @@ func run() -> void:
 			stage.pivot.position = Vector3([0.0, .029, .062][settings[1]], Studio.CENTER_Y + .038, 0)
 			present(settings[2])
 			await shot(view, settings[0])
+			if diagnostics.has("auto-large"):
+				if not stage.subject.has_method("projected_height"):
+					push_error("This checkout does not support detail controls")
+					quit(1)
+					return
+				record_detail(view, 0)
 		if stage.subject.has_method("sample_at") and stage.subject.get("elapsed") != 0.0:
 			push_error("Portrait started moving during the neutral comparison")
 			quit(1)
 			return
 		await inspect(person, diagnostics)
 		print("Captured port/%02d" % i)
-	if poses:
-		var file := FileAccess.open(out.path_join("poses.json"), FileAccess.WRITE)
-		file.store_line(JSON.stringify(poses, "", true, true))
+	for report in [["poses.json", poses], ["detail.json", detail]]:
+		if report[1]:
+			var file := FileAccess.open(out.path_join(report[0]), FileAccess.WRITE)
+			file.store_line(JSON.stringify(report[1], "", true, true))
 	stage.queue_free()
 	await process_frame
 	quit()

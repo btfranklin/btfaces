@@ -3,13 +3,13 @@
 Install the two folders as described in the [quick start](../README.md).
 Create a generator with `BTFaces.new()`. Pass a `Seedpath.Seed` representing
 a person. Each method accepts an optional `BTFaces.Controls` argument after
-the person. Methods run synchronously. Construct and use generators on the
+the person. Generation is synchronous unless you request a loading job. Construct and use generators on the
 main thread. The shared model initializes on first use.
 
 | Call | Return value |
 | --- | --- |
 | `generate(person, controls)` | A new MeshInstance3D with a shaded mesh |
-| `generate_portrait(person, controls)` | A MeshInstance3D with optional child meshes |
+| `generate_portrait(person, controls, level, cache)` | A portrait, defaulting to full detail without a cache |
 | `generate_mesh(person, controls)` | An indexed ArrayMesh with five material slots |
 | `generate_vertices(person, controls)` | PackedVector3Array in source order, in meters |
 | `get_weights(person, controls)` | PackedFloat32Array of 15 conditional and 20 detail coefficients |
@@ -18,7 +18,7 @@ main thread. The shared model initializes on first use.
 | `export_obj(path, person, controls)` | Godot Error, with OK on success |
 
 Nodes belong to the caller. Add the node to the tree or free it. Meshes,
-materials and arrays can be changed separately for each generated head.
+materials and arrays are private unless you explicitly supply a cache.
 A shader program is shared. Set material parameters on the instance.
 To override a surface without changing a cached mesh, use the node.
 
@@ -54,7 +54,7 @@ or null. Invalid styles follow the invalid-edit rules. Pass true to restore them
 `set_grooming(false)` temporarily hides all attachments for inspection.
 `set_grooming(true)` restores the individual choices. Only a visible brow
 layer reduces the skin shader's `drawn_brow` parameter. Every generated
-portrait owns its mesh, attachment meshes and mutable materials.
+portrait owns its mutable materials. A supplied cache shares read-only geometry.
 
 ## Pose and playback
 
@@ -96,3 +96,40 @@ An empty path returns ERR_INVALID_PARAMETER. Open and write errors are
 returned to the caller. The file keeps source polygon groups and embeds
 license notices. It contains positions and faces without a material library,
 rig or texture maps. See the [coordinate contract](BEHAVIOR.md).
+
+## Detail and loading
+
+`generate_portrait(person, controls = null, level = 0, cache = null)`
+can start at any [detail level](../docs/controls.md#portrait-detail)
+without constructing intermediate meshes. Invalid levels return null.
+The portrait retains the resolved appearance even if the caller later
+changes the controls. Live animation and visibility belong to the node.
+
+| Member | Behavior |
+| --- | --- |
+| `detail_level` | Current level, an integer from 0 to 3 |
+| `set_detail(level)` | Force a level and clear automatic selection history. Invalid input returns false. |
+| `set_auto_detail(camera)` | Track this camera while visible. Pass null to stop tracking. |
+| `projected_height(camera)` | Measure neutral head height in pixels. Returns zero outside the tree or behind the camera. |
+| `select_detail(pixels)` | Supply an offscreen height, disconnect camera tracking and return the selected level. Invalid height returns −1. |
+| `BTFaces.Portrait.level_for_pixels(pixels)` | Choose a starting level without transition history. |
+| `prewarm_levels()` | Synchronously build all missing levels for this portrait. Does not change the visible level. |
+
+Create `BTFaces.PortraitCache.new(capacity)` to reuse read-only geometry.
+The default capacity is 16, the minimum is 1 and each level occupies one
+entry. Each portrait gets its own material overrides. Use the node's
+`get_active_material` to inspect them. `size()`, `capacity`, `hits` and
+`misses` expose usage. `evict_oldest()` removes the least recently used
+entry. `clear()` releases all entries. Counters are cumulative. A living
+portrait retains its own references until freed.
+
+- `faces.prewarm(cache, person, controls = null, level = 0)` prepares one
+  entry synchronously and returns false on invalid input.
+- `faces.prepare(cache, person, controls = null, level = 0, background = true)`
+  returns a loading job or null on invalid input. Call `job.advance()` on
+  the main thread until it returns true. Only a finished job publishes
+  its entry. Set `background` to false to stage everything on the main
+  thread. Use `job.cancel()` before replacing a pending job. Cancellation
+  waits for an active vertex calculation and discards the result.
+
+See the [cast loading example](../addons/btfaces/README.md#detail-and-loading).

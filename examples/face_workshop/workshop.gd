@@ -5,6 +5,8 @@ const WORLD := 2857927792
 # Match the comparison framing, including the tallest hairstyles.
 const PORTRAIT_HEIGHT := .48
 const EYE_SHIFT := .038
+const DETAIL := ["Full", "Medium", "Low", "Distant", "Automatic"]
+const AUTOMATIC := 4
 const DARK := Color("10151d")
 const PANEL := Color("1b222e")
 const INK := Color("edf1f5")
@@ -47,6 +49,10 @@ var id_box := LineEdit.new()
 var status := Label.new()
 var info := Label.new()
 var code := TextEdit.new()
+var detail := OptionButton.new()
+var detail_info: Label
+var build_ms := 0.0
+var gallery_size := Vector2i.ZERO
 var slider_list: Array[HSlider] = []
 var readouts: Array[Button] = []
 var modes: Array[Button] = []
@@ -77,6 +83,14 @@ func _ready() -> void:
 	var header := _row(page)
 	_label(header, "BTFaces", 28, TEAL)
 	_label(header, "   /   Face Workshop", 20).size_flags_horizontal = SIZE_EXPAND_FILL
+	_label(header, "Detail", 14, MUTED)
+	for level in DETAIL:
+		detail.add_item(level)
+	detail.item_selected.connect(_choose_detail)
+	detail.tooltip_text = "Automatic follows the projected height of the head. Clay and wire use full detail."
+	header.add_child(detail)
+	detail_info = _label(header, "", 14, MUTED)
+	detail_info.custom_minimum_size.x = 140
 	gallery_button = _button(header, "Reference gallery   ·   25", _toggle_gallery)
 	_button(header, "Export OBJ", _export, true).tooltip_text = "Export the neutral head without grooming"
 	var body := _row(page)
@@ -375,11 +389,14 @@ func _restore(i: int) -> void:
 func _render() -> void:
 	dirty = false
 	var start := Time.get_ticks_usec()
-	var head := faces.generate_portrait(person, edits)
+	var level := detail.selected if studio.mode == 0 else 0
+	if level == AUTOMATIC:
+		level = _estimated_level(studio)
+	var head := faces.generate_portrait(person, edits, level)
 	if not head:
 		status.text = "Generation failed. Check model files."
 		return
-	var ms := (Time.get_ticks_usec() - start) / 1000.0
+	build_ms = (Time.get_ticks_usec() - start) / 1000.0
 	for layer in layers:
 		head.set_layer(layer, layers[layer].button_pressed)
 	head.set_grooming(studio.mode == 0 and not uncovered.button_pressed)
@@ -401,11 +418,60 @@ func _render() -> void:
 		if key in CONTOURS and key != "contour_strength":
 			slider_list[i].tooltip_text = "At current strength    %+.2f" % (positions[key] * positions.contour_strength)
 	_bind_pose()
-	status.text = "%.1f ms   /   Base mesh\n%d vertices   ·   %d triangles" % [ms, BTFaces.VERTICES, studio.original.get_faces().size()/3]
+	_geometry_info()
+
+
+func _geometry_info() -> void:
+	var vertices := 0
+	var indices := 0
+	for i in studio.original.get_surface_count():
+		vertices += studio.original.surface_get_array_len(i)
+		indices += studio.original.surface_get_array_index_len(i)
+	status.text = "%.1f ms   /   Head mesh\n%d vertices   ·   %d triangles" % [build_ms, vertices, indices / 3]
+
+
+func _estimated_level(stage: Studio) -> int:
+	# Start near the final level before the neutral crown and chin are known.
+	return BTFaces.Portrait.level_for_pixels(.22 * stage.viewport.size.y / stage.camera.size)
+
+
+func _choose_detail(index: int) -> void:
+	detail.select(index)
+	_apply_detail()
+	_example()
+
+
+func _apply_detail() -> void:
+	var head := studio.subject as BTFaces.Portrait
+	if not head:
+		return
+	if not studio.is_visible_in_tree():
+		head.set_auto_detail(null)
+		detail_info.text = "Automatic gallery"
+	elif studio.mode != 0:
+		detail_info.text = "Full geometry"
+	else:
+		if detail.selected == AUTOMATIC:
+			head.set_auto_detail(studio.camera)
+		else:
+			head.set_detail(detail.selected)
+		_sync_detail()
+
+
+func _sync_detail() -> void:
+	var head := studio.subject as BTFaces.Portrait
+	if studio.original != head.mesh:
+		studio.original = head.mesh
+		_geometry_info()
+		_example()
+		studio.refresh()
+	var pixels := roundi(head.projected_height(studio.camera))
+	detail_info.text = "%s   ·   %d px" % [DETAIL[head.detail_level], pixels]
 
 
 func _visibility() -> void:
 	uncovered.disabled = gallery_layer.visible or studio.mode != 0
+	detail.disabled = uncovered.disabled
 	for box in layers.values():
 		box.disabled = uncovered.disabled or uncovered.button_pressed
 
@@ -432,13 +498,19 @@ func _example() -> void:
 	for key in styles:
 		if edits.get(key) != null:
 			snippet += "controls.%s = %s\n" % [key, JSON.stringify(edits.get(key))]
-	snippet += "var portrait := faces.generate_portrait(person, controls)\n"
+	var level := detail.selected
+	if level == AUTOMATIC:
+		level = studio.subject.detail_level
+	var argument := ", %d" % level if level > 0 else ""
+	snippet += "var portrait := faces.generate_portrait(person, controls%s)\n" % argument
 	for layer in layers:
 		if not layers[layer].button_pressed:
 			snippet += 'portrait.set_layer("%s", false)\n' % layer
 	if uncovered.button_pressed:
 		snippet += "portrait.set_grooming(false)\n"
 	code.text = snippet + pose.example() + "add_child(portrait)"
+	if detail.selected == AUTOMATIC:
+		code.text += "\nportrait.set_auto_detail(get_viewport().get_camera_3d())"
 
 
 func _copy_hash() -> void:
@@ -463,10 +535,16 @@ func _save(path: String) -> void:
 
 
 func _bind_pose() -> void:
+	_apply_detail()
 	pose.bind_head(studio.subject if studio.mode == 0 and studio.is_visible_in_tree() else null)
 
 
 func _mode(index: int) -> void:
+	if studio.subject and studio.mode == 0 and index != 0:
+		# Inspection uses the original topology even after a distant preview.
+		studio.subject.set_detail(0)
+		studio.original = studio.subject.mesh
+		_geometry_info()
 	studio.set_mode(index)
 	if studio.subject:
 		studio.subject.set_grooming(index == 0 and not uncovered.button_pressed)
@@ -521,17 +599,23 @@ func _pick(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if dirty:
 		_render()
+	if studio.subject and studio.mode == 0 and studio.is_visible_in_tree():
+		_sync_detail()
 	if gallery_layer.visible:
 		var span := 5.0 * PORTRAIT_HEIGHT * maxf(1.0, Studio.GALLERY_RATIO * gallery_layer.size.y / maxf(1.0, gallery_layer.size.x))
-		if not is_equal_approx(gallery.camera.size, span):
+		if gallery_size != gallery.viewport.size or not is_equal_approx(gallery.camera.size, span):
+			gallery_size = gallery.viewport.size
 			gallery.camera.size = span
+			for portrait in gallery.pivot.get_children():
+				portrait.select_detail(portrait.projected_height(gallery.camera))
 			gallery.refresh()
 		var i := gallery.pivot.get_child_count()
 		if i < 25:
 			var p := Seedpath.create(WORLD).child("person", "port/%02d" % i)
-			var head := faces.generate_portrait(p)
+			var head := faces.generate_portrait(p, null, _estimated_level(gallery))
 			head.position.x = (2 - i % 5) * PORTRAIT_HEIGHT * Studio.GALLERY_RATIO
 			head.position.y = (2 - floori(i / 5.0)) * PORTRAIT_HEIGHT + EYE_SHIFT
 			head.rotation.y = Studio.VIEWS[1]
 			gallery.pivot.add_child(head)
+			head.select_detail(head.projected_height(gallery.camera))
 			gallery.refresh()

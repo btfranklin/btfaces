@@ -10,6 +10,9 @@ var triangles := PackedInt32Array()
 var rest := PackedVector3Array()
 var normals := PackedVector3Array()
 var areas := PackedFloat32Array()
+var model
+var layouts
+var coats := {}
 
 
 # Coordinates are millimeters on the neutral face, with y increasing downward.
@@ -39,8 +42,10 @@ static func _coverage(p: Vector3, style: String) -> float:
 	return maxf(upper, maxf(temple, maxf(cheek, jaw)))
 
 
-func _init(model, surfaces) -> void:
-	var skin = surfaces.surfaces[0]
+func _init(data, surfaces, level := 0) -> void:
+	model = data
+	layouts = surfaces
+	var skin = surfaces.at_level(level)[0]
 	var local := {}
 	for j in range(0, skin.indices.size(), 3):
 		var a: int = skin.source[skin.indices[j]]
@@ -70,7 +75,7 @@ func _init(model, surfaces) -> void:
 		normals[i] = normals[i].normalized()
 
 
-func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary) -> ArrayMesh:
+func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary, level: int = 0) -> ArrayMesh:
 	var style: String = traits.beard_style
 	var density: float = traits.beard_density
 	if style == "clean" or density <= 0:
@@ -79,36 +84,57 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 	var length: float = 0 if style == "stubble" else traits.beard_length
 	var shadow := .64 if style == "stubble" else .36
 	var tint := Hair.sample(traits, .36, 1.0).lerp(Color("79706a"), traits.gray_amount).darkened(shadow)
+	if level and length > 0:
+		# Blend the unresolved fiber color into the close coat.
+		tint = Hair.sample(traits, .5, .5).lerp(Color("a59d95"), traits.gray_amount)
+		tint = tint.darkened(.20 if level == 1 else .12)
+	if level and not coats.has(level):
+		coats[level] = get_script().new(model, layouts, level)
+	var coat = coats[level] if level else self
 	var mask := PackedFloat32Array()
 	var coords := PackedVector2Array()
 	var colors := PackedColorArray()
 	var shell := PackedVector3Array()
-	for i in source.size():
-		var p := rest[i]
+	for i in coat.source.size():
+		var p: Vector3 = coat.rest[i]
 		var amount := _coverage(p, style)
 		mask.append(amount)
-		shell.append(points[source[i]] + normals[i] * .00014)
+		var position: Vector3 = points[coat.source[i]] + coat.normals[i] * .00014
+		var volume := 0.0
+		if level and length > 0:
+			volume = length * amount * float([0., .26, .62, .84][level])
+			var drop := smoothstep(60., 103., -p.y) * 20.0 + 2.0
+			position += (coat.normals[i] * 3.6 + Vector3.DOWN * drop) * volume * .001
+		shell.append(position)
 		coords.append(Vector2(atan2(p.x, 53 - p.z) * 73, p.y - .45 * p.z))
-		colors.append(Color(tint, amount * density))
+		colors.append(Color(tint, minf(1., amount * density + .6 * volume)))
 	var indices := PackedInt32Array()
+	for i in range(0, coat.triangles.size(), 3):
+		var a: int = coat.triangles[i]
+		var b: int = coat.triangles[i + 1]
+		var c: int = coat.triangles[i + 2]
+		if mask[a] + mask[b] + mask[c] > 0:
+			indices.append(a)
+			indices.append(b)
+			indices.append(c)
+	if level and length > 0:
+		mask.clear()
+		for p in rest:
+			mask.append(_coverage(p, style))
 	var batch := Strips.new()
 	var seeds := beard.child("follicles")
-	for i in areas.size():
+	for i in (areas.size() if length > 0 else 0):
 		var a := triangles[i * 3]
 		var b := triangles[i * 3 + 1]
 		var c := triangles[i * 3 + 2]
 		if mask[a] + mask[b] + mask[c] <= 0:
 			continue
-		indices.append(a)
-		indices.append(b)
-		indices.append(c)
-		if length <= 0:
-			continue
 		var upper := -rest[a].y < 68 and absf(rest[a].x) < 28
 		# Area weighting prevents dense topology near the lips from
 		# overpowering the cheek. Retain each candidate as density rises.
 		var amount := areas[i] * (1.35 if upper else .28)
-		for j in ceili(amount):
+		var stride: int = [1, 3, 9, 27][level]
+		for j in range(i % stride, ceili(amount), stride):
 			var r := seeds.child(i + j * areas.size()).bytes
 			if j + r[0] / 256.0 >= amount:
 				continue
@@ -121,6 +147,10 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 			var p := rest[a] * w.x + rest[b] * w.y + rest[c] * w.z
 			var root := (points[source[a]] * w.x + points[source[b]] * w.y + points[source[c]] * w.z) * 1000.0
 			var n := (normals[a] * w.x + normals[b] * w.y + normals[c] * w.z).normalized()
+			if level:
+				root = layouts.at_level(level)[0].project(p, n, points, model.rest)
+				if root == Vector3.ZERO:
+					continue
 			var pigment := Hair.sample(traits, r[4] / 255.0, r[5] / 256.0).darkened(.12 + r[10] / 1300.0)
 			var curl := r[6] / 255.0 - .5
 			var size := (length * .88 + .12) * (.61 + r[7] / 390.0)
@@ -137,22 +167,24 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 				var flow := Vector3(-p.x * .004 + curl * .32 + wave, -1, -.15)
 				mid = root + (flow * .47 + n * .29 + Vector3.RIGHT * (.64 * wave + .11 * curl)) * size
 				tip = root + (flow + n * .21) * size
-			batch.strand(root, mid, tip, n, (.72 + r[8] / 510.0) * (.51 if upper else 1.0), pigment, p)
+			batch.strand(root, mid, tip, n, (.72 + r[8] / 510.0) * (.51 if upper else 1.0) * pow(stride, .68), pigment, p)
 	var layers := {}
 	batch.commit(layers, "beard")
 	var mesh: ArrayMesh = layers.beard if layers.has("beard") else ArrayMesh.new()
+	if indices.is_empty():
+		return mesh if mesh.get_surface_count() else null
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = shell
-	arrays[Mesh.ARRAY_CUSTOM0] = rest.to_byte_array().to_float32_array()
-	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_CUSTOM0] = coat.rest.to_byte_array().to_float32_array()
+	arrays[Mesh.ARRAY_NORMAL] = coat.normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_TEX_UV] = coords
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var material := ShaderMaterial.new()
 	material.shader = Stubble
 	material.set_shader_parameter("growth", traits.beard_length if style == "stubble" else 1.0)
-	material.set_shader_parameter("coat", length)
+	material.set_shader_parameter("coat", length * (1.4 if level else 1.0))
 	material.render_priority = -1
 	var index := mesh.get_surface_count()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
