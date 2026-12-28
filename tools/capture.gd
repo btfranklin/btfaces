@@ -47,10 +47,8 @@ func _capture() -> void:
 		stage.pivot.rotation.y = [-.98, -.46][i]
 		stage.set_mode(2 if i == 0 else 1)
 		stage.refresh()
-	_title("GODOT   /   GDSCRIPT", Vector2(74, 147), 23, "83e3cf")
-	_title("BTFaces", Vector2(65, 186), 108, "f0f4f7")
-	_title("Procedural human heads", Vector2(73, 358), 35, "d0d8e4")
-	_title("One seed.  Fifteen controls.", Vector2(74, 421), 25, "91a5b8")
+	_title("BTFaces", Vector2(65, 155), 108, "83e3cf")
+	_title("Diverse procedural faces\nfor Godot", Vector2(73, 317), 39, "f0f4f7")
 	await _shot("banner")
 	quit()
 
