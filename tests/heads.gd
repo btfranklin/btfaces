@@ -40,7 +40,13 @@ func check_cast(root_seed: Seedpath.Seed, generate: Callable, regenerate: Callab
 		if layout != BTFaces.RobotLayout.GENERATED:
 			assert(mesh.resource_name == BTFaces.RobotLayout.find_key(layout).to_pascal_case())
 			assert(mesh.surface_find_by_name("Optics") >= 0)
+		if layout in [BTFaces.RobotLayout.CYCLOPS, BTFaces.RobotLayout.CLUSTER, BTFaces.RobotLayout.DOME]:
+			var glass := mesh.surface_find_by_name("Glass elements")
+			assert(glass >= 0 and mesh.surface_get_material(glass) is ShaderMaterial)
+			var arrays := mesh.surface_get_arrays(glass)
+			assert(arrays[Mesh.ARRAY_TEX_UV].size() == arrays[Mesh.ARRAY_VERTEX].size())
 		if layout == BTFaces.RobotLayout.DOME:
+			check_dome_clearance(head)
 			assert(mesh.surface_get_material(mesh.surface_find_by_name("Canopy")) is ShaderMaterial)
 		var bounds := mesh.get_aabb()
 		assert(bounds.has_point(Vector3.ZERO))
@@ -122,3 +128,31 @@ func check_surface(mesh: ArrayMesh, joint_count: int):
 			var b := points[indices[j + 1]]
 			var c := points[indices[j + 2]]
 			assert((b - a).cross(c - a).length() > 1e-12)
+
+
+# The cover is cylindrical below the equator, spherical above it. Check
+# the moving camera against both the cover and the top of the table.
+func check_dome_clearance(head: BTFaces.Articulated):
+	var mesh := head.mesh as ArrayMesh
+	var cover := mesh.surface_get_arrays(mesh.surface_find_by_name("Canopy"))
+	var bounds := AABB()
+	for point: Vector3 in cover[Mesh.ARRAY_VERTEX]:
+		bounds = bounds.expand(point)
+	var radius := bounds.size.x * .5
+	var center := Vector3(0, bounds.end.y - radius, bounds.get_center().z)
+	var trunnion := head.rig.find_bone("Trunnion")
+	for pitch: float in [-1., 0., 1.]:
+		assert(head.set_controls(Vector2(1., pitch)))
+		var pose := head.rig.get_bone_global_pose(trunnion)
+		for surface in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(surface)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+			for i in points.size():
+				if bones[4*i] != trunnion:
+					continue
+				var p := pose * points[i]
+				assert(p.y > -.013)
+				var delta := p-center
+				delta.y = maxf(0., delta.y)
+				assert(delta.length() < radius)

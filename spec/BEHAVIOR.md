@@ -52,8 +52,26 @@ transform and the rest mesh intact.
 
 Generated selection samples all ten layouts. Growing this set can change
 which layout a given person gets. Specify the layout to keep the family
-fixed. The following assemblies each use their own child of `robot` for
-geometry and share the person's paint, trim and signal choices.
+fixed. Each assembly below uses its own child of `robot` for construction
+details and shares the person's paint, trim and signal choices.
+
+[Cyclops](../addons/btfaces/internal/cyclops.gd),
+[Cluster](../addons/btfaces/internal/cluster.gd) and
+[Dome](../addons/btfaces/internal/dome.gd) use a muted palette and
+[shared camera parts](../addons/btfaces/internal/optical.gd). These layouts
+change the appearance of existing seeds. The layout choice, Cluster wheel
+handedness and lens count, and Dome's single or twin configuration remain
+stable. The [objective shader](../addons/btfaces/materials/objective.gdshader)
+shades curved glass with an optical coating, a recessed aperture and
+view-dependent studio reflections. Only the dome cover uses transparency.
+Surface coordinates for the [machined finish](../addons/btfaces/materials/machined.gdshader)
+follow the hardware as the joints move.
+
+- Cyclops fits a focus barrel and optional sun shield to an armored case.
+- Cluster sizes the primary barrel and filter wheel to fit the case. Its
+  secondary lenses index together, with a separate coating per station.
+- Dome turns the power banks, cables and camera frame on one platform.
+  The inner camera tilts independently between its bearing pins.
 
 - [Hammerhead](../addons/btfaces/internal/hammerhead.gd) sets the span
   first. Wider bridges leave less room for each optical pod. A truss,

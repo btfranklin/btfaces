@@ -1,20 +1,23 @@
 extends RefCounted
 ## Loft bevelled housings, turned optics and fittings in millimetres.
 ## Each finish is one indexed surface, independent of the number of fittings.
-enum { PAINT, METAL, LIGHT, GLASS }
+enum { PAINT, METAL, LIGHT, GLASS, LENS }
 const Motion := preload("articulation.gd")
 const Drive := Motion.Drive
 const Glass := preload("../materials/canopy.gdshader")
-const FINISH := ["Enamel", "Alloy", "Optics", "Canopy"]
+const Lens := preload("../materials/objective.gdshader")
+const FINISH := ["Enamel", "Alloy", "Optics", "Canopy", "Glass elements"]
 const SIDE := Basis(Vector3.UP, -PI / 2)
 const UP := Basis(Vector3.RIGHT, PI / 2)
 
 
 class Batch:
 	var joint := 0
+	var material: ShaderMaterial
 	var ids := PackedInt32Array()
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
+	var uv := PackedVector2Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
 
@@ -37,14 +40,19 @@ class Batch:
 		arrays[Mesh.ARRAY_VERTEX] = points
 		arrays[Mesh.ARRAY_NORMAL] = normals
 		arrays[Mesh.ARRAY_COLOR] = colors
+		if not uv.is_empty():
+			arrays[Mesh.ARRAY_TEX_UV] = uv
 		arrays[Mesh.ARRAY_INDEX] = indices
 		Motion.bind_vertices(arrays, ids)
 		var surface := mesh.get_surface_count()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		mesh.surface_set_name(surface, FINISH[finish])
-		if finish == GLASS:
+		if material:
+			mesh.surface_set_material(surface, material)
+			return
+		if finish == GLASS or finish == LENS:
 			var glass := ShaderMaterial.new()
-			glass.shader = Glass
+			glass.shader = Glass if finish == GLASS else Lens
 			mesh.surface_set_material(surface, glass)
 			return
 		var mat := StandardMaterial3D.new()
