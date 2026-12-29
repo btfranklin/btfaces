@@ -1,8 +1,9 @@
 # Five improvements to generated faces
 
-This design records the five completed changes and their acceptance criteria. The
-[public API](../spec/API.md) and [generation contract](../spec/BEHAVIOR.md)
-describe what ships today.
+**Historical design.** All five tranches are complete. This page preserves
+the original brief and acceptance criteria. See the [human portrait pipeline](architecture.md#human-portrait-pipeline),
+[generation contract](../spec/BEHAVIOR.md) and [current comparison procedure](comparisons.md)
+for the implementation and review commands.
 
 The goal is to recognize a person by the shape of their face, see the same
 person at different ages and believe the eyes and skin in a close portrait.

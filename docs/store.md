@@ -16,12 +16,12 @@ and the current Store form when a release has been approved.
 
 ## Description
 
-Generate human portraits, skulls and robot heads from a seed. Choose a
-robot optical layout or let the seed decide. Adjust 15 anatomical
-controls, age, asymmetry and skin tone. Reuse the mesh across scenes.
-Each neutral human head contains 24,591 vertices. The library runs in GDScript and uses
-Godot materials. The project on GitHub includes a Face Workshop with 25
-reference identities, a code example generator and human OBJ export.
+Generate human portraits, skulls and robot heads from a seed in Godot.
+Shape a face, choose hair and facial hair, then animate expressions,
+blinks and gaze. Portrait detail adapts to the camera. Open the jaw of a
+skull or drive the mechanisms in ten robot layouts. The Face Workshop
+on GitHub includes 25 reference identities, a code example generator
+and human OBJ export.
 
 ## Installation text
 
@@ -40,8 +40,8 @@ No plugin activation is required.
   [workshop](images/workshop.jpg), [gallery](images/gallery.jpg) and
   [wireframe](images/wire.jpg). These are Godot renders.
 - Disclose AI assistance with development, tests and documentation. The
-  geometry is derived from the MIT-licensed ICT Face Model Light. The runtime
-  uses numerical deformation and deterministic sampling. Include original
-  credits and review the Store's current disclosure requirements.
+  human geometry is derived from the MIT-licensed ICT Face Model Light.
+  Skulls and robot parts use [procedural sources](model.md#articulated-heads).
+  Include original credits and review the Store's current disclosure requirements.
 - Confirm publisher, slug, support URL, exact release tag, license and
   installation paths. Obtain approval before submitting.

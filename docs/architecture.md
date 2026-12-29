@@ -1,5 +1,84 @@
 # Architecture and performance
 
+## Generation paths
+
+Pass the same Seedpath person to any of the [three head types](../spec/API.md#head-types).
+Each head faces −Z with +Y up in metres. The origin sits at the eye midpoint
+or optical mount. Save explicit edits and the selected type alongside the
+person. A generated robot layout can also be fixed explicitly.
+
+| Output | Construction | What moves |
+| --- | --- | --- |
+| Neutral human | `generate_vertices` or `generate_mesh` evaluates the fitted full-resolution shape. | The result holds geometry for the caller. |
+| Human portrait | `generate_portrait` adds grooming, shading and selectable detail. | Pose channels deform the visible face and attachments. |
+| Skull | `generate_head` with `HeadType.SKULL` shapes the cranium, jaw and individual teeth. | The lower teeth travel with the hinged, sliding mandible. |
+| Robot | `generate_robot` fits housings, bearings and optics around a generated or specified layout. | Named rigid parts move about their mounting points. |
+
+Skulls and robots use [separate model sources](model.md#articulated-heads).
+A skull uses a compiled bone surface. A robot builds its geometry from
+procedural parts. Neither needs the human model to generate its shape.
+Both use one detail level. The [articulation controller](../spec/API.md#head-motion)
+can play a demonstration, seek to a time or accept direct input.
+For a specific layout, compare its [mechanical response](../spec/BEHAVIOR.md#articulated-heads)
+with the [rendered motion](comparisons.md#head-motion).
+
+## Using BTBodies
+
+[BTFaces](../README.md) and [BTBodies](https://github.com/btfranklin/btbodies)
+each need only Seedpath. For this example use Godot 4.8 with all three
+add-ons installed. Place the code in a Node3D script.
+
+```gdscript
+extends Node3D
+
+func _ready() -> void:
+    var person := Seedpath.create(2857927792).child("person", "port/03")
+    var body := BTBodies.new().generate(person, BTBodies.Form.ROBOT)
+    var head := BTFaces.new().generate_robot(person)
+    if not body.attach_head(head):
+        head.free()
+        body.free()
+        return
+    add_child(body)
+    body.walk()
+    head.play()
+```
+
+BTBodies places the head and owns it until `detach_head()` returns it.
+The game starts head playback independently. To synchronize with a route,
+sample the head at the route time. A robot shares `robot/enamel`,
+`robot/metal` and `robot/signal` with its body. The optical layout and
+body frame use separate choices. A skull uses its own `skull` stream.
+
+For a human, set `body.skin_color = portrait.skin_color`. Both generators
+read `face/age/years` for the default age. Apply an age edit to both.
+BTBodies updates the [portrait collar](../spec/API.md#attaching-a-portrait-to-a-body)
+as the person moves. The portrait can change detail independently of
+the body. See the [BTBodies head guide](https://github.com/btfranklin/btbodies/blob/main/addons/btbodies/README.md#generated-heads)
+for sizing, custom mounts and detachment.
+
+## Human portrait pipeline
+
+The [neutral shape](../spec/BEHAVIOR.md#human-heads) is the common input
+to plain geometry, OBJ and portraits. For a difference in silhouette,
+compare the bare heads first. For a difference visible only in motion,
+inspect the posed layers and the selected detail level.
+
+| Stage | What determines the result | How to inspect it |
+| --- | --- | --- |
+| Individuality | [Anatomical measurements](controls.md) and residual displacement fields | [Closest pairs](comparisons.md#reading-the-measurements) |
+| Contours | [Local shape controls](#contours) applied to the weighted base | [Signed displacement](comparisons.md#contour-comparison) |
+| Age | [Regional rates](#adult-aging) applied to the adult face | [Age progression](comparisons.md#adult-ages) |
+| Asymmetry | [Side differences](#asymmetry) bounded by local anatomy | [Mirror views](comparisons.md#asymmetry) |
+| Eyes | [Lid contact](#lid-contact) fitted to the final neutral geometry | [Eye crops](comparisons.md#eyes-and-rendering-cost) |
+| Skin | [Pigment and surface detail](#skin) in the material | [Light and tone sweeps](comparisons.md#skin-and-final-gallery) |
+| Brows and lashes | [Attached roots](#portrait-attachments) on the fitted surface | [Isolated layers](comparisons.md#portrait-grooming) |
+| Scalp and beard | [Style, density and gray](#scalp-and-facial-hair) | [Crown and side views](comparisons.md#portrait-grooming) |
+| Expression | [Clock, presets and channel edits](#portrait-motion) | [Timed poses](comparisons.md#expressions-and-motion) |
+| Detail and loading | [Projected height](#choosing-portrait-detail) and [cached meshes](#loading-and-reuse) | [Zoom and timing probes](comparisons.md#automatic-detail-and-loading) |
+
+### Human geometry
+
 The [public generator](../addons/btfaces/bt_faces.gd) takes a Seedpath node and
 optional human edits. The [articulated head generators](../spec/BEHAVIOR.md#articulated-heads)
 build their own geometry. The first human request loads the human model.
@@ -197,10 +276,9 @@ The plain mesh, vertex array and OBJ paths still use the full topology.
 The portrait projects its neutral crown and chin through the supplied
 camera. Hair, animated features and the viewer's current expression do
 not change those anchors. A directory head occupies about 80 pixels of
-its frame, and a call head about 40. The initial 96 and 40 pixel boundaries
-lost cheek curvature in the directory and split the call gallery between
-two levels. The [final thresholds](controls.md#portrait-detail) keep both
-sizes one level finer. A 10% margin on either side prevents oscillation.
+its frame, and a call head about 40. The [default thresholds](controls.md#portrait-detail)
+put those heads at Medium and Low respectively. A 10% margin on either
+side of each boundary prevents oscillation.
 
 The generator takes nested subsets of the same hair samples and fits
 their roots to the displayed surface. A projected point on a reference

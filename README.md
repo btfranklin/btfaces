@@ -116,7 +116,9 @@ The reference gallery uses world seed `2857927792` and IDs `port/00` through
 ![All 25 reference identities in the gallery](docs/images/gallery.jpg)
 
 Read the [documentation index](docs/README.md), [public API](spec/API.md)
-and [control guide](docs/controls.md). The [add-on guide](addons/btfaces/README.md)
+and [control guide](docs/controls.md). See [how heads are built](docs/architecture.md)
+and [how to attach one to BTBodies](docs/architecture.md#using-btbodies).
+The [add-on guide](addons/btfaces/README.md)
 travels with the distribution.
 
 ## License

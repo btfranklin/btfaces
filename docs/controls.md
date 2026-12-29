@@ -151,7 +151,7 @@ chooses automatically. Clay, wire and OBJ always use full geometry.
 
 Hair and other attachments are counted separately. The 160 × 174
 directory and 80 × 87 call put a typical head near 80 and 40 pixels
-respectively. The original 96 and 40 pixel boundaries pushed the
-directory into Low and split similar calls between two levels.
-The revised thresholds keep the directory at Medium and the call at Low.
-After selection, the camera must move 10% past a boundary to switch.
+respectively. At first selection those heads use Medium and Low.
+After that, projected height must reach 110% of a boundary to select
+finer detail or fall below 90% to select coarser detail. See the
+[selection rules](../spec/BEHAVIOR.md#detail-selection) for forced levels.

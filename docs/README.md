@@ -1,24 +1,45 @@
 # BTFaces guides
 
-- [Install the library and run the workshop](../README.md)
-- [Add-on quick start](../addons/btfaces/README.md)
-- [Choose a head type or a robot layout](../addons/btfaces/README.md#head-types)
-- [How skulls and robot heads are built](../spec/BEHAVIOR.md#articulated-heads)
-- [Play a mechanism or set the jaw opening](../spec/API.md#head-motion)
-- [Render all ten mechanisms and the jaw](comparisons.md#head-motion)
-- [Public API and ownership](../spec/API.md)
-- [Determinism and geometry contract](../spec/BEHAVIOR.md)
-- [Anatomical controls, grooming and expressions](controls.md)
-- [Attach a portrait to a moving body](../spec/API.md#attaching-a-portrait-to-a-body)
-- [Portrait detail and loading](../spec/API.md#detail-and-loading)
-- [Architecture and performance](architecture.md)
-- [Model sources and reconstruction](model.md)
-- [Render and measure the reference cast](comparisons.md)
-- [Compare 25 seeds across all ten robot layouts](comparisons.md#robot-heads)
-- [Quality checks and release procedure](quality.md)
-- [Godot Asset Store listing and installation](store.md)
-- [Five improvements to generated faces](face-design.md) records the completed
-  design, acceptance criteria and 25-person review procedure.
-- [Recognizable portraits in motion](portrait-design.md) records the five
-  completed tranches and their 25-person reviews.
-- [Future work](future.md)
+## Use BTFaces
+
+[Install BTFaces](../addons/btfaces/README.md) in a game or
+[run the workshop](../README.md#try-the-workshop) to inspect the 25 reference
+identities. The [public API](../spec/API.md) covers inputs, ownership and
+errors. The [generation contract](../spec/BEHAVIOR.md) defines what the
+same seed reproduces.
+
+| Task | Start here | How it works |
+| --- | --- | --- |
+| Choose a human, skull or robot | [Head types](../spec/API.md#head-types) | [Generation paths](architecture.md#generation-paths) |
+| Shape a human face | [Measurements, age and contours](controls.md) | [Human heads](../spec/BEHAVIOR.md#human-heads) |
+| Change hair, brows or lashes | [Grooming](controls.md#grooming) | [Portrait layers](../spec/API.md#portrait-layers) |
+| Animate a portrait | [Pose controls](controls.md#pose) | [Timing and overrides](../spec/BEHAVIOR.md#motion) |
+| Open a jaw or drive robot optics | [Head motion](../spec/API.md#head-motion) | [Skull and ten robot mechanisms](../spec/BEHAVIOR.md#articulated-heads) |
+| Attach a head to a character | [Using BTBodies](architecture.md#using-btbodies) | [Fit a custom collar](../spec/API.md#attaching-a-portrait-to-a-body) |
+| Prepare a cast or zoom the camera | [Detail and loading](../spec/API.md#detail-and-loading) | [Pixel thresholds](controls.md#portrait-detail) and [reuse](architecture.md#loading-and-reuse) |
+
+## Inspect and maintain the library
+
+- [Architecture and performance](architecture.md) explains deformation,
+  materials, attachments and runtime costs.
+- [Model sources and reconstruction](model.md) covers provenance, notices,
+  model compilation and detail maps.
+- [Compare generated faces](comparisons.md) covers native portrait sizes,
+  [measurements](comparisons.md#reading-the-measurements) and offline review.
+- [Render all ten robot layouts](comparisons.md#robot-heads) or
+  [inspect the mechanisms and jaw in motion](comparisons.md#head-motion).
+- [Quality checks and release procedure](quality.md) covers development,
+  packaging, repository settings and releases.
+
+## Proposals and distribution
+
+- [Future work](future.md) lists open ideas and the scope of this library.
+- [Godot Asset Store preparation](store.md) contains draft listing copy and a submission checklist.
+
+## Completed designs
+
+These documents preserve the original targets and experiments. Use the
+[implementation guide](architecture.md#human-portrait-pipeline) for current behavior.
+
+- [Five improvements to generated faces](face-design.md) covered individuality, eyelids, aging, asymmetry and skin.
+- [Recognizable portraits in motion](portrait-design.md) covered grooming, contours, expression, detail and loading.

@@ -113,6 +113,9 @@ portrait owns its mutable materials. A supplied cache shares read-only geometry.
 Read `portrait.skin_color` for the base sRGB pigment. Use it for exposed
 skin on the body. Local shading, freckles and lighting affect the result.
 
+[BTBodies](../docs/architecture.md#using-btbodies) manages the collar frame
+and clears it on detachment. The following steps are for a custom rig.
+
 Call `portrait.fit_neck(collar, radii)` after placing the head. The
 `Transform3D` is a rigid frame in portrait space, in meters. Its origin
 is the center of the opening. Local +Y points up the neck and +Z points

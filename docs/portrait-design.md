@@ -1,10 +1,11 @@
 # Recognizable portraits in motion
 
-**All five tranches implemented.** This plan started with the faces produced by the
+**Historical design.** All five tranches are complete. This plan started with the
 [completed face design](face-design.md). The [API](../spec/API.md) and
 [generation contract](../spec/BEHAVIOR.md) describe the current library.
 The original targets below are preserved for comparison. See the
-[chosen thresholds and budgets](controls.md#portrait-detail).
+[human portrait pipeline](architecture.md#human-portrait-pipeline),
+[current thresholds](controls.md#portrait-detail) and [comparison procedure](comparisons.md).
 
 A player should recognize a captain in a small portrait, see individual
 hairs and facial contours up close, and recognize the same person when

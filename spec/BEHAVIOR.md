@@ -3,7 +3,9 @@
 A person can come from any stable Seedpath hierarchy. The workshop uses
 `Seedpath.create(world).child("person", id)`. Store the exact seed and ID
 or restore the same node with `Seedpath.from_hash(person.hex)`. Store edits
-separately. The identity hash does not include edits.
+separately. The identity hash does not include edits. See the
+[generation paths](../docs/architecture.md#generation-paths) for the
+outputs, dependencies and attachment conventions.
 
 ## Articulated heads
 
@@ -103,8 +105,7 @@ The other 16 use 2.25 × tanh(0.8 × sample). This gives local contours
 more influence while limiting the largest changes. Anatomical samples
 favor brow depth and nasal profile. Length and jaw samples compensate
 for some width variation. The default lip gap gently approaches its
-limits. Explicit edits still reach both endpoints. These changes affect
-the appearance of existing seeds without changing their identity hashes. Read [controls](../docs/controls.md)
+limits. Explicit edits can reach both endpoints. Read [controls](../docs/controls.md)
 for the distinction between measurements and coefficients.
 
 Drawing from unrelated streams, changing generation order and creating a
@@ -128,38 +129,34 @@ measured zero maximum displacement over 614,775 points.
 
 Each of the nine [contours](../docs/controls.md#contours) has its own key
 under `face/contours`. Map the first unsigned draw to [−1, 1) by dividing
-by 2³¹ and subtracting 1. They change neutral positions for existing seeds.
-The generator applies contours after the weighted base shape, before age,
-asymmetry and lid fitting. With `contour_strength = 0`, the positions match
-the preceding hair implementation. The same identity hashes, coefficient
-fixtures and source indices apply across this change.
+by 2³¹ and subtracting 1. The generator applies contours after the weighted
+base shape, before age, asymmetry and lid fitting. Setting
+`contour_strength = 0` skips the contour displacement. Coefficients and
+source indices remain the same at every contour strength.
 
 The generated iris tint uses `person.child("face", "eyes", "iris")`.
-After the base weights are applied, the lid fit changes nearby skin depth
-without moving the globes. The same correction reaches OBJ, raw positions
-and the indexed mesh. This changes eyelid geometry on existing identities
-without changing their weights. [Contact tests](../tests/eyes.gd) check
-the central rim separately from the intentional overlap at the corners.
+The final lid fit changes nearby skin depth while keeping the globes fixed.
+The same correction reaches OBJ, raw positions and the indexed mesh.
+[Contact tests](../tests/eyes.gd) check the central rim separately from
+the intentional overlap at the corners.
 
 Age is uniform over [18, 85) from `face/age/years`. Keys `cheeks`, `eyes`
 and `lower` under `face/age` give independent rates from 0.75 to 1.25.
 Each uses one unsigned 32-bit draw divided by 2³². The age offsets apply
-after the base shape and before the final lid fit. Existing seeds acquire
-a generated age. At 35 the age offsets vanish.
+after contours and before asymmetry. At 35 the age offsets vanish.
 
 Under `face/asymmetry`, `strength` defaults to a uniform value in
 [0.55, 0.95). A signed `tendency` contributes 55% of each direction.
 Independent keys `brow`, `opening`, `cheek`, `nose`, `corner` and `jaw`
 contribute the remaining 45%. The [regional limits](../docs/architecture.md#asymmetry)
-apply after aging and before lid fitting. Seeded heads now include this
-variation. An explicit zero restores the shape before this addition.
+apply after aging and before lid fitting. Set `asymmetry = 0` to skip
+this displacement while retaining the other shape controls.
 
 Under `face/skin`, the independent keys `tone`, `undertone`, `freckling`,
 `marks`, `grain` and `lines` each use one unsigned 32-bit draw divided by
 2³². Tone selects a continuous position in the pigment palette. Maturity
 follows the effective age with a smooth transition from 24 to 85.
-Existing seeds gain their own skin material. Pigmentation has no effect
-on weights, positions, clay geometry or OBJ output.
+Pigmentation has no effect on weights, positions, clay geometry or OBJ output.
 
 Brow shape and density use `face/brows`. Lash length uses `face/lashes`.
 Each candidate has a stable side and index within its region. A density
@@ -190,6 +187,10 @@ that direction. Use `head.reset_pose()` to stop idle as well. A reset
 bypasses the shader deformation path. Motion does not change seeded
 traits, identity edits, neutral geometry or later generation.
 
+Smile and amusement move the outside of the mouth more than the center.
+Cheek lift also narrows the lid opening, easing off as a blink reaches its
+fitted seam.
+
 ## Collar attachment
 
 The [collar fit](API.md#attaching-a-portrait-to-a-body) acts on the
@@ -215,6 +216,4 @@ traits including grooming and the selected level. Every entry includes
 all available layers. Visibility, clock, pose and camera settings are
 per-instance and never change a cached entry. A level change reapplies
 the current pose and layer choices. The neutral geometry, plain generation
-calls and OBJ stay at full resolution. Smile and amusement now move the
-outside of the mouth more than the center. Cheek lift also narrows the
-lid opening, easing off as a blink reaches its fitted seam.
+calls and OBJ stay at full resolution.

@@ -3,36 +3,51 @@
 Use a standard Godot editor with a working display, Python 3.10 or later,
 NumPy and Pillow 10.1 or later. Run [setup](quality.md) first. The review
 tools stay outside the add-on and the package checks run without a GPU.
-Use a fresh temporary directory for the working files and a new destination
-for the review. These commands use the original library as an example.
+
+## Compare two revisions
+
+Run these commands from the repository root. For an uncommitted change,
+compare the current working tree with HEAD. If the candidate is already
+committed, set `baseline` to the accepted commit that preceded it.
+Use the same installed Seedpath and current capture drivers for both.
+Choose optional diagnostics before capture. Use matching options where
+both revisions support them. Read the special cases for
+[contours](#contour-comparison) and [automatic detail](#automatic-detail-and-loading)
+before adding those flags.
 
 ```sh
-work=$(mktemp -d)
+baseline="$(git rev-parse HEAD)"
+work="$(mktemp -d)"
 mkdir "$work/source"
-git archive e86dbb5 addons/btfaces tests | tar -x -C "$work/source"
+git archive "$baseline" addons/btfaces tests | tar -x -C "$work/source"
 cp -R addons/seedpath "$work/source/addons/"
-python3 tools/review/capture.py "$work/original" --label Original --source "$work/source"
-python3 tools/review/capture.py "$work/current" --label Current
+python3 tools/review/capture.py "$work/before" --label Before --source "$work/source"
+python3 tools/review/capture.py "$work/after" --label After
 python3 tools/review/test_measure.py
-python3 tools/review/measure.py "$work/original"
-python3 tools/review/measure.py "$work/current" "$work/original" --require-gain
-python3 tools/review/bundle.py "$work/review" "$work/original" "$work/current"
+python3 tools/review/measure.py "$work/before"
+python3 tools/review/measure.py "$work/after" "$work/before"
+python3 tools/review/bundle.py "$work/review" "$work/before" "$work/after"
 ```
 
-Save the ZIP and any working captures needed for later comparisons before
-cleaning up. Pass more capture directories between original and current in
-chronological order to include intermediate stages. Open the extracted
-`index.html` offline. Inspect each pair at full size, including the five
-closest pairs in front and profile. Native small portraits are separate
-renders. The main views use the same workshop camera, lights and neutral
-background. Fixed shifts for each angle keep necks inside the frame.
+Open `$work/review/index.html` offline. Inspect all 25 identities at
+800 × 870 and the separate native 160 × 174 directory and 80 × 87 call
+renders. Inspect the five closest pairs in front and profile. Use clay
+to isolate shape from shading and hair. The six core views use the same
+workshop camera, lights and neutral background on both sides.
+
+Keep `$work/review.zip` and any source captures needed for a later
+comparison outside the repository. Record the commit IDs and local
+changes alongside the ZIP. Report visible differences, identities needing
+attention and the results of any repeat captures. For a series, pass the
+capture directories to the bundle command in chronological order. The
+last two form the main comparison. Six stages also produce a progression
+sheet covering the baseline and five changes.
 
 Each capture isolates the specified add-on and its installed Seedpath with
 the current studio. The manifest records a digest of the runtime files
 (excluding editor UIDs), model, fixtures, renderer, studio and each frame.
 Use the same machine and setup on both sides. Never point the output at
-existing work. Use the [review procedure](face-design.md#rendered-comparison)
-for the complete handoff.
+existing work. Start a fresh temporary directory for each review.
 
 ## Reading the measurements
 
@@ -87,15 +102,13 @@ ordinary views. The diagnostic shows the skin alone.
 
 ## Skin and final gallery
 
-Combine `--skin --ages` on the final capture. It adds warmer side and
+Combine `--skin --ages` for a lighting and age review. It adds warmer side and
 cooler diffuse lights, close views of four skin regions, an orbit at
 three sizes, a five-step tone sweep and both age progressions. Compare
 the clay PNGs against the preceding capture on the same renderer.
-Supply all six capture folders in chronological order to the bundle
-command. Choose **Progression** to follow one person through the stages.
 
 For a separate check on a graphical display, run
-`python3 tools/check.py --output dist --portrait /tmp/btfaces-export.png`
+`python3 tools/check.py --output dist --portrait "$work/btfaces-export.png"`
 with a fresh output path. Inspect the resulting image. This renders the
 exported consumer with its own camera and light after checking that its
 geometry and skin parameters match those from the installed ZIP.
@@ -105,25 +118,29 @@ geometry and skin parameters match those from the installed ZIP.
 Use `--brows` for the eye views, separate brow and lash layers under
 opposing lights and a five-step turn. Shaded captures use the public
 portrait when available. Clay always hides attachments. The manifest
-records the construction path. Supply six ordered captures to include
-the history sheet with any final diagnostic set. Follow the
-[portrait review procedure](portrait-design.md#rendered-comparison)
-for the baseline and stage-specific comparisons.
+records the construction path.
 
 Use `--hair` for front, side, rear and crown views with and without
 scalp and facial hair, two lighting checks, ages 20 through 75 and a
-mustache diagnostic. Starting with the hair review, use a 0.48 m camera
-span and 0.038 m vertical shift for the six core views to allow room
-above the crown. Recapture earlier stages with that same rig.
+mustache diagnostic. The six core views use a 0.48 m camera span and
+0.038 m vertical shift to allow room above the crown. Recapture any
+older views that used a different rig.
 
 ## Contour comparison
 
-Use the accepted hair capture as the immediate predecessor.
+Use a separate capture for a current generator's contour diagnostics.
+With `work` from [the paired review](#compare-two-revisions), run
 
 ```sh
-python3 tools/review/capture.py "$work/anatomy" --label Anatomy --contours
-python3 tools/review/measure.py "$work/anatomy" "$work/hair" --require-gain
+python3 tools/review/capture.py "$work/contours" --label Contours --contours
+python3 tools/review/measure.py "$work/contours"
 ```
+
+Inspect the PNGs in `$work/contours`. Keep the ordinary pair for the ZIP.
+The historical contour comparison requires the candidate's zero-strength
+vertices to match the baseline's neutral vertices exactly. The measurement
+and bundle tools enforce that condition for paired contour sheets. Two
+recent revisions usually both apply contours to their neutral heads.
 
 The extra front, three-quarter and profile views hide all grooming.
 Compare the seeded and zero-strength faces. The unlit map projects
@@ -146,13 +163,16 @@ strip and that a reset reproduces the native directory frame.
 
 ## Automatic detail and loading
 
-Use the completed motion capture as the previous stage. Combine both
-options to compare the smile and amusement poses as well as distance.
+For a detail-only change, add `--motion` to the baseline capture and
+`--motion --detail` to the candidate in [the paired review](#compare-two-revisions).
+This combination makes the bundle verify identical neutral full-detail
+images, fixtures, model, pose, detail and grooming. If full-detail
+appearance intentionally changes, review expressions with `--motion` on
+both sides. Make a separate pair with `--detail` alone for the zoom review.
+
+Run the performance probes separately in each checkout.
 
 ```sh
-python3 tools/review/capture.py "$work/detail" --label Detail --motion --detail
-python3 tools/review/measure.py "$work/detail" "$work/motion"
-python3 tools/review/bundle.py "$work/distance" "$work/motion" "$work/detail"
 godot --headless --script tools/review/loading.gd
 godot --audio-driver Dummy --disable-vsync --resolution 96x96 --script tools/review/frames.gd -- --sweeps
 ```
