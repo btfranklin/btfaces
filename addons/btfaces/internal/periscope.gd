@@ -1,14 +1,14 @@
-extends "instrument.gd"
+extends "optical.gd"
 ## A bearing block carries up to three independent camera booms.
 enum Boom { TELESCOPIC, ELBOW, GOOSENECK }
 enum Camera { BARREL, BOX, ORB }
 
 
 func assemble() -> void:
-	seed = seed.child("periscope")
+	prepare("periscope")
 	var count := 1 + choice("count", 3)
 	var boom := choice("boom", Boom.size())
-	var camera := choice("camera", Camera.size())
+	var housing := choice("camera", Camera.size())
 	var pitch := 40. + choice("pitch", 12)
 	var span := maxf(112., (count - 1) * pitch + 40.) + choice("housing", 15)
 	var reach := 55. + choice("reach", 53)
@@ -44,9 +44,9 @@ func assemble() -> void:
 		drum(pivot, 6, size * 1.2 + 5., STEEL, METAL, axes * SIDE)
 		rod(pivot, pivot - axes.z * (size * .5 + 10.), 8, IRON)
 		# A secondary camera can serve a different purpose than the main pair.
-		var mode := camera
+		var mode := housing
 		if count > 1 and i == count - 1 and choice("mixed", 2):
-			mode = (camera + 1) % Camera.size()
+			mode = (housing + 1) % Camera.size()
 		_camera(eye, axes, size, mode)
 	select_joint(0)
 
@@ -72,8 +72,13 @@ func _base(span: float):
 		loft(center, UP, [Vector3(30, -23, -PI/2), Vector3(38, -17, -.5),
 			Vector3(46, 9, .28), Vector3(37, 19, PI/2)], enamel, PAINT, 6, Vector2(span*.5 - 46, 1))
 	else:
-		plate(center, Vector3(span, 40, 81), 12, enamel)
-	plate(center + Vector3.UP * 19, Vector3(span - 7, 8, 68), 4, IRON, METAL)
+		casting(center, Vector3(span, 40, 81), 12, enamel)
+	casting(center + Vector3.UP * 19, Vector3(span - 7, 68, 8), 7, GRAPHITE, UP)
+	casting(center + Vector3.UP * 23, Vector3(span - 12, 61, 4), 6, IRON, UP)
+	for side: int in [-1, 1]:
+		for j: int in [-1, 1]:
+			fastener(center + Vector3(side*(span*.5-14), 25, j*23), 2.6, UP)
+			fastener(center + Vector3(side*span*.25, j*9-1, -48.5), 2.2)
 	plate(center + Vector3(0, -1, -42), Vector3(span*.61, 27, 13), 10, SEAL, METAL)
 	var slots := 5 + choice("grille", 5)
 	for j in slots:
@@ -85,6 +90,7 @@ func _base(span: float):
 		drum(axle, 16, 14, SEAL, METAL, SIDE, 5)
 		drum(axle + Vector3.RIGHT * side * 7, 12, 6, trim, METAL, SIDE, 5)
 		drum(axle + Vector3.RIGHT * side * 10, 6, 4, IRON, METAL, SIDE, 2)
+		bolt_circle(axle+Vector3.RIGHT*side*10, 9, 6, 1.6, Basis(Vector3.UP,-side*PI/2))
 
 
 func _stalk(foot: Vector3, pivot: Vector3, side: float, boom: int, index: int, travel: float) -> int:
@@ -98,6 +104,8 @@ func _stalk(foot: Vector3, pivot: Vector3, side: float, boom: int, index: int, t
 			rod(foot, foot.lerp(pivot, .54), 10, enamel, PAINT)
 			rod(foot.lerp(pivot, .43), foot.lerp(pivot, .54), 11, IRON)
 			rod(foot.lerp(pivot, .48), foot.lerp(pivot, .51), 11.4, trim)
+			for i in 4:
+				rod(foot.lerp(pivot,.14+i*.068), foot.lerp(pivot,.17+i*.068), 10.6, GRAPHITE)
 			# Leave the shaft engaged at full extension. The fixed service
 			# loop enters the gland and feeds an internal coiled lead.
 			cable_end = foot.lerp(pivot, .49)
@@ -111,6 +119,7 @@ func _stalk(foot: Vector3, pivot: Vector3, side: float, boom: int, index: int, t
 			drum(elbow, 13, 17, IRON, METAL, Basis.IDENTITY, 5)
 			drum(elbow + Vector3.FORWARD * 9, 10, 4, trim, METAL, Basis.IDENTITY, 5)
 			drum(elbow + Vector3.FORWARD * 12, 5, 3, SEAL, METAL, Basis.IDENTITY, 2)
+			bolt_circle(elbow + Vector3.FORWARD*11, 7.5, 5, 1.45)
 			cable_end = elbow + Vector3.BACK * 6.
 			joint = hinge("Elbow%d" % index, elbow, Vector3.FORWARD * side,
 					deg_to_rad(lerpf(8., 12., travel)), Drive.FOCUS)
@@ -122,7 +131,13 @@ func _stalk(foot: Vector3, pivot: Vector3, side: float, boom: int, index: int, t
 					pivot, 2.9, SEAL, METAL)
 		Boom.GOOSENECK:
 			var upper := pivot - Vector3.UP * 34 + bend
-			_hose(foot, foot + Vector3.UP * 46 - bend * .35, upper, pivot, 8, enamel, PAINT)
+			var control := foot + Vector3.UP * 46 - bend * .35
+			_hose(foot, control, upper, pivot, 8, SEAL, PAINT)
+			# Interlocking sleeves follow the curved spine.
+			for j in 12:
+				var a := foot.bezier_interpolate(control, upper, pivot, j/12.)
+				var b := foot.bezier_interpolate(control, upper, pivot, (j+.76)/12.)
+				rod(a, b, 9.25, trim if j%4 == 0 else IRON)
 			rod(foot, foot + Vector3.UP * 14, 11, STEEL)
 	drum(pivot, 12, 16, IRON, METAL, UP, 5)
 	drum(pivot + Vector3.UP * 6., 10, 5, trim, METAL, UP, 5)
@@ -165,8 +180,13 @@ func _camera(eye: Vector3, axes: Basis, r: float, mode: int):
 			drum(center, r, 2*r, enamel, PAINT, axes)
 			drum(center + axes.z * (r - 2), r*.83, 8, IRON, METAL, axes)
 			drum(eye + axes.z * 7, r + 2, 6, trim, METAL, axes)
+			for i in 4:
+				drum(center+axes.z*(i-1)*4., r+1, 2, GRAPHITE, METAL, axes)
 		Camera.BOX:
-			plate(center, Vector3(2*r, 1.84*r, 2*r), 8, enamel, PAINT, axes)
+			casting(center, Vector3(2*r, 1.84*r, 2*r), 8, enamel, axes)
+			for i: int in [-1,1]:
+				for j: int in [-1,1]:
+					fastener(eye+axes*Vector3(i*r*.72, j*r*.65, 0), 1.7, axes)
 			plate(eye + axes * Vector3(0, r*.91, 7), Vector3(2*r + 4, 6, 1.67*r), 2, IRON, METAL, axes)
 			plate(eye + axes * Vector3(0, r*.91, 5 - r*.83), Vector3(r, 2, 5), 1, lamp, LIGHT, axes)
 		Camera.ORB:
@@ -177,4 +197,7 @@ func _camera(eye: Vector3, axes: Basis, r: float, mode: int):
 			loft(center, axes, profile, enamel, PAINT, 7)
 			drum(center, r * 1.14, 5, IRON, METAL, axes)
 			drum(eye + axes.z * 5, r * .91, 12, trim, METAL, axes)
-	lens(eye, r * (.78 if mode == Camera.BOX else .86), lamp, axes)
+	var radius := r * (.78 if mode == Camera.BOX else .86)
+	drum(eye, radius*1.1, 8, SEAL, METAL, axes)
+	collar(eye-axes.z*4, radius*1.1, radius, 3, trim, axes)
+	camera(eye-axes.z*4, radius, coating, .66, radius >= 22., axes)

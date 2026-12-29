@@ -30,7 +30,7 @@ The [robot generator](../addons/btfaces/internal/robot.gd) samples
 `robot/layout` for the optics. Named siblings control case proportions,
 paint, lights, trim, aerials and cooling. The layout determines the
 mounting clearances. A cluster fits two to four smaller lenses beside
-the main barrel. A scanner places a row of cells around a bright point.
+the main barrel. A scanner carries an optical read head along a bank of cells.
 A dome encloses one or two lenses and a support frame under a tinted
 cover. Parts with the same finish share an indexed surface. Each vertex
 follows one bone. The [controller](API.md#head-motion) composes rotations
@@ -55,39 +55,43 @@ which layout a given person gets. Specify the layout to keep the family
 fixed. Each assembly below uses its own child of `robot` for construction
 details and shares the person's paint, trim and signal choices.
 
-[Cyclops](../addons/btfaces/internal/cyclops.gd),
-[Cluster](../addons/btfaces/internal/cluster.gd) and
-[Dome](../addons/btfaces/internal/dome.gd) use a muted palette and
-[shared camera parts](../addons/btfaces/internal/optical.gd). These layouts
-change the appearance of existing seeds. The layout choice, Cluster wheel
-handedness and lens count, and Dome's single or twin configuration remain
-stable. The [objective shader](../addons/btfaces/materials/objective.gdshader)
+All ten layouts use a muted palette and
+[shared camera parts](../addons/btfaces/internal/optical.gd). The layout
+choice, lens counts and handedness are stable for a given seed. The [objective shader](../addons/btfaces/materials/objective.gdshader)
 shades curved glass with an optical coating, a recessed aperture and
 view-dependent studio reflections. Only the dome cover uses transparency.
 Surface coordinates for the [machined finish](../addons/btfaces/materials/machined.gdshader)
 follow the hardware as the joints move.
 
-- Cyclops fits a focus barrel and optional sun shield to an armored case.
-- Cluster sizes the primary barrel and filter wheel to fit the case. Its
+- [Cyclops](../addons/btfaces/internal/cyclops.gd) fits a focus barrel and optional sun shield to an armored case.
+- [Cluster](../addons/btfaces/internal/cluster.gd) sizes the primary barrel and filter wheel to fit the case. Its
   secondary lenses index together, with a separate coating per station.
-- Dome turns the power banks, cables and camera frame on one platform.
+- [Scanner](../addons/btfaces/internal/scanner.gd) moves its collimator
+  along parallel rails. The stroke leaves room for the offset of the
+  carriage and the diameter of its lens at both ends.
+- [Binocular](../addons/btfaces/internal/binocular.gd) couples two
+  focus barrels to a common bridge. The barrels converge as they extend.
+- [Dome](../addons/btfaces/internal/dome.gd) turns the power banks, cables and camera frame on one platform.
   The inner camera tilts independently between its bearing pins.
-
 - [Hammerhead](../addons/btfaces/internal/hammerhead.gd) sets the span
   first. Wider bridges leave less room for each optical pod. A truss,
   box beam or exposed rails connect the pods to a common bearing.
+  Each pod carries one to three independently mounted lenses.
 - [Gyroscope](../addons/btfaces/internal/gyroscope.gd) fits two to four
   tilted rings around the rotor and lens. Their planes determine the
-  bearing axes. The outer ring carries lights or a toothed drive.
+  bearing axes. The outer ring carries a graduated scale, alignment lights and an optional toothed drive.
 - [Periscope](../addons/btfaces/internal/periscope.gd) spaces one to
   three cameras on telescopic, hinged or curved supports. Each cable
-  runs from its socket to the corresponding camera pivot.
+  runs from its socket to the corresponding camera pivot. Sleeves
+  follow the curve of a gooseneck.
 - [Resonator](../addons/btfaces/internal/resonator.gd) pairs an optical
   sensor with a single horn, a matched pair, a bass and treble pair or
-  three diverging horns. The bell profile sets the diaphragm diameter.
+  three diverging horns. The bell profile sets the diaphragm diameter
+  and the path of the outer ribs.
 - [Sentinel](../addons/btfaces/internal/sentinel.gd) stacks two to five
   decks on a round, octagonal or rectangular chassis. The exhaust and
-  optics sit below any beacon, radio and rangefinder decks.
+  optics sit below any beacon, radio and rangefinder decks. The
+  rangefinder has four lenses, spaced a quarter turn apart.
 
 ## Human heads
 

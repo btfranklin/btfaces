@@ -1,4 +1,4 @@
-extends "instrument.gd"
+extends "optical.gd"
 ## A lighthouse-like instrument stack. A raised bearing separates each pair of decks.
 enum Profile { ROUND, OCTAGON, RECTANGLE }
 enum Deck { EXHAUST, OPTICAL, BEACON, RADIO, RANGE }
@@ -8,7 +8,7 @@ var radius: float
 
 
 func assemble() -> void:
-	seed = seed.child("sentinel")
+	prepare("sentinel")
 	profile = choice("section", Profile.size()) as Profile
 	radius = 60. + choice("diameter", 22)
 	var count := 2 + choice("decks", 4)
@@ -34,7 +34,7 @@ func assemble() -> void:
 			Deck.EXHAUST:
 				vent(p, r, tall, frame)
 			Deck.OPTICAL:
-				camera(p, r, tall, frame)
+				optical_deck(p, r, tall, frame)
 			Deck.BEACON:
 				hinge("Beacon", p, Vector3.UP, PI, Drive.FOCUS)
 				beacon(p, r, tall, frame)
@@ -68,42 +68,58 @@ func apothem(r: float) -> float:
 
 func vent(p: Vector3, r: float, h: float, frame: Basis):
 	section(p, frame, r, h, enamel)
-	var grill := p - frame.z * (apothem(r)-2)
-	plate(grill, Vector3(r*1.05, h*.74, 16), 5, SEAL, METAL, frame)
-	for i in 9:
-		var bar := grill + frame.x * (i-4)*r*.10 - frame.z * 8
-		plate(bar, Vector3(3, h*.53, 4), 1, trim, METAL, frame)
+	section(p-frame.y*h*.33, frame, r+1., 4., GRAPHITE, METAL)
+	section(p+frame.y*h*.38, frame, r+1., 3., trim, METAL)
+	var grill := p - frame.z * (apothem(r)-3)
+	casting(grill, Vector3(r*1.03, h*.72, 16), 5, SEAL, frame)
+	for i in 4:
+		var bar := grill + frame.y*(i-1.5)*4 - frame.z*8
+		plate(bar, Vector3(r*.71, 1.8, 5), .6, TITANIUM, METAL, frame)
 	for side: int in [-1, 1]:
 		var ear := p + frame.x * side * (r-5)
+		var led := grill+frame.x*side*r*.423-frame.z*8
+		plate(led, Vector3(1.5, 5, 1), .45, lamp, LIGHT, frame)
 		drum(ear, 13, 17, IRON, METAL, frame * SIDE)
 		drum(ear + frame.x * side * 9, 7, 5, trim, METAL, frame * SIDE)
+		fastener(ear+frame.x*side*11.5, 4, frame*Basis(Vector3.UP,-side*PI/2))
 
 
-func camera(p: Vector3, r: float, h: float, frame: Basis):
-	var bearing := hinge("Optical", p, Vector3.UP, .75, Drive.YAW)
+func optical_deck(p: Vector3, r: float, h: float, frame: Basis):
+	var swivel := hinge("Optical", p, Vector3.UP, .75, Drive.YAW)
 	section(p, frame, r, h, IRON, METAL)
-	var mount := p - frame.z * (apothem(r)-5.)
+	section(p+frame.y*(h*.5-4), frame, r+.5, 3., trim, METAL)
+	var block := p - frame.z * (apothem(r)-5.)
 	var count := 1 + choice("eyes", 3)
-	var size := minf(h*.45, r*.74/count)
-	plate(mount, Vector3(size*2.2*count+9, h*.96, 27), 10, enamel, PAINT, frame)
+	var size := minf(h*.404, r*.74/count)
+	casting(block, Vector3(size*2.2*count+13, h*.96, 27), 8, enamel, frame)
+	casting(block-frame.z*13, Vector3(size*2.2*count+8, h*.94, 6), 7, GRAPHITE, frame)
 	for i in count:
-		var pos := mount + frame.x * (i-(count-1)*.5)*size*2.2 - frame.z * 12
-		lens(pos, size, lamp, frame)
+		var pos := block + frame.x * (i-(count-1)*.5)*size*2.2 - frame.z * 16
+		collar(pos, size*1.045, size*.92, 4., trim, frame, 8)
+		var tint := coating if i == 0 else Color(COATINGS[choice("channel%d"%i, COATINGS.size())])
+		camera(pos, size*.95, tint, .68, false, frame)
 	if choice("shutter", 2):
-		var shade := mount + frame.y * (h*.5-2.)
-		slide("Shutter", -frame.z * 19., Drive.FOCUS, bearing)
-		plate(shade, Vector3(1.74*r, 6, 63), 2, trim, METAL, frame)
-		select_joint(bearing)
+		var shade := block + frame.y * (h*.5-1.)
+		slide("Shutter", -frame.z * 19., Drive.FOCUS, swivel)
+		casting(shade, Vector3(1.74*r, 6, 63), 2, enamel, frame)
+		for s: int in [-1, 1]:
+			plate(shade+frame.x*s*r*.63+frame.y*3, Vector3(4, 2, 51), .8, IRON, METAL, frame)
+		select_joint(swivel)
 	for side: int in [-1, 1]:
+		for end: int in [-1,1]:
+			var bolt := block+frame*Vector3(side*(size*1.1*count-3), end*(h*.47-6), -16)
+			fastener(bolt, 2., frame)
 		var offset := frame.x * side
 		var journal := p + offset * (r-4)
 		drum(journal, 20, 15, SEAL, METAL, frame * SIDE)
 		drum(journal + offset*8, 15, 7, enamel, PAINT, frame * SIDE)
 		drum(journal + offset*12, 8, 3, trim, METAL, frame * SIDE)
+		bolt_circle(journal+offset*11.5, 11, 6, 1.6, frame*Basis(Vector3.UP,-side*PI/2))
 
 
 func beacon(p: Vector3, r: float, h: float, frame: Basis):
-	drum(p, r*.86, h, lamp, LIGHT, UP)
+	drum(p, r*.86, h, coating.darkened(.61), METAL, UP)
+	drum(p, r*.866, 2, lamp, LIGHT, UP)
 	for side: int in [-1, 1]:
 		section(p + Vector3.UP*side*(h*.5-3), frame, r, 6, enamel)
 	var panes := 6 + 2*choice("guards", 5)
@@ -123,21 +139,32 @@ func receiver(p: Vector3, r: float, h: float):
 
 func rangefinder(p: Vector3, r: float, h: float, frame: Basis):
 	section(p, frame, r, h, enamel)
+	section(p-frame.y*(h*.5-5), frame, r+1., 4, GRAPHITE, METAL)
 	for i in 4:
 		var turn := frame * Basis(Vector3.UP, i*PI/2)
 		var distance := r if i%2 and profile == Profile.RECTANGLE else apothem(r)
 		var port := p - turn.z * (distance-2)
 		drum(port, h*.42, 14, SEAL, METAL, turn)
 		drum(port-turn.z*7, h*.28, 5, trim, METAL, turn)
-		drum(port-turn.z*10, h*.2, 3, lamp, LIGHT, turn)
+		bolt_circle(port-turn.z*7, h*.35, 6, 1.55, turn)
+		var corner := frame * Basis(Vector3.UP, PI/4+i*PI/2)
+		var edge := p-corner.z*(r if profile == Profile.ROUND else apothem(r))
+		if profile == Profile.RECTANGLE:
+			edge = p - corner.z*r*1.13
+		casting(edge, Vector3(12, h-2, 9), 3., IRON, corner)
+		for side: int in [-1,1]:
+			fastener(edge-corner.z*4.5+corner.y*side*(h*.5-7), 2.1, corner)
+		camera(port-turn.z*9, h*.26, coating, .65, false, turn)
 
 
 func crown(p: Vector3, r: float):
 	drum(p, r*.72, 8, enamel, PAINT, UP)
+	bolt_circle(p+Vector3.UP*4, r*.6, 10, 2.3, UP)
 	var style := choice("crown", 3)
 	if style == 0:
 		drum(p+Vector3.UP*6, 20, 8, trim, METAL, UP)
-		drum(p+Vector3.UP*13, 13, 12, lamp, LIGHT, UP)
+		drum(p+Vector3.UP*13, 13, 12, SEAL, METAL, UP)
+		drum(p+Vector3.UP*13, 13.4, 2, lamp, LIGHT, UP)
 		drum(p+Vector3.UP*20, 15, 4, IRON, METAL, UP)
 		return
 	for side: int in [-1, 1]:
@@ -146,8 +173,9 @@ func crown(p: Vector3, r: float):
 		var tip := foot + Vector3(side*6, length, 0)
 		rod(foot, tip, 2, STEEL)
 		rod(foot, foot.lerp(tip, .35), 5, IRON)
-		drum(tip, 4, 8, lamp, LIGHT, UP, 4)
+		rod(foot, foot.lerp(tip,.23), 6., trim)
+		drum(tip, 2.5, 8, GRAPHITE, METAL, UP, 4)
 	if style == 2:
 		drum(p+Vector3.UP*15, 7, 26, trim, METAL, UP)
 		plate(p+Vector3.UP*28, Vector3(r*.73, 15, 12), 5, IRON)
-		plate(p+Vector3(0, 28, -6), Vector3(r*.62, 5, 3), 2, lamp, LIGHT)
+		plate(p+Vector3(0, 28, -6), Vector3(r*.62, 1.7, 3), 2, lamp, LIGHT)

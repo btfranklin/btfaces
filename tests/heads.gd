@@ -40,11 +40,13 @@ func check_cast(root_seed: Seedpath.Seed, generate: Callable, regenerate: Callab
 		if layout != BTFaces.RobotLayout.GENERATED:
 			assert(mesh.resource_name == BTFaces.RobotLayout.find_key(layout).to_pascal_case())
 			assert(mesh.surface_find_by_name("Optics") >= 0)
-		if layout in [BTFaces.RobotLayout.CYCLOPS, BTFaces.RobotLayout.CLUSTER, BTFaces.RobotLayout.DOME]:
 			var glass := mesh.surface_find_by_name("Glass elements")
 			assert(glass >= 0 and mesh.surface_get_material(glass) is ShaderMaterial)
 			var arrays := mesh.surface_get_arrays(glass)
-			assert(arrays[Mesh.ARRAY_TEX_UV].size() == arrays[Mesh.ARRAY_VERTEX].size())
+			var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+			assert(uv.size() == arrays[Mesh.ARRAY_VERTEX].size())
+			for point in uv:
+				assert(point.is_finite() and point.length() <= 1.001)
 		if layout == BTFaces.RobotLayout.DOME:
 			check_dome_clearance(head)
 			assert(mesh.surface_get_material(mesh.surface_find_by_name("Canopy")) is ShaderMaterial)

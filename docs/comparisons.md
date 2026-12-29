@@ -188,7 +188,10 @@ godot --audio-driver Dummy --script tools/review/robots.gd -- "$out"
 echo "$out"
 ```
 
-View the rendered sheets for [Hammerhead](images/hammerhead.webp),
+View the rendered sheets for [Cyclops](images/cyclops.webp),
+[Cluster](images/cluster.webp), [Scanner](images/scanner.webp),
+[Binocular](images/binocular.webp), [Dome](images/dome.webp),
+[Hammerhead](images/hammerhead.webp),
 [Gyroscope](images/gyroscope.webp), [Periscope](images/periscope.webp),
 [Resonator](images/resonator.webp) and [Sentinel](images/sentinel.webp).
 Each uses world seed `2857927792` and person IDs `port/00`

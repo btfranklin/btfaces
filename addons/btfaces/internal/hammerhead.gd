@@ -1,9 +1,9 @@
-extends "instrument.gd"
+extends "optical.gd"
 ## A split rangefinder. The two optical pods share a baseline across the bridge.
 
 
 func assemble() -> void:
-	seed = seed.child("hammerhead")
+	prepare("hammerhead")
 	var span := 91. + choice("span", 30)
 	var bend := choice("bend", 3)
 	var sweep := 22. + choice("setback", 30) if bend == 1 else 0.
@@ -30,7 +30,8 @@ func assemble() -> void:
 		var chin := Vector3(0, -35, 31)
 		hinge("Survey", chin, Vector3.RIGHT, -.35, Drive.FOCUS)
 		drum(chin, 18, 35, IRON, METAL, axis)
-		lens(chin - axis.z * 16, 14, lamp, axis)
+		collar(chin - axis.z*16, 19, 14, 6, trim, axis)
+		camera(chin - axis.z*17, 14, coating, .68, false, axis)
 
 
 func hub(p: Vector3, half: float, frame: int):
@@ -40,9 +41,12 @@ func hub(p: Vector3, half: float, frame: int):
 	drum(foot + Vector3.UP * 11, 30, 9, IRON, METAL, UP)
 	var top := p.y + 23
 	plate(Vector3(0, (top-47)*.5, 57), Vector3(half*1.75, top+50, 63), 12, IRON, METAL)
-	plate(p, Vector3(half*2, 52, 84), 10, enamel)
-	plate(p + Vector3.FORWARD * 41, Vector3(half*1.62, 37, 9), 7, SEAL)
+	casting(p, Vector3(half*2, 52, 84), 10, enamel)
+	casting(p+Vector3.BACK*15, Vector3(half*2+2, 54, 7), 11, GRAPHITE)
+	casting(p+Vector3.UP*25, Vector3(half*1.56, 5, 65), 2, GRAPHITE)
+	plate(p + Vector3.FORWARD * 41, Vector3(half*1.62, 37, 9), 5, SEAL)
 	if frame == 0:
+		plate(p + Vector3(0, 0, -48.2), Vector3(half*.44, 2, 1), .45, lamp, LIGHT)
 		for i in 5:
 			plate(p + Vector3(0, (i-2)*6, -46), Vector3(half*1.25, 3, 4), 1, trim, METAL)
 	else:
@@ -52,18 +56,20 @@ func hub(p: Vector3, half: float, frame: int):
 			drum(p + Vector3((i-1)*6, 0, -53), 2, 3, lamp, LIGHT, Basis.IDENTITY, 3)
 	for side: int in [-1, 1]:
 		for j: int in [-1, 1]:
-			drum(p + Vector3(side*(half-6), j*19, -42), 2.5, 3, STEEL, METAL, Basis.IDENTITY, 2)
+			fastener(p + Vector3(side*(half-7), j*17, -42), 2.4)
 	var cap := choice("crown", 3)
 	if cap == 1:
 		drum(p + Vector3.UP*29, 19, 9, SEAL, METAL, UP)
-		drum(p + Vector3.UP*36, 17, 7, lamp, LIGHT, UP)
+		drum(p + Vector3.UP*36, 17, 7, GRAPHITE, METAL, UP)
+		drum(p + Vector3.UP*36, 17.1, 1.6, lamp, LIGHT, UP)
 		drum(p + Vector3.UP*41, 20, 7, trim, METAL, UP)
 	elif cap == 2:
 		for side: int in [-1, 1]:
 			var base := p + Vector3(14*side, 20, 7)
-			var tip := base + Vector3(8*side, 38, 3)
+			var tip := base + Vector3(3*side, 28, 3)
 			rod(base, tip, 2.5, trim)
-			drum(tip, 4, 9, lamp, LIGHT, UP)
+			rod(base, base.lerp(tip, .51), 5, SEAL)
+			drum(tip, 3, 7, IRON, METAL, UP)
 
 
 func bridge(a: Vector3, b: Vector3, frame: int):
@@ -75,6 +81,8 @@ func bridge(a: Vector3, b: Vector3, frame: int):
 	var reach := a.distance_to(b)
 	for j: int in [-1, 1]:
 		var offset := axes.y * j * 13
+		rod(a+offset, a.lerp(b,.28)+offset, 6, GRAPHITE)
+		rod(a.lerp(b,.22)+offset, a.lerp(b,.28)+offset, 6.4, TITANIUM)
 		rod(a + offset, b + offset, 4.5, trim)
 	if frame == 0:
 		var count := roundi(reach/15.)
@@ -87,7 +95,7 @@ func bridge(a: Vector3, b: Vector3, frame: int):
 	elif frame == 1:
 		plate(center, Vector3(reach+4, 29, 32), 5, enamel, PAINT, axes)
 		plate(center-normal*16, Vector3(reach*.72, 10, 3), 3, SEAL, METAL, axes)
-		plate(center-normal*18, Vector3(reach*.48, 3, 2), 1, lamp, LIGHT, axes)
+		plate(center-normal*18, Vector3(reach*.48, 2, 2), .6, ACCENT, PAINT, axes)
 	else:
 		rod(a, b, 8, SEAL)
 		for i in 5:
@@ -102,22 +110,48 @@ func pod(center: Vector3, r: float, shape: int, optics: int, sweep: float):
 	if shape == 0:
 		drum(p, r, length, enamel, PAINT)
 		drum(face + Vector3.BACK * 9, r+1, 7, trim)
+		drum(face + Vector3.BACK * 13, r+1, 3, SEAL)
+		for i in 4:
+			drum(rear - Vector3.BACK * (5+5*i), r+1.5, 2, IRON)
 	elif shape == 1:
-		plate(p, Vector3(r*2, r*2.38, length), r*.52, enamel)
+		casting(p, Vector3(r*2, r*2.38, length), r*.52, enamel)
+		for side: int in [-1,1]:
+			for j: int in [-1,1]:
+				fastener(face+Vector3(side*r*.54, j*r*.87, -4), 2)
 		plate(face, Vector3(r*1.83, r*2.13, 8), r*.41, SEAL)
 	else:
 		drum(p, r, length, enamel, PAINT, Basis(Vector3.BACK, PI/8), 2)
 		plate(face + Vector3(0, r*.88, 4), Vector3(r*1.5, 6, 44), 2, IRON, METAL)
+	# A rear service band and longitudinal guards tie the end caps together.
+	if shape == 1:
+		casting(rear-Vector3.BACK*8, Vector3(2*r+2, 2.38*r+2, 6), r*.52, GRAPHITE)
+	else:
+		var turn := Basis(Vector3.BACK, PI/8) if shape == 2 else Basis.IDENTITY
+		drum(rear-Vector3.BACK*8, r+1.5, 6, GRAPHITE, METAL, turn, 2 if shape == 2 else 8)
+	for side: int in [-1, 1]:
+		var x := r*(.91 if shape == 2 else 1.)
+		var frame := Basis(Vector3.UP, -side*PI/2)
+		var panel := p-frame.z*x
+		casting(panel, Vector3(length*.55, 18, 6), 3, GRAPHITE, frame)
+		for i in 5:
+			plate(panel-frame.z*3+frame.x*(i-2)*5, Vector3(2.7, 11, 3), .9, TITANIUM, METAL, frame)
 	drum(rear, r*.78, 13, IRON)
+	var hinge_point := p+Vector3.UP*(r if shape != 1 else r*1.18)
+	drum(hinge_point, r*.46, 7, GRAPHITE, METAL, UP)
+	drum(hinge_point+Vector3.UP*3, r*.38, 4, trim, METAL, UP)
+	fastener(hinge_point+Vector3.UP*5, 3., UP)
+	collar(face + Vector3.FORWARD*4, r*.895, r*.825, 6., trim)
+	bolt_circle(face + Vector3.FORWARD*7, r*.86, 8, r*.035)
 	drum(rear + Vector3.BACK*7, r*.52, 5, trim)
 	drum(face, r*.86, 11, SEAL)
-	var mount := face + Vector3.FORWARD * 5
+	var port := face + Vector3.FORWARD * 5
 	if optics == 0:
 		for i in [-1, 1]:
-			lens(mount + Vector3.UP * i * r*.4, r*.38, lamp)
+			camera(port + Vector3.UP*i*r*.4, r*.38, coating if i > 0 else Color("cd6a37"), .68)
 	elif optics == 1:
 		for j in 3:
 			var angle := TAU*j/3.
-			lens(mount + Vector3(sin(angle), cos(angle), 0)*r*.46, r*.35, lamp)
+			var pos := port + Vector3(sin(angle), cos(angle), 0)*r*.46
+			camera(pos, r*.35, coating if j else Color("cd6a37"), .68)
 	else:
-		lens(mount, r*.785, lamp)
+		camera(port, r*.785, coating, .67, true)

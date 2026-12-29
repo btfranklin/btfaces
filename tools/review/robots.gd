@@ -2,6 +2,8 @@ extends SceneTree
 ## Render the workshop reference cast with the same pose and lighting on every sheet.
 const WORLD := 2857927792
 const LAYOUTS := [
+	BTFaces.RobotLayout.CYCLOPS, BTFaces.RobotLayout.CLUSTER, BTFaces.RobotLayout.SCANNER,
+	BTFaces.RobotLayout.BINOCULAR, BTFaces.RobotLayout.DOME,
 	BTFaces.RobotLayout.HAMMERHEAD, BTFaces.RobotLayout.GYROSCOPE,
 	BTFaces.RobotLayout.PERISCOPE, BTFaces.RobotLayout.RESONATOR, BTFaces.RobotLayout.SENTINEL,
 ]

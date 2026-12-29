@@ -56,7 +56,7 @@ Gyroscope, Periscope, Resonator and Sentinel build the head around a
 rangefinder, gimbals, camera stalks, acoustic horns or instrument decks.
 
 Choose **Generated** to mix all ten layouts. Pick one layout to apply it
-to the whole gallery or [render five comparison sheets](docs/comparisons.md#robot-heads).
+to the whole gallery or [render all ten comparison sheets](docs/comparisons.md#robot-heads).
 **Clay** and **Wireframe** reveal the assembly under the glass dome.
 
 On either a skull or a robot, press **Play** or drag the time slider

@@ -1,11 +1,11 @@
-extends "instrument.gd"
+extends "optical.gd"
 ## Build from the rotor outwards. Each hoop turns on a pair of pins along
 ## the line common to its plane and the plane of the preceding hoop.
 const HUB := Vector3(0, 14, 40)
 
 
 func assemble() -> void:
-	seed = seed.child("gyroscope")
+	prepare("gyroscope")
 	var count := 2 + choice("gimbals", 3)
 	var rotor := 35. + choice("rotor", 13)
 	var gauge := 5. + choice("gauge", 3)
@@ -80,11 +80,18 @@ func _core(r: float) -> float:
 		drum(HUB + Vector3.BACK * r * .66, r * .58, .12 * r, trim, METAL, axes, steps)
 	drum(HUB, r + 1., 6., SEAL)
 	drum(HUB, r + 1.4, 2.3, trim)
+	for i in 8:
+		var frame := Basis(Vector3.BACK, i*PI/4)
+		var key := HUB+frame.x*(r*.91)
+		casting(key, Vector3(7, 10, r*.68), 3., GRAPHITE, frame)
+		plate(key+frame.x*3.5, Vector3(1, 3, r*.55), .4, trim, METAL, frame)
 	var socket := HUB + Vector3.FORWARD * front
 	drum(socket, aperture * 1.15, 7., SEAL)
-	lens(socket + Vector3.FORWARD * 2., aperture, lamp)
+	camera(socket + Vector3.FORWARD * 3., aperture, coating, .69, true)
+	collar(socket, aperture*1.16, aperture*1.03, 8., TITANIUM)
+	bolt_circle(socket + Vector3.FORWARD*4, aperture*1.095, 8, 1.45)
 	# Sweep the lens bezel as well as the rotor before sizing the next race.
-	return maxf(r * 1.2, Vector2(aperture, front + 11. + aperture * .4).length())
+	return maxf(r * 1.2, Vector2(aperture*1.04, front + 4. + aperture * .64).length())
 
 
 func _bearings(axis: Vector3, start: float, end: float, gauge: float, axle: int, ring: int):
@@ -97,6 +104,7 @@ func _bearings(axis: Vector3, start: float, end: float, gauge: float, axle: int,
 		select_joint(ring)
 		rod(seat - pin * 4., seat + pin * 2., gauge + 1., SEAL)
 		rod(seat - pin * 4.5, seat - pin * 2., gauge + 1.5, trim)
+		rod(seat - pin * 5., seat - pin * 4., gauge + 1., TITANIUM)
 
 
 func _race(axes: Basis, r: float, gauge: float, span: float, color: Color, finish: int):
@@ -115,15 +123,19 @@ func _race(axes: Basis, r: float, gauge: float, span: float, color: Color, finis
 
 func _register(axes: Basis, r: float, gauge: float, span: float):
 	var teeth := choice("drive", 2) == 0
-	var count := 24 if teeth else 12
+	var count := 48 if teeth else 36
+	var face := HUB - axes.z * (span*.5+.15)
+	collar(HUB+axes.z*span*.26, r+.55, r-1., 1.6, GRAPHITE, axes, 14)
+	for i in 4:
+		ticks(face, r-.9, i*PI/2+.09, PI/2-.18, 21, axes, gauge-1.6)
 	for i in count:
 		var frame := axes * Basis(Vector3.BACK, TAU * i / count)
 		if teeth:
 			var cog := HUB + frame.x * (r + 1.5)
-			plate(cog, Vector3(5, 7, span * .74), 1., trim, METAL, frame)
-		if not teeth or i % 2 == 0:
-			var tick := HUB + frame.x * (r - gauge * .5) - frame.z * span * .5
-			plate(tick, Vector3(gauge - 2, 4, 1.5), 1., lamp, LIGHT, frame)
+			plate(cog, Vector3(5, 5, span * .74), 1., trim, METAL, frame)
+		if (4*i) % count == 0:
+			var tick := face + frame.x * (r - gauge*.5)
+			plate(tick, Vector3(gauge - 2, 3, .9), .4, lamp, LIGHT, frame)
 	if choice("counterweights", 2):
 		var angle := deg_to_rad(35 + choice("weight_angle", 110))
 		for side in 2:
@@ -146,10 +158,14 @@ func _cradle(r: float):
 		drum(hub, 16, 13, IRON, METAL, SIDE)
 		drum(hub + axis * 7, 13, 6, enamel, PAINT, SIDE)
 		drum(hub + axis * 11, 8, 5, trim, METAL, SIDE)
-		drum(hub + axis * 14, 4, 2, lamp, LIGHT, SIDE)
+		var out := Basis(Vector3.UP, -side*PI/2)
+		fastener(hub + axis * 13.5, 4.2, out)
+		bolt_circle(hub + axis * 10, 10.5, 6, 1.55, out)
 		var bend := hub + Vector3(0, -43, 38)
 		var end := socket + axis * 26
 		rod(hub, bend, 7, IRON)
 		drum(bend, 9, 16, enamel, PAINT, SIDE)
 		rod(bend, end, 7, IRON)
 		rod(bend.lerp(end, .16), bend.lerp(end, .68), 8.6, trim)
+		for i in 5:
+			rod(bend.lerp(end, .2+i*.09), bend.lerp(end, .23+i*.09), 9.2, GRAPHITE)
