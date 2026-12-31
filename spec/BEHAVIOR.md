@@ -140,10 +140,16 @@ The same correction reaches OBJ, raw positions and the indexed mesh.
 [Contact tests](../tests/eyes.gd) check the central rim separately from
 the intentional overlap at the corners.
 
-Age is uniform over [18, 85) from `face/age/years`. Keys `cheeks`, `eyes`
+Default age is uniform over [18, 85) from `face/age/years`. Keys `cheeks`, `eyes`
 and `lower` under `face/age` give independent rates from 0.75 to 1.25.
 Each uses one unsigned 32-bit draw divided by 2³². The age offsets apply
 after contours and before asymmetry. At 35 the age offsets vanish.
+
+An explicit age clamps to 6–85. Below 18 the [growth deformation](../docs/architecture.md#childhood-and-adolescence)
+acts on the resolved positions. The eyes stay rigid. Crown and eye
+midpoint remain in the reference frame. The coefficients, topology,
+person hash and random streams stay the same. Rebuild the head to apply
+a new age. The cache distinguishes resolved ages.
 
 Under `face/asymmetry`, `strength` defaults to a uniform value in
 [0.55, 0.95). A signed `tendency` contributes 55% of each direction.
@@ -167,8 +173,10 @@ original-order positions, OBJ, coefficients and identity hash stay the same.
 Scalp style, pigment, hairline, thinning, curl, gray onset and span use
 separate `face/hair` children. Beard style, density and length use
 `face/beard`. The candidate roots are fixed in reference triangles.
-An age edit changes the default gray fraction, leaving explicit gray
-edits, style and root choices intact. Brows retain their own aging rate.
+An age edit changes the default gray fraction. Through 13 the default
+beard style is clean. Multiply default beard density and thinning by
+`smoothstep(13, 18, age_years)`. Explicit edits to each grooming field
+take precedence. Scalp style and root choices stay fixed. Brows retain their own aging rate.
 Changing beard style has no effect on scalp sampling, brows or anatomy.
 
 ## Motion

@@ -156,7 +156,7 @@ positions and OBJ untouched. Use one portrait per independent clock.
 Use the [anatomy and trait properties](../docs/controls.md) on `BTFaces.Controls.new()`.
 Godot scalar floats cannot represent an unset value. Each property is a
 nullable Variant that accepts finite integers or floats. Anatomy clamps to
-[-2.1, 2.1]. `age_years` clamps to 18–85. Both `asymmetry` and `skin_tone` clamp to 0–1. Assign null to
+[-2.1, 2.1]. `age_years` clamps to 6–85. Both `asymmetry` and `skin_tone` clamp to 0–1. Assign null to
 remove an edit. Zero explicitly requests a value and is subject to clamping.
 Traits leave weights and anatomical slider readback unchanged.
 A missing person or invalid edit returns an empty array or dictionary, null

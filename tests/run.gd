@@ -189,8 +189,9 @@ func _test_traits(faces: BTFaces, person: Seedpath.Seed) -> void:
 			expected[key] = clampf(value, bounds[0], bounds[1])
 			var actual := faces.get_traits(person, edits)
 			if key == "age_years":
-				# Only the default gray fraction follows an edit to age.
 				expected.gray_amount = actual.gray_amount
+				if expected.age_years <= 13.0:
+					expected.merge({"beard_style": "clean", "beard_density": 0.0, "thinning": 0.0}, true)
 			check(actual == expected, "Trait edit " + key)
 			check(faces.get_weights(person, edits) == weights, "Trait changed weights " + key)
 		edits.set(key, null)
@@ -392,11 +393,13 @@ func _test_hair(faces: BTFaces, people: Seedpath.Seed) -> void:
 		var seed_node := people.child(id)
 		var previous := -1.0
 		var style: String = faces.get_traits(seed_node).hair_style
-		for age in [18, 35, 55, 75, 85]:
+		for age in [6, 13, 15, 18, 35, 55, 75, 85]:
 			edits.age_years = age
 			var values := faces.get_traits(seed_node, edits)
 			check(values.gray_amount >= previous and values.gray_amount <= 1, "Gray progression " + id)
 			check(values.hair_style == style, "Age changed style " + id)
+			if age <= 13:
+				check(values.beard_style == "clean" and values.beard_density == 0.0 and values.thinning == 0.0, "Child grooming " + id)
 			previous = values.gray_amount
 	edits.gray_amount = 0
 	edits.thinning = 0

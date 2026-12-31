@@ -28,6 +28,8 @@ func _initialize() -> void:
 		var reference := BTFaces.Controls.new()
 		reference.age_years = 35
 		check_folds(id, points, faces.generate_vertices(person, reference))
+		if i < 25:
+			check_growth(faces, person, id, neutral)
 		reference.age_years = null
 		reference.asymmetry = 0.0
 		var off := faces.generate_vertices(person, reference)
@@ -226,3 +228,20 @@ func difference(id: String, points: PackedVector3Array, off: PackedVector3Array)
 			printerr(id, " ", Balance.KEYS[i], " changed by ", delta[i], " mm")
 			failed = true
 	return delta
+
+func check_growth(faces: BTFaces, person: Seedpath.Seed, id: String, neutral: PackedVector3Array) -> void:
+	var edits := BTFaces.Controls.new()
+	edits.age_years = 18
+	var adult := faces.generate_vertices(person, edits)
+	var chin := adult[965].y
+	for years in [17.5, 15, 13, 9, 6]:
+		edits.age_years = years
+		var points := faces.generate_vertices(person, edits)
+		var label := "%s at %s" % [id, years]
+		inspect(faces, label, points, neutral)
+		check_closure(faces, label, points)
+		check_folds(label, points, adult)
+		assert(points[965].y > chin, label)
+		assert(points[4841].z > adult[4841].z, label)
+		assert(points[10527].is_equal_approx(adult[10527]), label)
+		chin = points[965].y

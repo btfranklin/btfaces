@@ -43,9 +43,13 @@ The **Traits** section follows the 15 anatomy sliders. Use
 `faces.get_traits(person, controls)` for the effective values. Each trait
 has its own range. Read or edit it independently of the base measurements.
 
-- `age_years` accepts fractional years from 18 to 85. At 35 the age offsets
+- `age_years` accepts fractional years from 6 to 85. At 35 the age offsets
   are zero. To age someone over time, keep their Seedpath identity and
   change this property. Their regional aging rates stay the same.
+  Omit age for a seeded adult. [Childhood](architecture.md#childhood-and-adolescence)
+  changes the shape of the face while preserving the eye anchor. Through
+  13 the default beard style is clean. Default thinning and beard density
+  increase toward the seeded values between 13 and 18.
 - `asymmetry` sets the strength of additional left–right differences from
   0 to 1. Zero retains any differences in the original face. The seeded
   directions stay fixed when the strength or age changes.

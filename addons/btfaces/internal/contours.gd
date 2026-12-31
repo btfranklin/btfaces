@@ -146,5 +146,7 @@ func apply(points: PackedVector3Array, traits: Dictionary, values: Dictionary) -
 	}
 	for key in KEYS:
 		var amount: float = traits[key] * traits.contour_strength
+		if key in ["cheek_fullness", "jaw_angle", "chin_shape", "nasal_bridge"]:
+			amount *= .30 + .70 * smoothstep(13.0, 18.0, traits.age_years)
 		var room := 1.0 - .45 * smoothstep(1.25, 2.1, extent[key] * signf(amount))
 		fields[key].apply(points, amount * room)

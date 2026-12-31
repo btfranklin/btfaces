@@ -24,7 +24,7 @@ const STYLES := {
 	"beard_style": ["clean", "stubble", "mustache", "goatee", "sideburns", "full"],
 }
 const TRAITS := {
-	"age_years": [18.0, 85.0], "asymmetry": [0.0, 1.0], "skin_tone": [0.0, 1.0],
+	"age_years": [6.0, 85.0], "asymmetry": [0.0, 1.0], "skin_tone": [0.0, 1.0],
 	"brow_density": [0.0, 1.0], "brow_arch": [0.0, 1.0], "lash_length": [0.0, 1.0],
 	"hair_color": [0.0, 1.0], "gray_amount": [0.0, 1.0], "thinning": [0.0, 1.0],
 	"hairline": [0.0, 1.0], "curl": [0.0, 1.0], "beard_density": [0.0, 1.0],
@@ -207,6 +207,14 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 		for key in TRAITS:
 			if controls.get(key) != null:
 				traits[key] = clampf(controls.get(key), TRAITS[key][0], TRAITS[key][1])
+	if traits.age_years < 18.0:
+		var maturity := smoothstep(13.0, 18.0, traits.age_years)
+		if controls.thinning == null:
+			traits.thinning *= maturity
+		if controls.beard_density == null:
+			traits.beard_density *= maturity
+		if controls.beard_style == null and maturity == 0.0:
+			traits.beard_style = "clean"
 	if not traits.has("gray_amount"):
 		var onset := 22.0 + 37.0 * _unit(hair, "onset")
 		var span := 26.0 + 35.0 * _unit(hair, "span")

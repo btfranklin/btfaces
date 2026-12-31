@@ -68,7 +68,7 @@ inspect the posed layers and the selected detail level.
 | --- | --- | --- |
 | Individuality | [Anatomical measurements](controls.md) and residual displacement fields | [Closest pairs](comparisons.md#reading-the-measurements) |
 | Contours | [Local shape controls](#contours) applied to the weighted base | [Signed displacement](comparisons.md#contour-comparison) |
-| Age | [Regional rates](#adult-aging) applied to the adult face | [Age progression](comparisons.md#adult-ages) |
+| Age | [Growth](#childhood-and-adolescence) and [regional aging rates](#adult-aging) | [Age progression](comparisons.md#adult-ages) |
 | Asymmetry | [Side differences](#asymmetry) bounded by local anatomy | [Mirror views](comparisons.md#asymmetry) |
 | Eyes | [Lid contact](#lid-contact) fitted to the final neutral geometry | [Eye crops](comparisons.md#eyes-and-rendering-cost) |
 | Skin | [Pigment and surface detail](#skin) in the material | [Light and tone sweeps](comparisons.md#skin-and-final-gallery) |
@@ -157,6 +157,24 @@ where the rim turns beyond the projected globe. The inner edge continues
 behind the surface. UV2 carries the wet edge and tear duct masks. The
 eye shader filters fine iris detail as it shrinks and uses scene lights
 for highlights.
+
+## Childhood and adolescence
+
+Keep the same person and set `age_years` in both libraries. BTFaces
+changes the facial proportions in the eye-centered frame. BTBodies
+places that frame and sizes it for the skeleton. Apply the head size
+multiplier only once when attaching the portrait.
+
+The [growth pass](../addons/btfaces/internal/aging.gd) reshapes the
+resolved positions in millimeters. One smooth weight tapers from 6 to
+18, another from 13 to 18. The cheek, jaw, chin and nasal bridge contours use 30% of their adult
+strength through 13 and reach their full effect by 18. Growth and these
+contours shorten the lower face, ease the jaw
+and brow, round the cheeks and reduce nasal projection. The mouth and
+teeth follow the same spatial field. It fades at the neck and leaves
+the rigid eyes to the existing lid fit. The same positions supply the
+portrait, detail meshes, static head and OBJ. These are artistic
+proportions and do not predict an individual's growth.
 
 ## Adult aging
 

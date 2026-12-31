@@ -11,6 +11,7 @@ same seed reproduces.
 | Task | Start here | How it works |
 | --- | --- | --- |
 | Choose a human, skull or robot | [Head types](../spec/API.md#head-types) | [Generation paths](architecture.md#generation-paths) |
+| Generate a child or teenager | [Age in years](controls.md#traits) | [Childhood and adolescence](architecture.md#childhood-and-adolescence) |
 | Shape a human face | [Measurements, age and contours](controls.md) | [Human heads](../spec/BEHAVIOR.md#human-heads) |
 | Change hair, brows or lashes | [Grooming](controls.md#grooming) | [Portrait layers](../spec/API.md#portrait-layers) |
 | Animate a portrait | [Pose controls](controls.md#pose) | [Timing and overrides](../spec/BEHAVIOR.md#motion) |

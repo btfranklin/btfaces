@@ -83,8 +83,17 @@ func _ready() -> void:
         add_child(head)
 ```
 
-Omit controls to use the generated defaults. Read effective adult age
-(18–85 years) with `BTFaces.new().get_traits(person, controls).age_years`.
+Omit age to generate an adult. Set `controls.age_years` to any value
+from 6 to 85, including fractional years. Read the effective age with
+`BTFaces.new().get_traits(person, controls).age_years`. A child's face has
+a shorter lower face, smaller nose, softer brow and fuller cheeks. The
+original seed determines the adult features. Through age 13 the default
+grooming gives a clean face and full hair density for the selected style.
+
+When using BTBodies, pass `body.rig.identity` to the generator and set
+`controls.age_years = body.rig.profile.values.age_years`. BTBodies sizes
+the head at the eye anchor and fits the neck. Generate a new portrait
+after a change in age.
 Set `controls.asymmetry` from 0 to 1 to adjust the added left–right
 differences. Age 35 and asymmetry 0 preserve the shape before both edits.
 

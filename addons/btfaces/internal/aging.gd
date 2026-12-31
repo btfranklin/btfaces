@@ -1,6 +1,6 @@
 extends RefCounted
 ## Artistic soft-tissue changes in the neutral, eye-centered frame.
-## Bind once to the reference so edits and ageing cannot move the masks.
+## Adult masks bind once to the reference. Childhood reshapes the fitted face.
 
 var indices := PackedInt32Array()
 var cheeks := PackedVector3Array()
@@ -64,6 +64,49 @@ func apply(points: PackedVector3Array, age: Seedpath.Seed, years: float) -> void
 	var jaw := _progress(age, "lower", years, 1.4)
 	for i in indices.size():
 		points[indices[i]] += cheeks[i] * mid + eyes[i] * orbit + lower[i] * jaw
+
+	# Grow the face around the eye midpoint. Work on the resolved shape
+	# so nearby skin, lip, gum and tooth vertices move together.
+	if years < 18.0:
+		_childhood(points, smoothstep(18.0, 6.0, years), 1.0 - smoothstep(13.0, 18.0, years))
+
+
+func _childhood(points: PackedVector3Array, youth: float, immature: float) -> void:
+	# The final two components are the rigid globes. Preserve their sockets
+	# and the collar seam, and let the regular lid pass finish the eye rims.
+	for i in preload("lids.gd").START[0]:
+		var p := points[i] * 1000.0
+		if p.y > 55.0 or p.y < -155.0 or p.z > 62.0:
+			continue
+		var x := absf(p.x)
+		var down := -p.y
+		var front := 1.0 - smoothstep(8.0, 62.0, p.z)
+		var lower := smoothstep(8.0, 100.0, down) * (1.0 - smoothstep(110.0, 155.0, down))
+		var jaw := lower * front
+		var orbit := Vector2((x - 31.0) / 21.0, p.y / 14.0)
+		var surface := front * smoothstep(.75, 1.75, orbit.length_squared())
+		var center := (1.0 - smoothstep(15.0, 45.0, x)) * surface
+		var nose := bell(x / 21.0, (down - 43.0) / 17.0) * center
+		var chin := smoothstep(74.0, 122.0, down) * (1.0 - smoothstep(125.0, 155.0, down)) * front
+		# Shorten the midface first, then round the jaw below the mouth.
+		p.y += jaw * (10.0 * youth + 4.0 * immature) + chin * (6.0 * youth + 2.0 * immature)
+		p.y += nose * (1.6 * youth + .6 * immature)
+		p.x *= 1.0 - center * smoothstep(12.0, 37.0, down) * (.09 * youth + .045 * immature)
+		p.x *= 1.0 - jaw * (.04 * youth + .04 * immature)
+		p.z += jaw * (3.0 * youth + 1.8 * immature) + chin * (1.3 * youth + 1.0 * immature)
+		# Fill the hollow below the cheekbone. Turn the pad outward toward
+		# the ears, fading its influence across the mouth and the nose.
+		var pad := bell((x - 40.0) / 34.0, (down - 60.0) / 36.0) * smoothstep(13.0, 34.0, x)
+		var turn := smoothstep(30.0, 65.0, x)
+		var fullness := surface * pad * (5.8 * youth + 3.8 * immature)
+		p.x += signf(p.x) * fullness * (.16 + .67 * turn)
+		p.z -= fullness * (1.0 - .65 * turn)
+		var bridge := bell(x / 15.0, (down - 35.0) / 26.0)
+		var brow := bell((x - 29.0) / 30.0, (p.y - 21.0) / 12.0)
+		p.z += surface * (4.2 * bridge * youth + (2.4 * brow + bridge) * immature)
+		var throat := smoothstep(66.0, 115.0, down) * smoothstep(-12.0, 23.0, p.z)
+		p.x *= 1.0 - throat * (1.0 - smoothstep(130.0, 155.0, down)) * (.11 * youth + .06 * immature) * front
+		points[i] = p * .001
 
 
 func _progress(age: Seedpath.Seed, key: String, years: float, power: float) -> float:
