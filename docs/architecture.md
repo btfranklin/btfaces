@@ -179,13 +179,17 @@ proportions and do not predict an individual's growth.
 ## Adult aging
 
 The [age masks](../addons/btfaces/internal/aging.gd) use millimeters on
-the centered reference head. Cache three sparse displacement fields once.
-Each uses a smooth 18–85 year progression centered at 35. Eye changes
+the centered reference head. Three regional displacement fields each use
+a smooth 18–85 year progression centered at 35. Eye changes
 start earlier and the jaw and throat change later. The signed offsets
 reduce temple and cheek volume, lower the cheek pad, deepen its boundary,
 shape the upper lid and under-eye trough, thin the lips and soften the jaw.
-The masks fade before the neck join and protect the nose tip, inner mouth
-and lid margins. These are artistic approximations. The ICT basis supplies
+A fourth field starts at 40. It lowers the outer brow, deepens the
+hollow below the cheekbone and carries volume toward the jaw. Its curve
+continues rising through 85. All four fields share a sparse index and
+are computed once per reference mesh. The masks fade before the neck join
+and protect the nose tip, inner mouth and lid margins.
+These are artistic approximations. The ICT basis supplies
 identity variation without longitudinal observations of aging.
 
 ## Asymmetry
@@ -231,6 +235,16 @@ by 2.5 mm. Height derivatives perturb normals. Local roughness keeps
 highlights stronger on lips, nose and the wet eyelid edge. A small warm
 backlight contribution follows the incident light around the cheek, ear
 and nose. This approximates scattering without a screen-space pass.
+
+Late-life shading follows the same curve as the fourth field. Broad
+shadows along the cheek folds, eye sockets and chin remain visible at
+detail levels 0–2. Pigment patches use the existing skin seeds at levels
+0 and 1. Only the closest view adds fine crease relief.
+
+The skin shader estimates depth behind each nostril rim from the reference
+vertices. It dims the reflected light and suppresses highlights and
+backlighting inside the cavity at every age and detail level.
+
 All heads share one shader program. Each has independent parameters and
 requires no generated texture.
 

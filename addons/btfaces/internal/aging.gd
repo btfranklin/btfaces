@@ -6,6 +6,7 @@ var indices := PackedInt32Array()
 var cheeks := PackedVector3Array()
 var eyes := PackedVector3Array()
 var lower := PackedVector3Array()
+var settling := PackedVector3Array()
 
 
 static func bell(x: float, y: float) -> float:
@@ -48,12 +49,32 @@ func _init(rest: PackedVector3Array) -> void:
 		mid *= mouth
 		orbital *= mouth
 		jaw = jaw * mouth + Vector3.BACK * 1.45 * lip
+		# Late volume loss exposes the orbital rim and the cheekbone. Keep
+		# the highest part of the cheek, and carry soft tissue down past it.
+		var brow := bell((x - 43) / 18, (y - 17) / 10)
+		var socket := bell((x - 33) / 20, (y - 10) / 6)
+		var valley := bell((x - 29) / 19, (y + 18 - .24 * (x - 28)) / 5.5)
+		var upper := Vector3(-side * 1.8 * temple, -2.9 * brow - 1.5 * bag,
+				2.1 * socket - 1.7 * brow - 1.5 * bag + 1.6 * valley)
+		var drape := bell((x - 36) / 18, (y + 59) / 25)
+		var notch := bell((x - 26) / 6, (y + 86) / 13)
+		var late := Vector3(side * (2.4 * jowl - 2.1 * hollow),
+				-3.0 * drape - 3.3 * jowl - 1.6 * throat,
+				2.3 * hollow + 1.1 * fold - 1.6 * ridge + 1.9 * notch - 2.0 * jowl - 1.7 * throat)
+		late = (late + upper) * mouth
 		var scale := skin * smoothstep(-145, -120, y) * (1.0 - smoothstep(35, 58, y)) * .001
-		if (mid.length_squared() + orbital.length_squared() + jaw.length_squared()) * scale * scale > 1e-14:
+		if (mid.length_squared() + orbital.length_squared() + jaw.length_squared() + late.length_squared()) * scale * scale > 1e-14:
 			indices.append(i)
 			cheeks.append(mid * scale)
 			eyes.append(orbital * scale)
 			lower.append(jaw * scale)
+			settling.append(late * scale)
+
+
+# Extend the curve beyond the supported range so the last years
+# still change shape as the three regional rates level off.
+static func seniority(years: float) -> float:
+	return smoothstep(40, 95, years) / smoothstep(40, 95, 85)
 
 
 func apply(points: PackedVector3Array, age: Seedpath.Seed, years: float) -> void:
@@ -62,8 +83,9 @@ func apply(points: PackedVector3Array, age: Seedpath.Seed, years: float) -> void
 	var mid := _progress(age, "cheeks", years, 1.0)
 	var orbit := _progress(age, "eyes", years, .8)
 	var jaw := _progress(age, "lower", years, 1.4)
+	var late := seniority(years)
 	for i in indices.size():
-		points[indices[i]] += cheeks[i] * mid + eyes[i] * orbit + lower[i] * jaw
+		points[indices[i]] += cheeks[i] * mid + eyes[i] * orbit + lower[i] * jaw + settling[i] * late
 
 	# Grow the face around the eye midpoint. Work on the resolved shape
 	# so nearby skin, lip, gum and tooth vertices move together.

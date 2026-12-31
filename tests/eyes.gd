@@ -30,6 +30,7 @@ func _initialize() -> void:
 		check_folds(id, points, faces.generate_vertices(person, reference))
 		if i < 25:
 			check_growth(faces, person, id, neutral)
+			check_seniors(faces, person, id, neutral)
 		reference.age_years = null
 		reference.asymmetry = 0.0
 		var off := faces.generate_vertices(person, reference)
@@ -245,3 +246,19 @@ func check_growth(faces: BTFaces, person: Seedpath.Seed, id: String, neutral: Pa
 		assert(points[4841].z > adult[4841].z, label)
 		assert(points[10527].is_equal_approx(adult[10527]), label)
 		chin = points[965].y
+
+
+func check_seniors(faces: BTFaces, person: Seedpath.Seed, id: String, neutral: PackedVector3Array) -> void:
+	var edits := BTFaces.Controls.new()
+	edits.age_years = 65
+	var mature := faces.generate_vertices(person, edits)
+	edits.age_years = 85
+	var older := faces.generate_vertices(person, edits)
+	var label := id + " at 85"
+	inspect(faces, label, older, neutral)
+	check_closure(faces, label, older)
+	check_folds(label, older, mature)
+	# The outer brow and jaw descend as the lower cheek recedes.
+	assert(older[99].y < mature[99].y, label)
+	assert(older[769].y < mature[769].y, label)
+	assert(older[2212].z > mature[2212].z, label)

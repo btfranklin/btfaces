@@ -144,6 +144,9 @@ Default age is uniform over [18, 85) from `face/age/years`. Keys `cheeks`, `eyes
 and `lower` under `face/age` give independent rates from 0.75 to 1.25.
 Each uses one unsigned 32-bit draw divided by 2³². The age offsets apply
 after contours and before asymmetry. At 35 the age offsets vanish.
+After 40 a shared [late-life curve](../docs/architecture.md#adult-aging)
+drives additional soft-tissue displacement and skin shading. It reaches
+full strength at 85 and consumes no additional random draws.
 
 An explicit age clamps to 6–85. Below 18 the [growth deformation](../docs/architecture.md#childhood-and-adolescence)
 acts on the resolved positions. The eyes stay rigid. Crown and eye

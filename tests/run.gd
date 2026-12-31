@@ -254,7 +254,7 @@ func _test_skin(faces: BTFaces, person: Seedpath.Seed) -> void:
 	var mesh := faces.generate_mesh(person)
 	var skin := mesh.surface_get_material(0)
 	var other := faces.generate_mesh(Seedpath.from_hash(person.hex)).surface_get_material(0)
-	for key in ["pigment", "maturity", "undertone", "freckling", "marks", "grain", "lines"]:
+	for key in ["pigment", "maturity", "seniority", "undertone", "freckling", "marks", "grain", "lines"]:
 		var value: Variant = skin.get_shader_parameter(key)
 		check(value != null and value == other.get_shader_parameter(key), "Skin replay " + key)
 	skin.set_shader_parameter("pigment", Color.WHITE)
@@ -279,6 +279,7 @@ func _test_skin(faces: BTFaces, person: Seedpath.Seed) -> void:
 	edits.width = -2.1
 	edits.age_years = 85
 	var aged := faces.generate_mesh(person, edits)
+	check(is_equal_approx(aged.surface_get_material(0).get_shader_parameter("seniority"), 1.0), "Senior shading")
 	check(aged.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0] == rest, "Skin moved with edits")
 	for key in ["undertone", "freckling", "marks", "grain", "lines"]:
 		check(aged.surface_get_material(0).get_shader_parameter(key) == other.get_shader_parameter(key), "Changed " + key)
