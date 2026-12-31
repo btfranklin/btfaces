@@ -89,6 +89,16 @@ Eye UVs are local iris coordinates. There is
 no general-purpose skin unwrap. Surface arrays index their own vertices.
 Use `generate_vertices` for the original vertex order.
 
+## Regional aging
+
+Call `BTFaces.Aging.progress(traits, years)` with a successful
+`get_traits` result and a finite age in years. It samples the four
+[regional curves](../docs/controls.md#regional-aging) without building
+a mesh. The return value and the skin shader's `seniority` uniform are
+a `Vector4` in `BTFaces.AGING_REGIONS` order. The components are eyes,
+midface, lower face and skin. Each lies between zero and one.
+Set `controls.age_years` to generate the corresponding portrait.
+
 ## Neutral contours
 
 Use `get_traits` for the nine [contour controls](../docs/controls.md#contours)

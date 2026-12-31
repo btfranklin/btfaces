@@ -68,6 +68,9 @@ var uncovered := CheckBox.new()
 var styles: Dictionary[String, OptionButton] = {}
 var tabs: Array[Button] = []
 var pages: Array[ScrollContainer] = []
+var age_plot := preload("age_plot.gd").new()
+var age_slider := HSlider.new()
+var age_label := Label.new()
 var pose := preload("pose.gd").new()
 var motion := preload("motion_panel.gd").new()
 var gallery_button: Button
@@ -314,8 +317,9 @@ func _grooming(list: VBoxContainer) -> void:
 func _controls(column: VBoxContainer) -> void:
 	var top := _row(column)
 	top.add_theme_constant_override("separation", 4)
-	for caption in ["Anatomy", "Contours", "Grooming", "Pose"]:
+	for caption in ["Anatomy", "Contours", "Grooming", "Pose", "Aging"]:
 		var tab := _button(top, caption, _tab.bind(tabs.size()))
+		tab.add_theme_font_size_override("font_size", 13)
 		tab.size_flags_horizontal = SIZE_EXPAND_FILL
 		tabs.append(tab)
 	_sliders(_page(column), ANATOMY)
@@ -328,12 +332,37 @@ func _controls(column: VBoxContainer) -> void:
 	_sliders(grooming, GROOMING)
 	_page(column).add_child(pose)
 	pose.setup(self)
+	_aging(_page(column))
 	pose.changed.connect(_example)
 	studio.visibility_changed.connect(_bind_pose)
 	var bottom := _row(column)
 	_label(bottom, "Click a value to reset it.", 13, MUTED).size_flags_horizontal = SIZE_EXPAND_FILL
 	_button(bottom, "Reset all", _clear)
 	_tab(0)
+
+
+func _aging(list: VBoxContainer) -> void:
+	var row := _row(list)
+	row.add_child(age_label)
+	age_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	_button(row, "Compare ages", _compare_ages)
+	age_slider.min_value = 6.
+	age_slider.max_value = 85.
+	age_slider.step = .01
+	age_slider.value_changed.connect(_edit.bind(keys.find("age_years")))
+	list.add_child(age_slider)
+	list.add_child(age_plot)
+	for i in BTFaces.AGING_REGIONS.size():
+		var region: String = BTFaces.AGING_REGIONS[i]
+		_label(list, ["EYES", "MIDFACE", "LOWER FACE", "SKIN"][i], 13, age_plot.COLORS[i])
+		_sliders(list, {region + "_onset": "Start (yr)", region + "_duration": "Span (yr)",
+				region + "_strength": "Strength"})
+
+
+func _compare_ages() -> void:
+	var pair := preload("age_comparison.gd").new()
+	add_child(pair)
+	pair.show_pair(person, edits, lighting.value, layers, uncovered.button_pressed)
 
 
 func _sliders(list: VBoxContainer, labels: Dictionary) -> void:
@@ -483,6 +512,9 @@ func _render() -> void:
 	studio.replace_head(head)
 	var positions := faces.get_control_values(person, edits)
 	positions.merge(faces.get_traits(person, edits))
+	age_plot.update_curves(positions)
+	age_slider.set_value_no_signal(positions.age_years)
+	age_label.text = "Age %.2f" % positions.age_years
 	var generated := faces.get_traits(person)
 	for key in styles:
 		var picker := styles[key]

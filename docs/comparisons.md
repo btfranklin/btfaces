@@ -4,6 +4,76 @@ Use a standard Godot editor with a working display, Python 3.10 or later,
 NumPy and Pillow 10.1 or later. Run [setup](quality.md) first. The review
 tools stay outside the add-on and the package checks run without a GPU.
 
+## Lifetime comparison
+
+Use Godot's editor build, the same graphics driver for both captures and
+FFmpeg with libx264. Capture into a fresh directory per revision. A second
+run in the same directory resumes completed records. Each record is
+written after all native views. Never reuse a directory after changing
+the driver, source or camera.
+
+In each isolated source checkout, install the same Seedpath copy and use
+the candidate's `tools/review/lifetimes.gd`, `sample.gd` and `loading.gd`.
+Set `out` to the absolute capture directory and `body` to the corresponding
+BTBodies checkout. Record any local edits alongside both commit IDs.
+
+```sh
+mkdir -p "$out"
+git rev-parse HEAD > "$out/btfaces.commit"
+git -C "$body" rev-parse HEAD > "$out/btbodies.commit"
+godot --headless --import
+godot --headless --script tools/review/sample.gd -- "$out"
+godot --headless --script tools/review/loading.gd > "$out/loading.txt"
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/lifetimes.gd -- "$out" --frames
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/lifetimes.gd -- "$out"
+```
+
+For parallel runs append a zero-based worker index and worker count
+after the output path. Start each worker exactly once, for example
+`"$out" 0 2` and `"$out" 1 2`. Compare loading times on an idle machine.
+The per-image build times include competition between workers.
+Run `--frames` on an idle machine. It samples `port/09` at 70 for
+five warm-up and 30 measured frames per viewport. Times include
+animation, rendering and frame scheduling.
+
+From the candidate checkout, set `before` and `after` to the capture
+directories. Set `review` to a new folder outside either repository.
+Save the findings, hardware, renderer, commands and limitations as
+`$after/findings.txt`. Run the expanded growth checks separately from
+the normal package checks.
+
+```sh
+godot --headless --script tests/eyes.gd -- --lifetimes
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/lifetimes.gd -- "$after" --curves
+python3 tools/review/measure.py "$before"
+python3 tools/review/measure.py "$after" "$before"
+```
+
+With the same driver in both checkouts, set `out` to each revision's
+capture directory and run this command once from each checkout. Use
+the same absolute path to the candidate measurements both times.
+
+```sh
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/lifetimes.gd -- "$out" --inspect "$after/metrics.json"
+```
+
+Generate the offline bundle from the candidate checkout.
+
+```sh
+python3 tools/review/lifetimes.py "$before" "$after" "$review" --title "Regional aging"
+```
+
+Open the offline `index.html` or share the adjacent ZIP. The review checks
+the identity, age, detail level, dimensions and frame edges. It includes
+the 25-person cast at 25, 40, 55, 70 and 85, the native renders, five
+lifetimes from 6 through 85 and the dark-haired and bare scalp studies.
+The overview sheet reduces the large view. Select a portrait in the
+index for the original pixels. Onset plots select the earliest, median
+and latest person by mean onset across the four regions.
+The controlled comparison holds hair color and duration fixed for
+`port/19`. At 55 the late-onset and disabled images must agree exactly.
+At 85 both full-strength treatments must reach the same image.
+
 ## Compare two revisions
 
 Run these commands from the repository root. For an uncommitted change,

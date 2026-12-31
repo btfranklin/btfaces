@@ -58,6 +58,7 @@ func _initialize() -> void:
 		check(faces.get_weights(first, edited) == faces.get_weights(first), "Reset")
 	check(not BTFaces.Model.new().decode(Resource.new()), "Invalid model")
 	_test_traits(faces, first)
+	_test_aging(faces, root)
 	_test_contours(faces, first)
 	_test_skin(faces, first)
 	_test_mesh(faces, first, heads[0])
@@ -200,7 +201,7 @@ func _test_traits(faces: BTFaces, person: Seedpath.Seed) -> void:
 	edits.asymmetry = 0
 	var symmetric := faces.generate_vertices(person, edits)
 	var aged := faces._model.vertices(weights)
-	faces._aging.apply(aged, person.child("face", "age"), traits.age_years)
+	faces._aging.apply(aged, person.child("face", "age"), traits)
 	faces._lids.fit(faces._model, aged)
 	check(symmetric == aged, "Zero added asymmetry")
 	edits.age_years = 35
@@ -228,7 +229,7 @@ func _test_contours(faces: BTFaces, person: Seedpath.Seed) -> void:
 	var weights := faces.get_weights(person)
 	check(traits.contour_strength == 1.0, "Contour default strength")
 	var before := faces._model.vertices(weights)
-	faces._aging.apply(before, person.child("face", "age"), traits.age_years)
+	faces._aging.apply(before, person.child("face", "age"), traits)
 	faces._asymmetry.apply(before, person.child("face", "asymmetry"), traits.asymmetry,
 			traits.age_years, faces.get_control_values(person))
 	faces._lids.fit(faces._model, before)
@@ -279,7 +280,8 @@ func _test_skin(faces: BTFaces, person: Seedpath.Seed) -> void:
 	edits.width = -2.1
 	edits.age_years = 85
 	var aged := faces.generate_mesh(person, edits)
-	check(is_equal_approx(aged.surface_get_material(0).get_shader_parameter("seniority"), 1.0), "Senior shading")
+	check(aged.surface_get_material(0).get_shader_parameter("seniority") ==
+			BTFaces.Aging.progress(faces.get_traits(person, edits), 85.0), "Senior shading")
 	check(aged.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0] == rest, "Skin moved with edits")
 	for key in ["undertone", "freckling", "marks", "grain", "lines"]:
 		check(aged.surface_get_material(0).get_shader_parameter(key) == other.get_shader_parameter(key), "Changed " + key)
@@ -524,3 +526,55 @@ func _test_motion(faces: BTFaces, people: Seedpath.Seed) -> void:
 	head.free()
 	check(object.get_ref() == null, "Held portrait after disposal")
 	other.free()
+
+
+func _test_aging(faces: BTFaces, people: Seedpath.Seed) -> void:
+	var earliest := Vector4.ONE * 100.
+	var latest := Vector4.ZERO
+	var least := Vector4.ONE
+	var most := Vector4.ZERO
+	for i in 125:
+		var id := "port/%02d" % i if i < 25 else "check/%03d" % (i - 25)
+		var traits := faces.get_traits(people.child(id))
+		var previous := Vector4.ZERO
+		for step in range(201):
+			var value := BTFaces.Aging.progress(traits, 35. + step * .25)
+			check(value.min(previous) == previous and value.max(Vector4.ONE) == Vector4.ONE, id + " aging")
+			previous = value
+		for j in 4:
+			var region: String = BTFaces.AGING_REGIONS[j]
+			var start: float = traits[region + "_onset"]
+			var stop: float = start + traits[region + "_duration"]
+			var limit: float = traits[region + "_strength"]
+			earliest[j] = minf(earliest[j], start)
+			latest[j] = maxf(latest[j], start)
+			least[j] = minf(least[j], limit)
+			most[j] = maxf(most[j], limit)
+			check(BTFaces.Aging.progress(traits, start)[j] == 0., region + " onset")
+			check(is_equal_approx(BTFaces.Aging.progress(traits, stop)[j], limit), region + " plateau")
+			check(is_equal_approx(BTFaces.Aging.progress(traits, (start + stop) * .5)[j], limit * .5), region + " midpoint")
+	for j in 4:
+		check(latest[j] - earliest[j] > 10. and most[j] - least[j] > .25, "Regional variation")
+	var person := people.child("port/09")
+	var edits := BTFaces.Controls.new()
+	var samples := {}
+	for age in [35., 40.25, 55., 70., 84.5, 85., 84.5, 70., 55., 40.25, 35., 70., 85., 40.25]:
+		edits.age_years = age
+		var points := faces.generate_vertices(person, edits)
+		if age in samples:
+			check(samples[age] == points, "Replay at %s" % age)
+		samples[age] = points
+	edits.eyes_onset = 40.
+	edits.eyes_duration = 25.
+	edits.eyes_strength = .8
+	var early := faces.get_traits(person, edits)
+	edits.eyes_onset = 55.
+	var late := faces.get_traits(person, edits)
+	edits.eyes_strength = .4
+	var mild := faces.get_traits(person, edits)
+	var at_55 := BTFaces.Aging.progress(early, 55.)
+	check(at_55.x > .4, "Early orbit")
+	at_55.x = 0.
+	check(at_55 == BTFaces.Aging.progress(late, 55.), "Independent orbit onset")
+	check(BTFaces.Aging.progress(early, 85.) == BTFaces.Aging.progress(late, 85.), "Shared plateau")
+	check(is_equal_approx(BTFaces.Aging.progress(mild, 85.).x, .4), "Independent strength")

@@ -184,10 +184,19 @@ a smooth 18–85 year progression centered at 35. Eye changes
 start earlier and the jaw and throat change later. The signed offsets
 reduce temple and cheek volume, lower the cheek pad, deepen its boundary,
 shape the upper lid and under-eye trough, thin the lips and soften the jaw.
-A fourth field starts at 40. It lowers the outer brow, deepens the
-hollow below the cheekbone and carries volume toward the jaw. Its curve
-continues rising through 85. All four fields share a sparse index and
-are computed once per reference mesh. The masks fade before the neck join
+Three additional fields lower the outer brow, deepen the hollow below
+the cheekbone and carry volume toward the jaw. They share the original
+sparse index. The generator binds all six fields once per reference mesh.
+
+Each [regional curve](controls.md#regional-aging) uses its own onset,
+duration and strength. The eye, midface and lower face values scale the
+additional displacements and their matching fold shadows. A fourth
+curve controls pigmentation spots and extra crease relief. The material
+uses the same vector as the mesh. Skin strength alone leaves neutral
+vertices unchanged. The early adult response remains active when the
+extra effects are set to zero.
+
+The masks fade before the neck join
 and protect the nose tip, inner mouth and lid margins.
 These are artistic approximations. The ICT basis supplies
 identity variation without longitudinal observations of aging.

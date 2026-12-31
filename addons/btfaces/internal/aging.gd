@@ -6,7 +6,9 @@ var indices := PackedInt32Array()
 var cheeks := PackedVector3Array()
 var eyes := PackedVector3Array()
 var lower := PackedVector3Array()
-var settling := PackedVector3Array()
+var late_eyes := PackedVector3Array()
+var late_mid := PackedVector3Array()
+var late_jaw := PackedVector3Array()
 
 
 static func bell(x: float, y: float) -> float:
@@ -58,34 +60,44 @@ func _init(rest: PackedVector3Array) -> void:
 				2.1 * socket - 1.7 * brow - 1.5 * bag + 1.6 * valley)
 		var drape := bell((x - 36) / 18, (y + 59) / 25)
 		var notch := bell((x - 26) / 6, (y + 86) / 13)
-		var late := Vector3(side * (2.4 * jowl - 2.1 * hollow),
-				-3.0 * drape - 3.3 * jowl - 1.6 * throat,
-				2.3 * hollow + 1.1 * fold - 1.6 * ridge + 1.9 * notch - 2.0 * jowl - 1.7 * throat)
-		late = (late + upper) * mouth
+		var mid_loss := Vector3(-side * 2.1 * hollow, -3.0 * drape, 2.3 * hollow + 1.1 * fold - 1.6 * ridge)
+		var sag := Vector3(side * 2.4 * jowl, -3.3 * jowl - 1.6 * throat, 1.9 * notch - 2.0 * jowl - 1.7 * throat)
 		var scale := skin * smoothstep(-145, -120, y) * (1.0 - smoothstep(35, 58, y)) * .001
-		if (mid.length_squared() + orbital.length_squared() + jaw.length_squared() + late.length_squared()) * scale * scale > 1e-14:
+		var base := mid.length_squared() + orbital.length_squared() + jaw.length_squared()
+		var late := upper.length_squared() + mid_loss.length_squared() + sag.length_squared()
+		if (base + late * mouth * mouth) * scale * scale > 1e-14:
 			indices.append(i)
 			cheeks.append(mid * scale)
 			eyes.append(orbital * scale)
 			lower.append(jaw * scale)
-			settling.append(late * scale)
+			late_eyes.append(upper * mouth * scale)
+			late_mid.append(mid_loss * mouth * scale)
+			late_jaw.append(sag * mouth * scale)
 
 
-# Extend the curve beyond the supported range so the last years
-# still change shape as the three regional rates level off.
-static func seniority(years: float) -> float:
-	return smoothstep(40, 95, years) / smoothstep(40, 95, 85)
+## Sample resolved traits without constructing a head. Channels match AGING_REGIONS.
+static func progress(traits: Dictionary, years: float) -> Vector4:
+	var result := Vector4.ZERO
+	for i in BTFaces.AGING_REGIONS.size():
+		var region: String = BTFaces.AGING_REGIONS[i]
+		var start: float = traits[region + "_onset"]
+		var end: float = start + traits[region + "_duration"]
+		result[i] = traits[region + "_strength"] * smoothstep(start, end, years)
+	return result
 
 
-func apply(points: PackedVector3Array, age: Seedpath.Seed, years: float) -> void:
+func apply(points: PackedVector3Array, age: Seedpath.Seed, traits: Dictionary) -> void:
+	var years: float = traits.age_years
 	if years == 35.0:
 		return
 	var mid := _progress(age, "cheeks", years, 1.0)
 	var orbit := _progress(age, "eyes", years, .8)
 	var jaw := _progress(age, "lower", years, 1.4)
-	var late := seniority(years)
+	var late := progress(traits, years)
 	for i in indices.size():
-		points[indices[i]] += cheeks[i] * mid + eyes[i] * orbit + lower[i] * jaw + settling[i] * late
+		points[indices[i]] += cheeks[i] * mid + eyes[i] * orbit + lower[i] * jaw
+		if years > 35.0:
+			points[indices[i]] += late_eyes[i] * late.x + late_mid[i] * late.y + late_jaw[i] * late.z
 
 	# Grow the face around the eye midpoint. Work on the resolved shape
 	# so nearby skin, lip, gum and tooth vertices move together.

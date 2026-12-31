@@ -97,6 +97,13 @@ after a change in age.
 Set `controls.asymmetry` from 0 to 1 to adjust the added left–right
 differences. Age 35 and asymmetry 0 preserve the shape before both edits.
 
+For extra late-life changes, use `eyes`, `midface`, `lower` or `skin` with
+the suffixes `_onset` (35–65 years), `_duration` (20–65 years) and
+`_strength` (0–1). For example, set `controls.eyes_onset = 42`.
+Zero strength disables that region's extra change. Sample
+`BTFaces.Aging.progress(traits, years)` using the dictionary from
+`get_traits` to get the four unit values in the order above.
+
 Shape the head with `skull_depth`, `forehead_slope`, `cheek_fullness`,
 `nasal_bridge`, `nose_shape`, `ear_projection`, `ear_lobe`, `jaw_angle`
 and `chin_shape`. Each runs from −1 to 1. Set `contour_strength` from

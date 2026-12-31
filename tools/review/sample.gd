@@ -21,6 +21,7 @@ func _initialize() -> void:
 			return
 		controls.set("contour_strength", 0.0)
 		without_contours = FileAccess.open(out.path_join("zero.bin"), FileAccess.WRITE)
+	generator._load_human()
 	var neutral := FileAccess.open(out.path_join("reference.bin"), FileAccess.WRITE)
 	var zeros := PackedFloat32Array()
 	zeros.resize(BTFaces.FIELD_COUNT)

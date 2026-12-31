@@ -57,6 +57,30 @@ has its own range. Read or edit it independently of the base measurements.
   (deeper). It changes only the skin material. Shape, age, undertone
   and the placement of small marks remain independent.
 
+## Regional aging
+
+Open **Aging** in the workshop and move the age slider. The graph shows
+the four additional effects from age 35 to 85. Each colored heading
+matches its line. The white marker tracks the selected adult age.
+**Compare ages** opens two independently adjustable neutral portraits
+with the current identity and edits. Closing the dialog preserves the
+main preview's age. Click a value to restore its seeded setting.
+
+Choose a prefix from `eyes`, `midface`, `lower` and `skin`.
+Use the following suffixes to control timing separately from severity.
+
+| Suffix | Range | Effect |
+| --- | --- | --- |
+| `_onset` | 35–65 years | Start of the extra change |
+| `_duration` | 20–65 years | Years from onset to the plateau |
+| `_strength` | 0–1 | Height of the plateau |
+
+For example, set `eyes_onset = 40`, `eyes_duration = 30` and
+`eyes_strength = 0.6`. At 55 the extra changes around the eyes reach
+0.3. At 70 they reach 0.6. Age still affects the underlying adult shape
+and hair. To study the face alone, set `gray_amount = 0` and choose
+a clean shave or hide grooming.
+
 ## Contours
 
 The workshop's **Contours** tab shows the seeded or edited value of each

@@ -28,7 +28,7 @@ func _initialize() -> void:
 		var reference := BTFaces.Controls.new()
 		reference.age_years = 35
 		check_folds(id, points, faces.generate_vertices(person, reference))
-		if i < 25:
+		if i < 25 or "--lifetimes" in OS.get_cmdline_user_args():
 			check_growth(faces, person, id, neutral)
 			check_seniors(faces, person, id, neutral)
 		reference.age_years = null
@@ -235,7 +235,7 @@ func check_growth(faces: BTFaces, person: Seedpath.Seed, id: String, neutral: Pa
 	edits.age_years = 18
 	var adult := faces.generate_vertices(person, edits)
 	var chin := adult[965].y
-	for years in [17.5, 15, 13, 9, 6]:
+	for years in [17.5, 17, 15.5, 15, 13, 9, 6]:
 		edits.age_years = years
 		var points := faces.generate_vertices(person, edits)
 		var label := "%s at %s" % [id, years]

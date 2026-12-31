@@ -350,6 +350,25 @@ func _run() -> void:
 		slider.value = slider.min_value
 		workshop._clear()
 		assert(workshop.edits.get(key) == null and slider.value == original)
+	workshop.tabs[4].pressed.emit()
+	workshop.age_slider.value = 64.25
+	workshop._render()
+	assert(workshop.age_plot.traits.age_years == 64.25)
+	workshop._compare_ages()
+	var pair = workshop.get_child(-1)
+	assert(pair.sliders[0].value == 64.25 and pair.sliders[1].value == 85.)
+	var left := pair.stages[0].subject.mesh.get_faces() as PackedVector3Array
+	assert(left == workshop.studio.original.get_faces())
+	pair.sliders[1].drag_started.emit()
+	pair.sliders[1].value = 25.
+	assert(pair.labels[1].text == "Preview age 25.00 on release")
+	pair.sliders[1].drag_ended.emit(true)
+	assert(pair.labels[1].text == "Age 25.00")
+	assert(left != pair.stages[1].subject.mesh.get_faces())
+	assert(workshop.edits.age_years == 64.25 and left == pair.stages[0].subject.mesh.get_faces())
+	pair.hide()
+	workshop._clear()
+	workshop.tabs[0].pressed.emit()
 	_check_contours(workshop)
 	_check_grooming(workshop)
 	var portrait: MeshInstance3D = workshop.studio.subject

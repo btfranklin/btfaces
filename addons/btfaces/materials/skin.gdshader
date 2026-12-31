@@ -5,7 +5,7 @@ uniform int detail_level = 0;
 // The same program shades every person. All distances use reference millimeters.
 uniform vec3 pigment : source_color;
 uniform float maturity;
-uniform float seniority;
+uniform vec4 seniority; // eyes, midface, lower face, skin
 uniform float drawn_brow = 1.0;
 uniform float undertone;
 uniform float freckling;
@@ -87,7 +87,8 @@ float folds(vec2 q, float noise) {
 	float chin_fold = bell(vec2((q.x - 25. + .15 * (q.y + 70.) + noise) / 3., (q.y + 78.) / 12.));
 	float orbit = bell(vec2((q.x - 29.) / 18., (q.y + 18. - .24 * (q.x - 28.) + noise) / 3.8));
 	float hood = bell(vec2((q.x - 33.) / 18., (q.y - 9. + .015 * (q.x - 31.) * (q.x - 31.) + noise) / 2.6));
-	return .76 * cheek_fold + .49 * chin_fold + .38 * orbit + .54 * hood;
+	return seniority.x * (.38 * orbit + .54 * hood)
+		+ seniority.y * .76 * cheek_fold + seniority.z * .49 * chin_fold;
 }
 
 void fragment() {
@@ -118,11 +119,11 @@ void fragment() {
 	skin *= 1.0 + vec3(0.012,-0.095,-0.069) * blood;
 	skin *= 1.0 - vec3(0.17,0.24,0.22)*socket - vec3(0.1,0.15,0.07)*under - 0.21*brow*drawn_brow;
 	float fold = 0.;
-	if (seniority > 0. && detail_level < 3) {
-		fold = folds(q, 1.7*broad + .55*mottling) * front * seniority * (.86 + .28*lines + .30*broad);
+	if (detail_level < 3 && any(greaterThan(seniority.xyz, vec3(0.)))) {
+		fold = folds(q, 1.7*broad + .55*mottling) * front * (.86 + .28*lines + .30*broad);
 		float hollow = bell((q-vec2(49,-52))/vec2(12,19)) * front;
-		skin *= 1. - .36*fold - seniority * (.11*socket + .14*hollow + .06*under);
-		lip *= 1. - seniority * (.18 + .58*smoothstep(.32, 1., abs(lip_y)));
+		skin *= 1. - .36*fold - seniority.x * (.11*socket + .06*under) - seniority.y * .14*hollow;
+		lip *= 1. - seniority.z * (.18 + .58*smoothstep(.32, 1., abs(lip_y)));
 	}
 	vec3 vermilion = pigment * vec3(0.87,0.67,0.76) + vec3(0.024,0.006,0.012);
 	skin = mix(skin, vermilion * (0.97 + 0.07*mottling + 0.015*sin(q.x*3.0+5.0*broad+3.0*mottling)*fine), lip);
@@ -134,11 +135,11 @@ void fragment() {
 		float specks = spots(plane/3.8, freckling, 0.6*amount, mm/5.0) * (cheek+0.6*nose);
 		float flecks = spots(plane/8.5, marks, 0.009 + 0.018*marks, mm/10.0);
 		float visible = front * (1.0 - max(lip,socket)) * (1.0 - smoothstep(49.0,60.0,q.x));
-		if (seniority > 0.) {
+		if (seniority.w > 0.) {
 			vec2 irregular = (plane + vec2(broad, mottling)*1.6)/13.;
 			float pigment_spots = spots(irregular, marks + .4, .09 + .21*marks, .055 + mm/13.);
 			float exposed = visible * (1. - smoothstep(25., 43., abs(q.y + 9.)));
-			skin *= 1. - vec3(.12,.17,.21) * pigment_spots * exposed * seniority * medium;
+			skin *= 1. - vec3(.12,.17,.21) * pigment_spots * exposed * seniority.w * medium;
 		}
 		skin *= 1.0 - visible * (0.23 * specks * fine + 0.29 * flecks * medium);
 	}
@@ -156,8 +157,8 @@ void fragment() {
 		crease += pow(0.5 + 0.5*cos((q.y-0.02*pow(abs(q.x-31.0),2.0))*1.9+lines), 5.0)*under;
 		crease *= front * maturity * medium * (0.8+0.35*broad);
 		float furrow = bell(vec2((q.x-4.5-.17*(q.y-16.)+1.4*broad)/1.15, (q.y-18.)/8.));
-		crease *= 1. + seniority * (.58 + .76*broad + .25*lines - 1.15*under);
-		crease += seniority * medium * .46 * furrow * front;
+		crease *= 1. + seniority.w * (.58 + .76*broad + .25*lines - 1.15*under);
+		crease += seniority.w * medium * .46 * furrow * front;
 		float pore = field(p*2.6 + 87.0*grain) * (1.0 - smoothstep(0.09,0.35,mm));
 		float relief = (pore*0.024 + mottling*0.039 - 0.15*crease - .42*fold) * (1.0-wet);
 		// Screen derivatives recover the tangent gradient of a surface-bound height.
@@ -169,7 +170,7 @@ void fragment() {
 	}
 	// Suppress direct highlights as well as ambient and transmitted light.
 	float cavity = smoothstep(.04, .88, nostril);
-	ALBEDO = mix(vec3(1.), vec3(.29,.20,.17), cavity) * skin * (1.0 - (0.13 + .06*seniority)*crease - 0.09*wet);
+	ALBEDO = mix(vec3(1.), vec3(.29,.20,.17), cavity) * skin * (1.0 - (0.13 + .06*seniority.w)*crease - 0.09*wet);
 	ROUGHNESS = mix(clamp(0.65 - 0.16*nose - 0.08*forehead*front - 0.15*lip + 0.06*mottling,0.32,0.8), 0.21, wet);
 	SPECULAR = mix(0.34, 0.63, wet) * (1. - smoothstep(.0, .38, nostril));
 	BACKLIGHT = (1. - cavity) * skin * vec3(0.075,0.04,0.025) * (0.45 + blood);

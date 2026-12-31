@@ -1,6 +1,14 @@
 # Future work
 
-These questions are open. Neither has an implementation schedule.
+## Proposed implementation
+
+[Individual aging, procedural hair and fitted headwear](aging-hair-headwear.md)
+sets out nine tranches with BTBodies. [Regional aging](controls.md#regional-aging)
+is implemented. Tranches 2–9 cover volume, wrinkles, hairstyles, head
+measurements, accessory markers, headwear, hair aging and history.
+The plan covers fitting, movement and review in both workshops.
+
+## Open questions
 
 - **Family resemblance and inheritance.** How could relatives share some
   [anatomical traits](controls.md#traits) while keeping their own identities

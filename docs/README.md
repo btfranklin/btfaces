@@ -12,7 +12,7 @@ same seed reproduces.
 | --- | --- | --- |
 | Choose a human, skull or robot | [Head types](../spec/API.md#head-types) | [Generation paths](architecture.md#generation-paths) |
 | Generate a child or teenager | [Age in years](controls.md#traits) | [Childhood and adolescence](architecture.md#childhood-and-adolescence) |
-| Age an adult | [Age in years](controls.md#traits) | [Adult aging](architecture.md#adult-aging) and [skin shading](architecture.md#skin) |
+| Age an adult | [Regional aging](controls.md#regional-aging) | [Adult aging](architecture.md#adult-aging) and [skin shading](architecture.md#skin) |
 | Shape a human face | [Measurements, age and contours](controls.md) | [Human heads](../spec/BEHAVIOR.md#human-heads) |
 | Change hair, brows or lashes | [Grooming](controls.md#grooming) | [Portrait layers](../spec/API.md#portrait-layers) |
 | Animate a portrait | [Pose controls](controls.md#pose) | [Timing and overrides](../spec/BEHAVIOR.md#motion) |
@@ -27,7 +27,7 @@ same seed reproduces.
 - [Model sources and reconstruction](model.md) covers provenance, notices,
   model compilation and detail maps.
 - [Compare generated faces](comparisons.md) covers native portrait sizes,
-  [measurements](comparisons.md#reading-the-measurements) and offline review.
+  [measurements](comparisons.md#reading-the-measurements) and the [lifetime comparison](comparisons.md#lifetime-comparison).
 - [Render all ten robot layouts](comparisons.md#robot-heads) or
   [inspect the mechanisms and jaw in motion](comparisons.md#head-motion).
 - [Quality checks and release procedure](quality.md) covers development,
@@ -35,6 +35,10 @@ same seed reproduces.
 
 ## Proposals and distribution
 
+- [Individual aging, procedural hair and fitted headwear](aging-hair-headwear.md)
+  is the proposed nine-tranche plan with BTBodies. Start with the
+  [Goal prompt](aging-hair-headwear.md#goal-prompt), [rendered comparisons](aging-hair-headwear.md#review-after-every-tranche)
+  and [head fitting interface](aging-hair-headwear.md#head-fitting-interface).
 - [Future work](future.md) lists open ideas and the scope of this library.
 - [Godot Asset Store preparation](store.md) contains draft listing copy and a submission checklist.
 

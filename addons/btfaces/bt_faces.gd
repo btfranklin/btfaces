@@ -23,7 +23,12 @@ const STYLES := {
 	"hair_style": ["bare", "crop", "swept", "parted", "curly"],
 	"beard_style": ["clean", "stubble", "mustache", "goatee", "sideburns", "full"],
 }
+const AGING_REGIONS := ["eyes", "midface", "lower", "skin"]
 const TRAITS := {
+	"eyes_onset": [35.0, 65.0], "eyes_duration": [20.0, 65.0], "eyes_strength": [0.0, 1.0],
+	"midface_onset": [35.0, 65.0], "midface_duration": [20.0, 65.0], "midface_strength": [0.0, 1.0],
+	"lower_onset": [35.0, 65.0], "lower_duration": [20.0, 65.0], "lower_strength": [0.0, 1.0],
+	"skin_onset": [35.0, 65.0], "skin_duration": [20.0, 65.0], "skin_strength": [0.0, 1.0],
 	"age_years": [6.0, 85.0], "asymmetry": [0.0, 1.0], "skin_tone": [0.0, 1.0],
 	"brow_density": [0.0, 1.0], "brow_arch": [0.0, 1.0], "lash_length": [0.0, 1.0],
 	"hair_color": [0.0, 1.0], "gray_amount": [0.0, 1.0], "thinning": [0.0, 1.0],
@@ -84,6 +89,18 @@ class Controls extends RefCounted:
 	var lips: Variant = null
 	var lip_gap: Variant = null
 	var age_years: Variant = null
+	var eyes_onset: Variant = null
+	var eyes_duration: Variant = null
+	var eyes_strength: Variant = null
+	var midface_onset: Variant = null
+	var midface_duration: Variant = null
+	var midface_strength: Variant = null
+	var lower_onset: Variant = null
+	var lower_duration: Variant = null
+	var lower_strength: Variant = null
+	var skin_onset: Variant = null
+	var skin_duration: Variant = null
+	var skin_strength: Variant = null
 	var asymmetry: Variant = null
 	var skin_tone: Variant = null
 	var brow_density: Variant = null
@@ -196,6 +213,15 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 			"skin_tone": tone.uint32() / 4294967296.0,
 			"asymmetry": .55 + .4 * strength.uint32() / 4294967296.0,
 			"age_years": 18.0 + 67.0 * age.uint32() / 4294967296.0}
+	# Shared timing moves all four onsets a few years. Severity is independent.
+	var timing := person.child("face", "age")
+	var shift := 8.0 * _unit(timing, "timing") - 4.0
+	for region in AGING_REGIONS:
+		var channel := timing.child(region)
+		var offset := -2.0 if region == "eyes" else (3.0 if region == "lower" else 0.0)
+		traits[region + "_onset"] = 41.0 + shift + offset + 12.0 * _unit(channel, "onset")
+		traits[region + "_duration"] = 25.0 + 24.0 * _unit(channel, "duration")
+		traits[region + "_strength"] = .65 + .35 * _unit(channel, "strength")
 	var contours := person.child("face", "contours")
 	traits.contour_strength = 1.0
 	for key in Contours.KEYS:
@@ -312,7 +338,7 @@ func _fit(points: PackedVector3Array, person: Seedpath.Seed, weights: PackedFloa
 		traits: Dictionary) -> PackedVector3Array:
 	var values := _values(weights)
 	_contours.apply(points, traits, values)
-	_aging.apply(points, person.child("face", "age"), traits.age_years)
+	_aging.apply(points, person.child("face", "age"), traits)
 	_asymmetry.apply(points, person.child("face", "asymmetry"), traits.asymmetry, traits.age_years, values)
 	_lids.fit(_model, points)
 	return points
