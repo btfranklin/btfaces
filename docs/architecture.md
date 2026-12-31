@@ -201,6 +201,22 @@ and protect the nose tip, inner mouth and lid margins.
 These are artistic approximations. The ICT basis supplies
 identity variation without longitudinal observations of aging.
 
+### Soft tissue
+
+Eight additional [signed fields](controls.md#facial-volume) bind to the
+same neutral surface. The cheek direction turns from forward to lateral
+toward the ear. Descent moves the surface down, subtracts projection near
+the cheekbone and adds it below. The original cheek, jaw and chin
+coefficients reduce extra motion in the same direction by up to 35%.
+
+The fields taper near the eyelid lining, nose, lips and collar. The upper
+gum rim narrows above the molars as the cheek recedes. This uses 35% of
+a smooth 35–75 year ramp and 65% of midface progress. Inward changes
+share a limit where the two pads and upward lift overlap. The sum of
+their inward weights, counting lift at 60%, cannot exceed 1.6 after
+timing. Outward contributions keep their own weights. This leaves room
+for the mouth corners to pull inward during a frown.
+
 ## Asymmetry
 
 The [masks](../addons/btfaces/internal/asymmetry.gd) follow the same

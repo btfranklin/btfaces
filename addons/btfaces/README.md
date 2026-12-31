@@ -104,6 +104,15 @@ Zero strength disables that region's extra change. Sample
 `BTFaces.Aging.progress(traits, years)` using the dictionary from
 `get_traits` to get the four unit values in the order above.
 
+For more control over the aged shape, set values from −1 to 1 on
+`controls`. The eyes curve drives `temple_volume` and `under_eye_volume`.
+The midface drives `cheek_pad_volume`, `lower_cheek_volume` and
+`cheek_descent`. The lower face drives `jowl_volume`, `chin_volume`
+and `throat_volume`. Positive volume adds fullness. Positive descent moves
+it down the cheek. Zero keeps the underlying age changes. Set a field
+to null to recover the generated value. `BTFaces.VOLUME_REGIONS` lists
+all eight keys. Read their signed values with `get_traits`.
+
 Shape the head with `skull_depth`, `forehead_slope`, `cheek_fullness`,
 `nasal_bridge`, `nose_shape`, `ear_projection`, `ear_lobe`, `jaw_angle`
 and `chin_shape`. Each runs from −1 to 1. Set `contour_strength` from

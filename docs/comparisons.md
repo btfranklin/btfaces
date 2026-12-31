@@ -305,3 +305,47 @@ The grid shows all ten mechanisms and the same skull from two angles.
 Check clearance at both ends of travel, the fixed upper teeth and the
 transition back to rest. Append `--stills` after the directory in the
 Godot command to sample four frames for inspection.
+
+## Facial volume study
+
+Start with the matched lifetime captures and measurements above.
+Use the same [clay driver](../tools/review/volume.gd) in both
+checkouts. Run the first command in the earlier checkout. Run the
+remaining commands in the candidate. Use absolute output folders.
+
+```sh
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/volume.gd -- "$before"
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/volume.gd -- "$after" --patterns res://tools/review/volume-patterns.json
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/contact.gd -- "$after"
+godot --headless --script tools/review/tissue.gd -- "$after"
+python3 tools/review/volume.py "$before" "$after"
+```
+
+On Mesa llvmpipe, the Compatibility renderer can leave background
+speckles on the cheek in the extreme expression close-ups. To check
+those poses without the depth prepass, use a separate review copy.
+Put the following in its temporary `override.cfg` for the contact
+capture alone. Record the setting with the results. Keep both sides
+of the matched comparisons and all timings on the same defaults.
+
+```ini
+[rendering]
+driver/depth_prepass/enable=false
+```
+
+The [four settings](../tools/review/volume-patterns.json) hold timing
+fixed on `port/09`. Use **off** as the reference for the three edits.
+Landmarks report signed movement in millimeters along +X, +Y and −Z.
+The cheek and jaw sections measure forward projection at fixed eye-relative
+heights. The scan compares projected triangle areas against each matching
+reference. It also measures front-view depth from the upper gum to
+the cheek in neutral and with both mouth corners pulled down. This
+samples vertices. Inspect the expression close-ups for edge crossings.
+
+Capture the [clothed collar review](https://github.com/btfranklin/btbodies/blob/main/docs/development.md#collar-review)
+into `$before/collar` and `$after/collar` with the corresponding BTBodies
+checkouts and add-ons. Build the extended offline review in a new folder.
+
+```sh
+python3 tools/review/lifetimes.py "$before" "$after" "$review" --title "Facial volume" --volume
+```

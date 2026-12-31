@@ -2,6 +2,10 @@ extends RefCounted
 ## Artistic soft-tissue changes in the neutral, eye-centered frame.
 ## Adult masks bind once to the reference. Childhood reshapes the fitted face.
 
+# Reuse the sparse, reference-bound displacement representation of contours.
+const Field := preload("contours.gd").Field
+var volume := {}
+var gum := Field.new()
 var indices := PackedInt32Array()
 var cheeks := PackedVector3Array()
 var eyes := PackedVector3Array()
@@ -16,6 +20,15 @@ static func bell(x: float, y: float) -> float:
 
 
 func _init(rest: PackedVector3Array) -> void:
+	for key in BTFaces.VOLUME_REGIONS:
+		volume[key] = Field.new()
+	# The upper gum extends into the cheek beside the molars. Tuck its
+	# outer rim inward as the soft tissue recedes, above the tooth line.
+	for i in range(14062, 17039):
+		var p := rest[i] * 1000.
+		var rim := smoothstep(11., 25., absf(p.x)) * smoothstep(-62., -50., p.y)
+		rim *= 1. - smoothstep(-3., 7., p.z)
+		gum.bind(i, Vector3(-signf(p.x) * 4.2, 0., 3.1) * rim)
 	for i in 9409:
 		var p := rest[i] * 1000.0
 		var x := absf(p.x)
@@ -63,6 +76,29 @@ func _init(rest: PackedVector3Array) -> void:
 		var mid_loss := Vector3(-side * 2.1 * hollow, -3.0 * drape, 2.3 * hollow + 1.1 * fold - 1.6 * ridge)
 		var sag := Vector3(side * 2.4 * jowl, -3.3 * jowl - 1.6 * throat, 1.9 * notch - 2.0 * jowl - 1.7 * throat)
 		var scale := skin * smoothstep(-145, -120, y) * (1.0 - smoothstep(35, 58, y)) * .001
+		# Signed fullness around the cheeks follows the turn of the face. Limit
+		# overlap at the lip, orbit, alar base and underside of the chin.
+		var lip_distance := Vector2(maxf(0., x - 14.), y + 69.).length()
+		var tissue := skin * smoothstep(13., 33., lip_distance)
+		tissue *= smoothstep(-141, -119, y) * (1. - smoothstep(32, 53, y))
+		var outer := smoothstep(13, 27, x)
+		var turn := smoothstep(25, 68, x)
+		var normal := Vector3(side * (.18 + .82 * turn), 0., -.98 + .73 * turn)
+		var pouch := bell((x - 33) / 15, (y + 14 - .15 * (x - 30)) / 6)
+		var buccal := bell((x - 45) / 19, (y + 54) / 21)
+		var mental := bell(x / 22, (y + 97) / 13) * (1. - smoothstep(-16, 1, p.z))
+		var neck := bell(x / 29, (y + 120) / 17) * smoothstep(-21, -2, p.z)
+		volume.temple_volume.bind(i, Vector3(side * 4.1, 0., -.8) * temple * tissue)
+		volume.under_eye_volume.bind(i, Vector3(side * .2, -.25, -1.9) * pouch * outer * tissue)
+		volume.cheek_pad_volume.bind(i, normal * 4.2 * pad * outer * tissue)
+		volume.lower_cheek_volume.bind(i, normal * 4.8 * buccal * outer * tissue)
+		# Move the high pad down, taking projection from above and adding it
+		# below. Descent can coexist with either a full or a hollow cheek.
+		var drop := Vector3.DOWN * (2.9 * pad + 2.0 * drape) + normal * (2.4 * drape - 1.8 * pad)
+		volume.cheek_descent.bind(i, drop * outer * tissue)
+		volume.jowl_volume.bind(i, Vector3(side * 2.9, -2.8, -2.5) * jowl * tissue)
+		volume.chin_volume.bind(i, Vector3(side * smoothstep(0, 15, x), -1.4, -2.7) * mental * tissue)
+		volume.throat_volume.bind(i, Vector3(side * smoothstep(0, 25, x), -2., -4.5) * neck * tissue)
 		var base := mid.length_squared() + orbital.length_squared() + jaw.length_squared()
 		var late := upper.length_squared() + mid_loss.length_squared() + sag.length_squared()
 		if (base + late * mouth * mouth) * scale * scale > 1e-14:
@@ -86,7 +122,7 @@ static func progress(traits: Dictionary, years: float) -> Vector4:
 	return result
 
 
-func apply(points: PackedVector3Array, age: Seedpath.Seed, traits: Dictionary) -> void:
+func apply(points: PackedVector3Array, age: Seedpath.Seed, traits: Dictionary, values: Dictionary) -> void:
 	var years: float = traits.age_years
 	if years == 35.0:
 		return
@@ -99,10 +135,34 @@ func apply(points: PackedVector3Array, age: Seedpath.Seed, traits: Dictionary) -
 		if years > 35.0:
 			points[indices[i]] += late_eyes[i] * late.x + late_mid[i] * late.y + late_jaw[i] * late.z
 
+	if years > 35.:
+		gum.apply(points, .35 * smoothstep(35., 75., years) + .65 * late.y)
+		volume.temple_volume.apply(points, late.x * traits.temple_volume)
+		volume.under_eye_volume.apply(points, late.x * traits.under_eye_volume)
+		# At the upper molars both pads overlap and lifting the cheek
+		# removes some projection too. Share the clearance in that direction.
+		var hollow: float = maxf(-traits.cheek_pad_volume, 0.) + maxf(-traits.lower_cheek_volume, 0.)
+		hollow += .6 * maxf(-traits.cheek_descent, 0.)
+		var inward := minf(late.y, 1.6 / maxf(hollow, .001))
+		var fullness: float = values.cheeks / 2.1
+		var pad := _weight(traits.cheek_pad_volume, fullness)
+		var lower_pad := _weight(traits.lower_cheek_volume, fullness)
+		var drop: float = traits.cheek_descent
+		volume.cheek_pad_volume.apply(points, pad * (inward if pad < 0. else late.y))
+		volume.lower_cheek_volume.apply(points, lower_pad * (inward if lower_pad < 0. else late.y))
+		volume.cheek_descent.apply(points, drop * (inward if drop < 0. else late.y))
+		volume.jowl_volume.apply(points, late.z * _weight(traits.jowl_volume, values.jaw / 2.1))
+		volume.chin_volume.apply(points, late.z * _weight(traits.chin_volume, values.chin / 2.1))
+		volume.throat_volume.apply(points, late.z * traits.throat_volume)
+
 	# Grow the face around the eye midpoint. Work on the resolved shape
 	# so nearby skin, lip, gum and tooth vertices move together.
 	if years < 18.0:
 		_childhood(points, smoothstep(18.0, 6.0, years), 1.0 - smoothstep(13.0, 18.0, years))
+
+
+func _weight(amount: float, contour: float) -> float:
+	return amount * (1. - .35 * maxf(0., contour * signf(amount)))
 
 
 func _childhood(points: PackedVector3Array, youth: float, immature: float) -> void:

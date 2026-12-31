@@ -154,6 +154,13 @@ years and final strength spans 0.65–1. Explicit controls override each
 draw individually. Progress is strength times smoothstep from onset
 to onset plus duration. A late endpoint can lie beyond 85.
 
+For [facial volume](../docs/controls.md#facial-volume), map draws under
+`face/age/volume` to [−1, 1). Each volume combines 62% from its own
+field name and 38% from `retention`. The `cheek_descent` draw stands
+alone. Explicit edits clamp to [−1, 1]. Apply each signed field with its
+regional progress and the [local limits](../docs/architecture.md#soft-tissue).
+Changing these weights leaves timing and the 35-year reference intact.
+
 An explicit age clamps to 6–85. Below 18 the [growth deformation](../docs/architecture.md#childhood-and-adolescence)
 acts on the resolved positions. The eyes stay rigid. Crown and eye
 midpoint remain in the reference frame. The coefficients, topology,

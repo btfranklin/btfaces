@@ -10,7 +10,7 @@ var controls := BTFaces.Controls.new()
 var dragging := -1
 
 
-func show_pair(seed: Seedpath.Seed, edits: BTFaces.Controls, light: float, layers: Dictionary, bare: bool) -> void:
+func show_pair(seed: Seedpath.Seed, edits: BTFaces.Controls, light: float, layers: Dictionary, bare: bool, clay := false) -> void:
 	title = "Compare ages"
 	get_ok_button().text = "Close"
 	visibility_changed.connect(func():
@@ -33,6 +33,7 @@ func show_pair(seed: Seedpath.Seed, edits: BTFaces.Controls, light: float, layer
 		stage.pivot.position = Vector3(.029, Studio.CENTER_Y + .038, 0)
 		stage.orient(1)
 		stage.light_angle(light)
+		stage.set_mode(1 if clay else 0)
 		column.add_child(stage)
 		stages.append(stage)
 		var label := Label.new()
@@ -64,7 +65,7 @@ func show_pair(seed: Seedpath.Seed, edits: BTFaces.Controls, light: float, layer
 func update_age(years: float, i: int, layers: Dictionary, bare: bool) -> void:
 	controls.age_years = years
 	var portrait := faces.generate_portrait(person, controls)
-	portrait.set_grooming(not bare)
+	portrait.set_grooming(not bare and stages[i].mode == 0)
 	for key in layers:
 		portrait.set_layer(key, layers[key].button_pressed)
 	stages[i].replace_head(portrait)

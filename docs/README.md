@@ -12,7 +12,7 @@ same seed reproduces.
 | --- | --- | --- |
 | Choose a human, skull or robot | [Head types](../spec/API.md#head-types) | [Generation paths](architecture.md#generation-paths) |
 | Generate a child or teenager | [Age in years](controls.md#traits) | [Childhood and adolescence](architecture.md#childhood-and-adolescence) |
-| Age an adult | [Regional aging](controls.md#regional-aging) | [Adult aging](architecture.md#adult-aging) and [skin shading](architecture.md#skin) |
+| Age an adult | [Regional aging](controls.md#regional-aging) and [facial volume](controls.md#facial-volume) | [Adult aging](architecture.md#adult-aging) and [skin shading](architecture.md#skin) |
 | Shape a human face | [Measurements, age and contours](controls.md) | [Human heads](../spec/BEHAVIOR.md#human-heads) |
 | Change hair, brows or lashes | [Grooming](controls.md#grooming) | [Portrait layers](../spec/API.md#portrait-layers) |
 | Animate a portrait | [Pose controls](controls.md#pose) | [Timing and overrides](../spec/BEHAVIOR.md#motion) |
@@ -36,7 +36,7 @@ same seed reproduces.
 ## Proposals and distribution
 
 - [Individual aging, procedural hair and fitted headwear](aging-hair-headwear.md)
-  is the proposed nine-tranche plan with BTBodies. Start with the
+  is the nine-tranche plan with BTBodies. Start with the
   [Goal prompt](aging-hair-headwear.md#goal-prompt), [rendered comparisons](aging-hair-headwear.md#review-after-every-tranche)
   and [head fitting interface](aging-hair-headwear.md#head-fitting-interface).
 - [Future work](future.md) lists open ideas and the scope of this library.

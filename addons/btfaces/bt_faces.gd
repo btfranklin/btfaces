@@ -24,7 +24,13 @@ const STYLES := {
 	"beard_style": ["clean", "stubble", "mustache", "goatee", "sideburns", "full"],
 }
 const AGING_REGIONS := ["eyes", "midface", "lower", "skin"]
+const VOLUME_REGIONS := ["temple_volume", "under_eye_volume", "cheek_pad_volume",
+		"lower_cheek_volume", "cheek_descent", "jowl_volume", "chin_volume", "throat_volume"]
 const TRAITS := {
+	"temple_volume": [-1., 1.], "under_eye_volume": [-1., 1.],
+	"cheek_pad_volume": [-1., 1.], "lower_cheek_volume": [-1., 1.],
+	"cheek_descent": [-1., 1.], "jowl_volume": [-1., 1.],
+	"chin_volume": [-1., 1.], "throat_volume": [-1., 1.],
 	"eyes_onset": [35.0, 65.0], "eyes_duration": [20.0, 65.0], "eyes_strength": [0.0, 1.0],
 	"midface_onset": [35.0, 65.0], "midface_duration": [20.0, 65.0], "midface_strength": [0.0, 1.0],
 	"lower_onset": [35.0, 65.0], "lower_duration": [20.0, 65.0], "lower_strength": [0.0, 1.0],
@@ -89,6 +95,14 @@ class Controls extends RefCounted:
 	var lips: Variant = null
 	var lip_gap: Variant = null
 	var age_years: Variant = null
+	var temple_volume: Variant = null
+	var under_eye_volume: Variant = null
+	var cheek_pad_volume: Variant = null
+	var lower_cheek_volume: Variant = null
+	var cheek_descent: Variant = null
+	var jowl_volume: Variant = null
+	var chin_volume: Variant = null
+	var throat_volume: Variant = null
 	var eyes_onset: Variant = null
 	var eyes_duration: Variant = null
 	var eyes_strength: Variant = null
@@ -222,6 +236,11 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 		traits[region + "_onset"] = 41.0 + shift + offset + 12.0 * _unit(channel, "onset")
 		traits[region + "_duration"] = 25.0 + 24.0 * _unit(channel, "duration")
 		traits[region + "_strength"] = .65 + .35 * _unit(channel, "strength")
+	var volume := timing.child("volume")
+	var retention := 2. * _unit(volume, "retention") - 1.
+	for key in VOLUME_REGIONS:
+		var local := 2. * _unit(volume, key) - 1.
+		traits[key] = local if key == "cheek_descent" else lerpf(local, retention, .38)
 	var contours := person.child("face", "contours")
 	traits.contour_strength = 1.0
 	for key in Contours.KEYS:
@@ -338,7 +357,7 @@ func _fit(points: PackedVector3Array, person: Seedpath.Seed, weights: PackedFloa
 		traits: Dictionary) -> PackedVector3Array:
 	var values := _values(weights)
 	_contours.apply(points, traits, values)
-	_aging.apply(points, person.child("face", "age"), traits)
+	_aging.apply(points, person.child("face", "age"), traits, values)
 	_asymmetry.apply(points, person.child("face", "asymmetry"), traits.asymmetry, traits.age_years, values)
 	_lids.fit(_model, points)
 	return points

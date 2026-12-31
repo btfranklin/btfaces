@@ -59,6 +59,7 @@ func _initialize() -> void:
 	check(not BTFaces.Model.new().decode(Resource.new()), "Invalid model")
 	_test_traits(faces, first)
 	_test_aging(faces, root)
+	_test_volume(faces, root.child("port/09"))
 	_test_contours(faces, first)
 	_test_skin(faces, first)
 	_test_mesh(faces, first, heads[0])
@@ -201,7 +202,7 @@ func _test_traits(faces: BTFaces, person: Seedpath.Seed) -> void:
 	edits.asymmetry = 0
 	var symmetric := faces.generate_vertices(person, edits)
 	var aged := faces._model.vertices(weights)
-	faces._aging.apply(aged, person.child("face", "age"), traits)
+	faces._aging.apply(aged, person.child("face", "age"), traits, faces.get_control_values(person))
 	faces._lids.fit(faces._model, aged)
 	check(symmetric == aged, "Zero added asymmetry")
 	edits.age_years = 35
@@ -229,7 +230,7 @@ func _test_contours(faces: BTFaces, person: Seedpath.Seed) -> void:
 	var weights := faces.get_weights(person)
 	check(traits.contour_strength == 1.0, "Contour default strength")
 	var before := faces._model.vertices(weights)
-	faces._aging.apply(before, person.child("face", "age"), traits)
+	faces._aging.apply(before, person.child("face", "age"), traits, faces.get_control_values(person))
 	faces._asymmetry.apply(before, person.child("face", "asymmetry"), traits.asymmetry,
 			traits.age_years, faces.get_control_values(person))
 	faces._lids.fit(faces._model, before)
@@ -578,3 +579,41 @@ func _test_aging(faces: BTFaces, people: Seedpath.Seed) -> void:
 	check(at_55 == BTFaces.Aging.progress(late, 55.), "Independent orbit onset")
 	check(BTFaces.Aging.progress(early, 85.) == BTFaces.Aging.progress(late, 85.), "Shared plateau")
 	check(is_equal_approx(BTFaces.Aging.progress(mild, 85.).x, .4), "Independent strength")
+
+
+func _test_volume(faces: BTFaces, person: Seedpath.Seed) -> void:
+	var edits := BTFaces.Controls.new()
+	edits.age_years = 85.
+	for key in BTFaces.VOLUME_REGIONS:
+		edits.set(key, 0.)
+	for region in BTFaces.AGING_REGIONS:
+		edits.set(region + "_onset", 35.)
+		edits.set(region + "_duration", 25.)
+		edits.set(region + "_strength", 1.)
+	var reference := faces.generate_vertices(person, edits)
+	var targets := {"temple_volume": 430, "under_eye_volume": 1082, "cheek_pad_volume": 2170,
+			"lower_cheek_volume": 356, "jowl_volume": 772, "chin_volume": 452, "throat_volume": 1683}
+	for key in targets:
+		var i: int = targets[key]
+		var outward := Vector3.RIGHT if key == "temple_volume" else Vector3.FORWARD
+		for direction in [-1., 1.]:
+			edits.set(key, direction)
+			var points := faces.generate_vertices(person, edits)
+			check(direction * outward.dot(points[i] - reference[i]) > .001, key + " signed projection")
+			for landmark in [4841, 5526, 5517, 10527, 21451, 23021]:
+				check(points[landmark] == reference[landmark], key + " protected anatomy")
+		edits.set(key, 0.)
+	edits.cheek_descent = 1.
+	var shifted := faces.generate_vertices(person, edits)
+	check(shifted[2170].y < reference[2170].y and shifted[2170].z > reference[2170].z,
+			"Descending cheek leaves less fullness above")
+	check(shifted[356].z < reference[356].z, "Descending cheek gains fullness below")
+	edits.midface_strength = 0.
+	var held := faces.generate_vertices(person, edits)
+	edits.cheek_descent = -1.
+	check(held == faces.generate_vertices(person, edits), "Midface timeline controls descent")
+	edits.age_years = 35.
+	var neutral := faces.generate_vertices(person, edits)
+	for key in BTFaces.VOLUME_REGIONS:
+		edits.set(key, 1.)
+	check(neutral == faces.generate_vertices(person, edits), "Adult reference volume")

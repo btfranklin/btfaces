@@ -1,7 +1,8 @@
 # Individual aging, procedural hair and fitted headwear
 
-**Proposed work for BTFaces and BTBodies.** This is the implementation plan
-for nine tranches. The [BTFaces contract](../spec/BEHAVIOR.md) and the
+**Implementation plan for BTFaces and BTBodies.** Tranches 1 and 2
+cover [regional aging](controls.md#regional-aging) and [facial volume](controls.md#facial-volume).
+Continue with [wrinkle formation](#3-wrinkle-formation). The [BTFaces contract](../spec/BEHAVIOR.md) and the
 [BTBodies contract](https://github.com/btfranklin/btbodies/blob/main/spec/BEHAVIOR.md)
 describe what ships today. Names and numerical targets introduced here are
 design choices to validate during implementation.

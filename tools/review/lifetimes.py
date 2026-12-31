@@ -171,7 +171,14 @@ def film(sources, output, title):
         raise RuntimeError("Video encoding failed")
 
 
-def index(title):
+def index(title, volume=False):
+    studies = ""
+    if volume:
+        studies = """
+<a href="patterns.png">Volume controls</a><a href="compare.png">Shaded and clay</a>
+<a href="contact.png">Expressions</a><a href="collar.mp4">Turn and lift</a>
+<a href="sections.png">Sections</a><a href="landmarks.csv">Landmarks</a>
+<a href="sections.csv">Section data</a><a href="stress.json">Triangle scan</a>"""
     return """<!doctype html><html lang="en"><meta charset="utf-8">
 <title>Lifetime comparison</title><style>
 body{background:#0e151f;color:#e9eef4;font:17px system-ui;margin:1.5em}
@@ -181,7 +188,7 @@ img{max-width:45vw}h1{font-size:1.4em}</style><h1>""" + escape(title) + """</h1>
 <nav><a href="lifetime.mp4">Ages 6–85</a><a href="onsets.png">Onset plots</a>
 <a href="curves.png">Timing and strength</a><a href="outliers.png">Largest changes</a>
 <a href="findings.txt">Findings</a><a href="manifest.json">Manifest</a>
-<a href="after/metrics.json">Measurements</a></nav>
+<a href="after/metrics.json">Measurements</a>""" + studies + """</nav>
 <p>Choose an age and a view. Click a portrait for its native pixels.</p>
 <select id="age" aria-label="Age"></select>
 <select id="view" aria-label="View"></select> <a id="grid">Comparison sheet</a>
@@ -189,7 +196,8 @@ img{max-width:45vw}h1{font-size:1.4em}</style><h1>""" + escape(title) + """</h1>
 const age=document.querySelector('#age'),view=document.querySelector('#view');
 for(const a of [25,40,55,70,85]) age.add(new Option('Age '+a,a));
 age.value=70;
-for(const v of ['large','directory','call','dark','bare'])view.add(new Option(v,v));
+const angles=""" + ('["front","quarter","profile"]' if volume else '[]') + """;
+for(const v of ['large','directory','call','dark','bare',...angles])view.add(new Option(v,v));
 function show(){
  const main=document.querySelector('main'),grid=document.querySelector('#grid');
  main.replaceChildren();
@@ -198,7 +206,8 @@ function show(){
  for(const i of cast?Array.from({length:25},(_,k)=>k):[9,0,3,28,60]){
   const id=String(i).padStart(2,'0'), pair=document.createElement('div');
   for(const side of ['Before','After']){
-   const url=side.toLowerCase()+'/'+(cast?'cast':v)+'/'+id+'-'+age.value+'-'+(cast?v:'large')+'.png';
+   const group=angles.includes(v)?'clay':(cast?'cast':v);
+   const url=side.toLowerCase()+'/'+group+'/'+id+'-'+age.value+'-'+(cast?v:'large')+'.png';
    pair.innerHTML+='<figure><figcaption>port/'+id+' · '+side+' · Age '+age.value+'</figcaption>'+
     '<a href="'+url+'"><img loading="lazy" alt="'+side+' portrait" src="'+url+'"></a></figure>';
   }
@@ -214,6 +223,7 @@ def main():
     for name in ("before", "after", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--title", required=True)
+    parser.add_argument("--volume", action="store_true", help="Include clay views, measurements and dressed motion")
     args = parser.parse_args()
     sources = [args.before, args.after]
     manifest = {name: validate(src) for name, src in zip(SIDES, sources)}
@@ -232,8 +242,11 @@ def main():
             manifest[name][repo] = (src / (repo + ".commit")).read_text().strip()
     manifest.update({"world": 2857927792, "title": args.title, "ages": AGES,
                      "sizes": {k: CORE[k] for k in VIEWS}, "lifetime_people": LIFETIMES})
+    if args.volume:
+        from volume_bundle import include
+        include(sources, out, manifest)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    (out / "index.html").write_text(index(args.title))
+    (out / "index.html").write_text(index(args.title, args.volume))
     shutil.copyfile(args.after / "findings.txt", out / "findings.txt")
     for age in AGES:
         for view in VIEWS:

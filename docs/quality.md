@@ -41,6 +41,10 @@ eyelids, winding and the neck join. Run `godot --audio-driver Dummy --script too
 with a graphical display in a disposable checkout to regenerate review
 images. Check the output before replacing published media.
 
+Use the [facial volume study](comparisons.md#facial-volume-study) for
+changes to the cheek, jaw, throat or mouth interior. Inspect the expression
+close-ups even when all neutral skin triangles pass.
+
 ## GitHub setup
 
 The admin command `python3 tools/configure_github.py` applies and verifies

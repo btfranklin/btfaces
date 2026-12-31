@@ -354,9 +354,14 @@ func _run() -> void:
 	workshop.age_slider.value = 64.25
 	workshop._render()
 	assert(workshop.age_plot.traits.age_years == 64.25)
+	workshop.slider_list[workshop.keys.find("cheek_descent")].value = .8
+	workshop._mode(1)
+	workshop._render()
+	assert(is_equal_approx(workshop.edits.cheek_descent, .8))
 	workshop._compare_ages()
 	var pair = workshop.get_child(-1)
 	assert(pair.sliders[0].value == 64.25 and pair.sliders[1].value == 85.)
+	assert(pair.stages[0].mode == 1 and pair.stages[1].mode == 1)
 	var left := pair.stages[0].subject.mesh.get_faces() as PackedVector3Array
 	assert(left == workshop.studio.original.get_faces())
 	pair.sliders[1].drag_started.emit()
@@ -367,6 +372,7 @@ func _run() -> void:
 	assert(left != pair.stages[1].subject.mesh.get_faces())
 	assert(workshop.edits.age_years == 64.25 and left == pair.stages[0].subject.mesh.get_faces())
 	pair.hide()
+	workshop._mode(0)
 	workshop._clear()
 	workshop.tabs[0].pressed.emit()
 	_check_contours(workshop)

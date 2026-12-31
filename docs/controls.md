@@ -81,6 +81,28 @@ For example, set `eyes_onset = 40`, `eyes_duration = 30` and
 and hair. To study the face alone, set `gray_amount = 0` and choose
 a clean shave or hide grooming.
 
+## Facial volume
+
+Choose **Aging**, set age to 85 and click **Clay**. Open **Compare ages**
+to compare the same edits at 35 and 85. Switch back to **Shaded** in the
+main window to check how the shape catches light.
+
+Each field in `BTFaces.VOLUME_REGIONS` accepts −1 to 1. For volume,
+negative values hollow a region and positive values fill it. Zero keeps
+the underlying age change. Click a value to return to its seeded setting.
+
+| Curve | Volume fields | Where to look |
+| --- | --- | --- |
+| Eyes | `temple_volume`, `under_eye_volume` | Outside the brow and below the lower lid |
+| Midface | `cheek_pad_volume`, `lower_cheek_volume` | Cheekbone and hollow beside the mouth |
+| Lower face | `jowl_volume`, `chin_volume`, `throat_volume` | Jaw edge and profile below the chin |
+
+The midface curve also controls `cheek_descent`. A positive value lowers
+the pad and redistributes fullness toward the jaw. A negative value lifts
+it. Try a full upper cheek with little descent, then increase descent
+while keeping the pad full. The [comparison study](comparisons.md#facial-volume-study)
+includes three complete settings at the same age.
+
 ## Contours
 
 The workshop's **Contours** tab shows the seeded or edited value of each

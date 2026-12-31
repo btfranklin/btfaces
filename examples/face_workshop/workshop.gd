@@ -25,6 +25,11 @@ const CONTOURS := {
 	"cheek_fullness": "Cheek fullness", "nasal_bridge": "Nasal bridge", "nose_shape": "Tip shape",
 	"ear_projection": "Ear projection", "ear_lobe": "Ear lobe", "jaw_angle": "Jaw angle", "chin_shape": "Chin shape",
 }
+const VOLUME := {
+	"temple_volume": "Temples", "under_eye_volume": "Under eyes", "cheek_pad_volume": "Cheek pads",
+	"lower_cheek_volume": "Lower cheek", "cheek_descent": "Descent", "jowl_volume": "Jowls",
+	"chin_volume": "Chin", "throat_volume": "Throat",
+}
 const GROOMING := {
 	"brow_density": "Brow density", "brow_arch": "Brow arch", "lash_length": "Lash length",
 	"hair_color": "Hair color", "gray_amount": "Gray", "thinning": "Thinning",
@@ -352,6 +357,13 @@ func _aging(list: VBoxContainer) -> void:
 	age_slider.value_changed.connect(_edit.bind(keys.find("age_years")))
 	list.add_child(age_slider)
 	list.add_child(age_plot)
+	var heading := _row(list)
+	_label(heading, "FACIAL VOLUME", 13, TEAL).size_flags_horizontal = SIZE_EXPAND_FILL
+	_button(heading, "Clay", _mode.bind(1))
+	_button(heading, "Shaded", _mode.bind(0))
+	var hint := _label(list, "Negative values hollow, positive values fill. Descent moves fullness down. Zero keeps the base aging curve.", 14, MUTED)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sliders(list, VOLUME)
 	for i in BTFaces.AGING_REGIONS.size():
 		var region: String = BTFaces.AGING_REGIONS[i]
 		_label(list, ["EYES", "MIDFACE", "LOWER FACE", "SKIN"][i], 13, age_plot.COLORS[i])
@@ -362,7 +374,7 @@ func _aging(list: VBoxContainer) -> void:
 func _compare_ages() -> void:
 	var pair := preload("age_comparison.gd").new()
 	add_child(pair)
-	pair.show_pair(person, edits, lighting.value, layers, uncovered.button_pressed)
+	pair.show_pair(person, edits, lighting.value, layers, uncovered.button_pressed, studio.mode == 1)
 
 
 func _sliders(list: VBoxContainer, labels: Dictionary) -> void:

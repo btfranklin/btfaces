@@ -1,0 +1,6 @@
+{
+  "off":       {"temple_volume": 0, "under_eye_volume": 0, "cheek_pad_volume": 0, "lower_cheek_volume": 0, "cheek_descent": 0, "jowl_volume": 0, "chin_volume": 0, "throat_volume": 0},
+  "retained":  {"temple_volume": 0.85, "under_eye_volume": 0.25, "cheek_pad_volume": 1, "lower_cheek_volume": 0.9, "cheek_descent": -0.75, "jowl_volume": -0.6, "chin_volume": 0.25, "throat_volume": -0.3},
+  "angular":   {"temple_volume": -1, "under_eye_volume": -0.8, "cheek_pad_volume": -0.35, "lower_cheek_volume": -1, "cheek_descent": 0, "jowl_volume": -0.85, "chin_volume": -0.5, "throat_volume": -0.8},
+  "descended": {"temple_volume": -0.15, "under_eye_volume": 0.5, "cheek_pad_volume": -0.6, "lower_cheek_volume": 0.75, "cheek_descent": 1, "jowl_volume": 1, "chin_volume": 0.7, "throat_volume": 1}
+}
