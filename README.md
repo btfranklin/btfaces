@@ -1,6 +1,6 @@
 # BTFaces
 
-![BTFaces. Two procedural Godot heads in clay and wireframe](.github/social%20preview/btfaces_social_preview.jpg)
+![BTFaces — A bearded man and an ivory robot face each other](.github/social%20preview/btfaces_social_preview.jpg)
 
 [![Godot checks](https://github.com/btfranklin/btfaces/actions/workflows/gdscript-package.yml/badge.svg)](https://github.com/btfranklin/btfaces/actions/workflows/gdscript-package.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-80dfc6)](LICENSE)
