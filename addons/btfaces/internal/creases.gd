@@ -28,6 +28,9 @@ static func bind(material: ShaderMaterial, skin: Seedpath.Seed, traits: Dictiona
 			var early := smoothstep(24. + 17. * offset, 71., traits.age_years)
 			var late := smoothstep(.19 * offset, 1., progress) * float(traits[clock + "_strength"])
 			var history := weight * (.36 * early + .88 * late)
+			if traits.has("history"):
+				var depth: float = traits.history.lines.get(name,0.)
+				history += depth * (1. - minf(1.,history*.52))
 			var motion := weight * smoothstep(9., 32., traits.age_years) * (.47 + .13 * early)
 			depths.append(Vector4(branch, phase, history, motion))
 	material.set_shader_parameter("crease_path", paths)

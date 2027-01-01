@@ -197,7 +197,9 @@ static func _unit(seed_node: Seedpath.Seed, key: String) -> float:
 static func skin_color(traits: Dictionary) -> Color:
 	var t: float = traits.skin_tone * (PALETTE.size() - 1)
 	var i := mini(int(t), PALETTE.size() - 2)
-	return Color(PALETTE[i]).lerp(Color(PALETTE[i + 1]), t - i)
+	var color := Color(PALETTE[i]).lerp(Color(PALETTE[i + 1]), t - i)
+	var tan_amount: float = traits.get("history",{}).get("tan",0.)
+	return color * Color(1.-.11*tan_amount, 1.-.23*tan_amount, 1.-.29*tan_amount)
 
 
 func _complexion(seed_node: Seedpath.Seed, traits: Dictionary) -> ShaderMaterial:
@@ -205,6 +207,9 @@ func _complexion(seed_node: Seedpath.Seed, traits: Dictionary) -> ShaderMaterial
 	var skin := ShaderMaterial.new()
 	skin.shader = SkinShader
 	skin.set_shader_parameter("pigment", pigment)
+	if traits.has("history"):
+		skin.set_shader_parameter("sun", traits.history.sun)
+		skin.set_shader_parameter("strain", traits.history.strain)
 	skin.set_shader_parameter("maturity", smoothstep(24, 85, traits.age_years))
 	skin.set_shader_parameter("seniority", preload("aging.gd").progress(traits, traits.age_years))
 	for key in ["undertone", "freckling", "marks", "grain", "lines"]:

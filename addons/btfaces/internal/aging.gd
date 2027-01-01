@@ -124,7 +124,8 @@ static func progress(traits: Dictionary, years: float) -> Vector4:
 
 func apply(points: PackedVector3Array, age: Seedpath.Seed, traits: Dictionary, values: Dictionary) -> void:
 	var years: float = traits.age_years
-	if years == 35.0:
+	var tissue: Dictionary = traits.get("history",{}).get("tissue",{})
+	if years == 35.0 and not tissue:
 		return
 	var mid := _progress(age, "cheeks", years, 1.0)
 	var orbit := _progress(age, "eyes", years, .8)
@@ -154,6 +155,17 @@ func apply(points: PackedVector3Array, age: Seedpath.Seed, traits: Dictionary, v
 		volume.jowl_volume.apply(points, late.z * _weight(traits.jowl_volume, values.jaw / 2.1))
 		volume.chin_volume.apply(points, late.z * _weight(traits.chin_volume, values.chin / 2.1))
 		volume.throat_volume.apply(points, late.z * traits.throat_volume)
+
+	# Keep the existing age displacement. Apply a bounded change against
+	# the remaining tissue, including on the neutral adult at 35.
+	for key in tissue:
+		var region: float = late.x if key == "temple_volume" else (late.z if key in ["jowl_volume","chin_volume"] else late.y)
+		var used: float = region * traits[key]
+		var change: float = tissue[key] * (1. - maxf(0., used * signf(tissue[key])))
+		if key in ["cheek_pad_volume","lower_cheek_volume"] and change < 0.:
+			# Reserve space for the gum and the other overlapping pad.
+			change *= .72 * (1. - late.y * .88)
+		volume[key].apply(points,change)
 
 	# Grow the face around the eye midpoint. Work on the resolved shape
 	# so nearby skin, lip, gum and tooth vertices move together.

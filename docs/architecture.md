@@ -420,3 +420,14 @@ The shared entry keeps its original points, scalp builder and groom.
 Removal drops only the local meshes. A detail change reuses the decision
 and the renderer evaluates the current expression on the new surfaces.
 The pose loop follows live markers without rebuilding the outfit.
+
+## Sampling life history
+
+The [sampler](../addons/btfaces/internal/history.gd) resolves sparse age
+keys into independent dictionaries. Its bounded response enters the
+existing soft tissue fields before childhood scaling. Cheek withdrawal
+decreases as the age field deepens. Crease selection and material inputs
+are resolved on the same portrait. The cache key includes the response.
+The base pigment continues to the collar. Local weathering and changes
+around the eyes fade above it. Use [one sample](../spec/API.md#life-history)
+for head and body and pass the resolved skin color to the body.

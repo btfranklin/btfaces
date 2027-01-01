@@ -20,6 +20,7 @@ same seed reproduces.
 | Fit a hat, glasses or earrings | [Head fittings](../spec/API.md#head-fittings) | [Attachment frames](../spec/BEHAVIOR.md#head-fittings) |
 | Age hair and brows | [Hair aging](controls.md#hair-aging) and [fields](../spec/API.md#hair-aging) | [Sampling](../spec/BEHAVIOR.md#hair-aging) and [fixed cuts](comparisons.md#hair-aging-comparisons) |
 | Move hair in wind | [Wind preview](controls.md#wind-preview) and [input](../spec/API.md#hair-motion) | [Motion](../spec/BEHAVIOR.md#hair-motion) and [wind comparisons](comparisons.md#wind-comparisons) |
+| Compare two life histories | [Aging panel](controls.md#life-history) and [inputs](../spec/API.md#life-history) | [Contract](../spec/BEHAVIOR.md#life-history) and [reviews](comparisons.md#life-history-comparisons) |
 | Animate a portrait | [Pose controls](controls.md#pose) | [Timing and overrides](../spec/BEHAVIOR.md#motion) |
 | Open a jaw or drive robot optics | [Head motion](../spec/API.md#head-motion) | [Skull and ten robot mechanisms](../spec/BEHAVIOR.md#articulated-heads) |
 | Attach a head to a character | [Using BTBodies](architecture.md#using-btbodies) | [Fit a custom collar](../spec/API.md#attaching-a-portrait-to-a-body) |
@@ -42,10 +43,6 @@ same seed reproduces.
 
 ## Proposals and distribution
 
-- [Individual aging, procedural hair and fitted headwear](aging-hair-headwear.md)
-  is the nine-tranche plan with BTBodies. Start with the
-  [Goal prompt](aging-hair-headwear.md#goal-prompt), [rendered comparisons](aging-hair-headwear.md#review-after-every-tranche)
-  and [head fitting interface](aging-hair-headwear.md#head-fitting-interface).
 - [Future work](future.md) lists open ideas and the scope of this library.
 - [Godot Asset Store preparation](store.md) contains draft listing copy and a submission checklist.
 
@@ -54,5 +51,7 @@ same seed reproduces.
 These documents preserve the original targets and experiments. Use the
 [implementation guide](architecture.md#human-portrait-pipeline) for current behavior.
 
+- [Individual aging, procedural hair and fitted headwear](aging-hair-headwear.md)
+  records the joint design with BTBodies and [review of all nine stages](comparisons.md#all-nine-stages).
 - [Five improvements to generated faces](face-design.md) covered individuality, eyelids, aging, asymmetry and skin.
 - [Recognizable portraits in motion](portrait-design.md) covered grooming, contours, expression, detail and loading.

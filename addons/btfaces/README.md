@@ -306,3 +306,33 @@ Use `temple_loss`, `crown_loss` and `diffuse_loss` to override individual
 loss fractions. These fractions range from 0 to 1. Complete loss can
 show a bare scalp while retaining the style. Check
 `head.get_head_fit().hair.limitation` and refit headwear on the new head.
+
+## Life history
+
+Give a human portrait an optional sample at the same age as the head.
+The host chooses the history. The seed controls individual sensitivity.
+
+```gdscript
+var person := Seedpath.create(2857927792).child("person", "port/14")
+var path := BTFaces.History.new([
+    {"age": 18.}, {"age": 55., "sun": .8, "hardship": .6, "weight": -.4},
+    {"age": 70., "weight": .1, "recovery": .8}
+])
+assert(path.error.is_empty())
+var edits := BTFaces.Controls.new()
+edits.age_years = 60.
+edits.history = path.sample(edits.age_years)
+var portrait := BTFaces.new().generate_portrait(person, edits)
+add_child(portrait)
+```
+
+Alternatively set `edits.history` directly to a dictionary such as
+`{"sun": .4, "health": .7}`. Sun and hardship are cumulative from 0 to 1.
+Nutrition and health start at 1. Recovery starts at 0. These three can
+vary in either direction between 0 and 1. Weight and training range from
+−1 to 1 and start at zero. Training affects bodies only. Ages must be
+finite and increasing from 6 through 85. Keys retain omitted fields,
+interpolate linearly and hold at the ends. Check `path.error` before use.
+An invalid sample time returns an empty dictionary. An invalid control
+rejects generation and sets `last_error` on the generator. For a body,
+use the same sample and copy the generated `portrait.skin_color` once.

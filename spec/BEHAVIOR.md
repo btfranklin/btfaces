@@ -330,3 +330,19 @@ available volume factor. Fitting and motion use the new bundle size.
 Geometry and wardrobe changes never write back to the requested cut.
 The [clock and replay test](../tests/hair_age.gd) covers both sampling
 directions, a cap at each age, removal, motion and all four levels.
+
+## Life history
+
+[Inputs](API.md#life-history) are artistic direction. The generator never
+infers events, illness or occupation from a person's appearance. Seedpath
+children under `person.child("history", region)` vary sensitivity without
+changing the person's base traits, hair clocks or motion choices. Direct
+and keyed samples at the same age give the same result. Skipping history
+or supplying its neutral values gives the same geometry and materials.
+
+Explicit volume and crease edits take priority in their regions. A skin
+tone edit holds the base pigment while local weathering can still vary.
+Recovery softens the health effect. It leaves accumulated sun and
+hardship intact. The caller accounts for past protection in the input.
+Changing a head covering leaves the sampled history intact. Generate
+the head from the sample before requesting the new headwear fit.

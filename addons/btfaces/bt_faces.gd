@@ -22,6 +22,7 @@ const Scalp := preload("internal/scalp.gd")
 const Beard := preload("internal/beard.gd")
 const Portrait := preload("portrait.gd")
 const PortraitCache := preload("portrait_cache.gd")
+const History := preload("internal/history.gd")
 const HairAge := preload("internal/hair_age.gd")
 const STYLES := {
 	"gray_pattern": HairAge.PATTERNS,
@@ -109,6 +110,7 @@ static var _beard: Beard
 
 ## Leave a value null for its seeded default. Zero is an explicit edit.
 class Controls extends RefCounted:
+	var history := {}
 	var width: Variant = null
 	var length: Variant = null
 	var jaw: Variant = null
@@ -247,6 +249,9 @@ func _valid(person: Seedpath.Seed, controls: Controls) -> bool:
 	if _model == null:
 		return false
 	if controls != null:
+		last_error = History.validate(controls.history)
+		if last_error:
+			return false
 		for key in STYLES:
 			var style: Variant = controls.get(key)
 			if style != null and (typeof(style) != TYPE_STRING or not STYLES[key].has(style)):
@@ -329,6 +334,10 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 			traits.beard_density *= maturity
 		if controls.beard_style == null and maturity == 0.0:
 			traits.beard_style = "clean"
+	if controls != null and controls.history:
+		var response := History.resolve(person, controls.history, controls)
+		if response:
+			traits.history = response
 	HairAge.resolve(hair, traits, controls)
 	return traits
 

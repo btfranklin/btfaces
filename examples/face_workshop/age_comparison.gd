@@ -8,10 +8,14 @@ var faces := BTFaces.new()
 var person: Seedpath.Seed
 var controls := BTFaces.Controls.new()
 var dragging := -1
+var path_data := {}
+var fit_prop: Callable
+const Editor := preload("res://addons/btfaces/history_editor.gd")
 
 
 func show_pair(seed: Seedpath.Seed, edits: BTFaces.Controls, light: float, layers: Dictionary, bare: bool, clay := false) -> void:
-	title = "Compare ages"
+	var paired: bool = path_data.get("paired",false)
+	title = "Compare life histories" if paired else "Compare ages"
 	get_ok_button().text = "Close"
 	visibility_changed.connect(func():
 		if not visible:
@@ -44,11 +48,15 @@ func show_pair(seed: Seedpath.Seed, edits: BTFaces.Controls, light: float, layer
 		slider.min_value = 6.
 		slider.max_value = 85.
 		slider.step = .01
-		slider.value = years if i == 0 else (85. if years < 65. else 35.)
+		slider.value = years if paired or i == 0 else (85. if years < 65. else 35.)
 		column.add_child(slider)
 		sliders.append(slider)
 		slider.drag_started.connect(func(): dragging = i)
 		slider.value_changed.connect(func(value: float):
+			if paired and sliders.size() == 2:
+				sliders[1-i].set_value_no_signal(value)
+				if dragging < 0:
+					update_age(value, 1-i, layers, bare)
 			if dragging == i:
 				label.text = "Preview age %.2f on release" % value
 			else:
@@ -56,6 +64,8 @@ func show_pair(seed: Seedpath.Seed, edits: BTFaces.Controls, light: float, layer
 		)
 		slider.drag_ended.connect(func(_changed: bool):
 			dragging = -1
+			if paired:
+				update_age(slider.value, 1-i, layers, bare)
 			update_age(slider.value, i, layers, bare)
 		)
 		update_age(years if i == 0 else slider.value, i, layers, bare)
@@ -64,9 +74,15 @@ func show_pair(seed: Seedpath.Seed, edits: BTFaces.Controls, light: float, layer
 
 func update_age(years: float, i: int, layers: Dictionary, bare: bool) -> void:
 	controls.age_years = years
+	controls.history = Editor.sample(path_data,i,years)
 	var portrait := faces.generate_portrait(person, controls)
+	if fit_prop.is_valid() and not fit_prop.call(portrait):
+		portrait.free()
+		labels[i].text = "Headwear does not fit at this age"
+		return
 	portrait.set_grooming(not bare and stages[i].mode == 0)
 	for key in layers:
 		portrait.set_layer(key, layers[key].button_pressed)
 	stages[i].replace_head(portrait)
-	labels[i].text = "Age %.2f" % years
+	var prefix: String = (Editor.SIDES[i].capitalize()+" · ") if path_data.get("paired",false) else ""
+	labels[i].text = prefix + "Age %.2f" % years

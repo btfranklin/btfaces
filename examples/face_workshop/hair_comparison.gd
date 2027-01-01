@@ -30,6 +30,7 @@ func show_pair(person: Seedpath.Seed, edits: BTFaces.Controls, light: float, nat
 	)
 	var faces := BTFaces.new()
 	var controls := BTFaces.Controls.new()
+	controls.history = edits.history.duplicate()
 	var reset := BTFaces.Hairstyles.OPTIONS + ["hair_style","thinning","curl","hairline"]
 	if natural:
 		reset = BTFaces.HairAge.FIELDS + ["gray_amount","thinning","brow_density"]

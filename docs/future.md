@@ -1,16 +1,5 @@
 # Future work
 
-## Proposed implementation
-
-[Individual aging, procedural hair and fitted headwear](aging-hair-headwear.md)
-sets out nine tranches with BTBodies. [Regional aging](controls.md#regional-aging),
-[facial volume](controls.md#facial-volume), [creases](controls.md#creases),
-[hairstyles](controls.md#hair-studio), [attachment frames](../spec/API.md#head-fittings),
-[hair detail](controls.md#portrait-detail), [headwear](../spec/API.md#headwear) and [wind](controls.md#wind-preview) are implemented.
-[Hair aging](controls.md#hair-aging) and headwear refitting are available.
-Tranche 9 covers environment and life history.
-The plan covers fitting, movement and review in both workshops.
-
 ## Open questions
 
 - **Family resemblance and inheritance.** How could relatives share some

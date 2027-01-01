@@ -1,15 +1,12 @@
 # Individual aging, procedural hair and fitted headwear
 
-**Implementation plan for BTFaces and BTBodies.** Tranches 1–8
-cover [regional aging](controls.md#regional-aging), [facial volume](controls.md#facial-volume),
-[creases](controls.md#creases), [head fittings](../spec/API.md#head-fittings),
-[hairstyles](controls.md#hair-studio), [hair detail](controls.md#portrait-detail),
-[headwear](../spec/API.md#headwear) and [wind](controls.md#wind-preview).
-[Hair aging](controls.md#hair-aging) adds the regional clocks.
-Continue with [environment and life history](#9-environment-and-life-history). The [BTFaces contract](../spec/BEHAVIOR.md) and the
-[BTBodies contract](https://github.com/btfranklin/btbodies/blob/main/spec/BEHAVIOR.md)
-describe what ships today. Names and numerical targets introduced here are
-design choices to validate during implementation.
+**Completed design for BTFaces and BTBodies.** This page preserves the
+original nine stages, experiments and acceptance criteria. For current
+behavior, see the [generation contract](../spec/BEHAVIOR.md),
+[controls](controls.md), [life history inputs](../spec/API.md#life-history)
+and [BTBodies workshop](https://github.com/btfranklin/btbodies/blob/main/docs/workshop.md#life-history).
+The [integrated review](comparisons.md#all-nine-stages) compares the original
+cast with each accepted pair.
 
 A player should recognize the same captain at 25, 55 and 85, even after
 a change of hairstyle. Two captains of the same age should show different

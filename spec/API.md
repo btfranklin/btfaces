@@ -370,3 +370,34 @@ describe a field before local variation and strand filtering.
 `worn_style` and `limitation` for the bare fallback at zero density,
 complete thinning or complete diffuse loss. Length constraints still apply.
 Regenerate at the new age and request the same outfit on the new head.
+
+## Life history
+
+Set `BTFaces.Controls.history` to a resolved dictionary. To use a timeline,
+construct `BTFaces.History.new(keys)`, check its `error` string, then call
+`sample(years)`. See the [complete example](../addons/btfaces/README.md#life-history).
+Pass the same age to `age_years`. Supply finite numbers only.
+
+| Key | Range | Default | Effect |
+| --- | --- | --- | --- |
+| `sun` | 0–1 | 0 | Accumulated exposure, surface variation and selected lines |
+| `hardship` | 0–1 | 0 | Accumulated strain around temples, cheeks, brow and mouth |
+| `weight` | −1–1 | 0 | Signed change in soft tissue |
+| `nutrition` | 0–1 | 1 | Current support for fullness |
+| `health` | 0–1 | 1 | Current complexion and fullness |
+| `recovery` | 0–1 | 0 | Reduces the current effect of low health |
+| `training` | −1–1 | 0 | Passed through for a body consumer |
+
+Every keyframe needs an `age` in 6–85, strictly later than the previous
+one. Start with a neutral key if earlier dates should be neutral. The
+first and last samples hold outside the key interval. A missing field
+retains its last value at that key. Interpolate between these complete
+states. Sun and hardship cannot decrease. Unknown fields, invalid ages,
+out-of-range inputs or nonfinite numbers produce an error. Use
+`BTFaces.History.validate(values)` to check a direct dictionary.
+An invalid or empty timeline or invalid sample age returns `{}`.
+An empty history leaves the generator at its seeded appearance.
+
+The [workshop](../docs/controls.md#life-history) uses the same samples.
+The optional `history_editor.gd` dialog takes two arrays, a shared age and
+a comparison flag. It has no dependency on a game or body library.

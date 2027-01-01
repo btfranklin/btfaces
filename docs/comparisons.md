@@ -537,3 +537,43 @@ a clean-shaven wearer with a 65 cm braid allowance annually from 25 to
 85. Use the six example rows and the raw fractions in `grooming.csv` to
 compare early and late changes. The fractions describe regional progress
 before the pigment pattern and coverage mask.
+
+## Life history comparisons
+
+Keep the [common captures](#adult-ages), measurements, wide views and
+age films. Use absolute paths to the current BTFaces and BTBodies driver
+files with the previous and candidate checkouts. Run these commands from
+the candidate BTFaces checkout. Import all four projects first.
+
+```sh
+godot --path "$old_faces" --audio-driver Dummy --resolution 128x128 --disable-vsync --script "$PWD/tools/review/history.gd" -- "$before" 0 1 --reference
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/history.gd -- "$after" 0 1
+godot --headless --script tools/review/history_measure.gd -- "$after/response.csv"
+godot --path "$old_bodies" --audio-driver Dummy --resolution 128x128 --disable-vsync --script "$new_bodies/tools/history_cast.gd" -- "$before/people" 0 1 --reference
+godot --path "$new_bodies" --audio-driver Dummy --resolution 128x128 --disable-vsync --script "$new_bodies/tools/history_cast.gd" -- "$after/people" 0 1
+godot --path "$new_bodies" --audio-driver Dummy --resolution 128x128 --disable-vsync --script "$new_bodies/tools/history_cast.gd" -- "$after/inputs" 0 1 --inputs
+python3 tools/review/lifetimes.py "$before" "$after" "$bundle" --history --title "Environment and life history"
+```
+
+Use clean output paths after a generator change. The path driver skips
+completed samples. Inspect the left insets for previous and disabled,
+then the sheltered, outdoor and recovery columns. The isolated recovery
+sweep holds health at 0.12. Compare `response.csv` with the body CSVs.
+Regional millimeters are the sum of vertex displacement projected onto
+each reference offset divided by the sum of offset lengths. The fold
+count compares triangle orientation with the same person at the same
+age. The body films align phases. Read the cycle durations for speed.
+
+## All nine stages
+
+Use the [integrated viewer builder](../tools/review/integrated.py) with
+nine unpacked review directories in order and a new output directory.
+
+```sh
+python3 tools/review/integrated.py "$output" "$one" "$two" "$three" "$four" "$five" "$six" "$seven" "$eight" "$nine"
+```
+
+The builder checks both revision chains and the cast hashes, includes
+all ten native portrait sets, and pairs the original and final annual
+captures. Open `index.html` locally. Use the studies for optional inputs
+that stay off in the common cast.

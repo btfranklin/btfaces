@@ -21,7 +21,7 @@ EXAMPLES = ("curly", "bob", "wavy", "high_tail", "twin_braids", "high_bun",
 
 
 def inspect(folder, names, size, hashes):
-    files = sorted(folder.glob("*.png"))
+    files = sorted(folder.glob("*.png"), key=lambda path: path.stem)
     if [path.stem for path in files] != sorted(names):
         raise ValueError(f"Missing or unexpected images in {folder}")
     for path in files:

@@ -108,6 +108,9 @@ var styles: Dictionary[String, OptionButton] = {}
 var tabs: Array[Button] = []
 var pages: Array[ScrollContainer] = []
 var age_plot := preload("age_plot.gd").new()
+const HistoryEditor := preload("res://addons/btfaces/history_editor.gd")
+var history := {}
+var history_status := Label.new()
 var age_slider := HSlider.new()
 var age_label := Label.new()
 var pose := preload("pose.gd").new()
@@ -537,6 +540,10 @@ func _aging(list: VBoxContainer) -> void:
 	age_slider.value_changed.connect(_edit.bind(keys.find("age_years")))
 	list.add_child(age_slider)
 	list.add_child(age_plot)
+	var life := _row(list)
+	_button(life,"Life history",_history_dialog)
+	history_status.add_theme_font_size_override("font_size",13)
+	life.add_child(history_status)
 	var heading := _row(list)
 	_label(heading, "FACIAL VOLUME", 13, TEAL).size_flags_horizontal = SIZE_EXPAND_FILL
 	_button(heading, "Clay", _mode.bind(1))
@@ -555,11 +562,33 @@ func _aging(list: VBoxContainer) -> void:
 				region + "_strength": "Strength"})
 
 
+func _history_dialog():
+	var dialog_box := HistoryEditor.new()
+	add_child(dialog_box)
+	dialog_box.open(history,age_slider.value,apply_history)
+
+
+func apply_history(data: Dictionary) -> String:
+	var error := HistoryEditor.validate(data)
+	if error:
+		return error
+	history = data.duplicate(true)
+	if data:
+		edits.age_years = data.age
+	_render()
+	if data.get("paired",false):
+		_compare_ages()
+	return ""
+
+
 func _compare_ages() -> void:
 	if not _can_compare():
 		return
 	var pair := preload("age_comparison.gd").new()
 	add_child(pair)
+	pair.path_data = history.duplicate(true)
+	if fitted:
+		pair.fit_prop = _fit_prop.bind(fitted)
 	pair.show_pair(person, edits, lighting.value, layers, uncovered.button_pressed, studio.mode == 1)
 
 
@@ -679,6 +708,7 @@ func _fit_prop(head: BTFaces.Portrait, index: int) -> bool:
 
 
 func _clear() -> void:
+	history.clear()
 	fitted = 0
 	breeze.select(0)
 	gusts.set_pressed_no_signal(false)
@@ -735,6 +765,13 @@ func _render() -> void:
 	var level := detail.selected if studio.mode == 0 else 0
 	if level == AUTOMATIC:
 		level = _estimated_level(studio)
+	if history:
+		history.age = faces.get_traits(person,edits).age_years
+		edits.history = HistoryEditor.sample(history,0,history.age)
+		history_status.text = "Primary at %.2f" % history.age
+	else:
+		edits.history = {}
+		history_status.text = "No history"
 	var head := faces.generate_portrait(person, edits, level)
 	if not head:
 		status.text = "Check the hair studio."
@@ -902,6 +939,9 @@ func _example() -> void:
 		code.text = snippet + motion.example() + "add_child(head)"
 		return
 	snippet += "var controls := BTFaces.Controls.new()\n"
+	if history:
+		snippet += "controls.history = BTFaces.History.new(%s).sample(%s)\n" % [
+				JSON.stringify(history.primary,"",false,true),var_to_str(history.age)]
 	for key in keys:
 		if edits.get(key) != null:
 			var value: float = edits.get(key)

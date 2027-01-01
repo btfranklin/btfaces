@@ -328,3 +328,19 @@ force until reset. Holding a clock leaves childhood beard growth tied to
 the actual age. No usable hair leaves the cut selected so it can return
 on rewind. Check the status below the style menus for the effective ages
 and any fit limitation.
+
+## Life history
+
+Select a human head, open **Aging → Life history**, and choose an example
+above each column. Set a shared age and enable **Compare both** to show
+two neutral portraits with synchronized age sliders. The main portrait
+uses the primary history. Moving a comparison slider is temporary. To
+keep a time, set it in the main view or the life history dialog.
+
+Edit the [keyframes](../spec/API.md#life-history) as JSON. Try outdoor work
+against hardship and recovery at 55, then at 70. A single key gives a
+constant input. **Save** writes both columns, comparison choice and sample
+age to `user://life-history.json` for this workshop. **Load** previews the
+saved choices. **Apply** updates the portrait. **Clear history** returns to
+the current age with the history inputs disabled. The copied example
+replays the primary timeline. Changing identity resets the edits.

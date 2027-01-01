@@ -21,6 +21,9 @@ also work in the workshop. Call `head.set_auto_detail(camera)` for a
 zoomable view or [prepare a cast](addons/btfaces/README.md#detail-and-loading)
 while a scene loads.
 
+Compare [life histories](docs/controls.md#life-history) for one person at
+the same age, with different exposure, nutrition and recovery.
+
 ## Try the workshop
 
 ```sh

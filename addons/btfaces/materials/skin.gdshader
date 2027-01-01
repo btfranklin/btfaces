@@ -11,6 +11,8 @@ uniform float undertone;
 uniform float freckling;
 uniform float marks;
 uniform float grain;
+uniform float sun = 0.;
+uniform float strain = 0.;
 uniform float lines;
 uniform mat4 collar;
 uniform vec2 collar_radii = vec2(0.);
@@ -143,6 +145,23 @@ void fragment() {
 			skin *= 1. - vec3(.12,.17,.21) * pigment_spots * exposed * seniority.w * medium;
 		}
 		skin *= 1.0 - visible * (0.23 * specks * fine + 0.29 * flecks * medium);
+	}
+
+	if (sun > 0.) {
+		float outside = smoothstep(-108.,-65.,p.y) * clamp(.35 * front + .6 * cheek + .75 * nose + .5 * ear,0.,1.);
+		outside *= (1.-max(socket,lip)) * (1.-wet);
+		float uneven = .36 + .83*broad + .87*mottling;
+		if (detail_level < 2) {
+			vec2 map = (p.xy + vec2(.32,.47)*p.z + 2.*vec2(broad,mottling))/9.;
+			uneven += 1.64 * spots(map, marks+.7, .36, .07+mm/10.) * medium;
+		}
+		skin *= 1. - vec3(.107,.172,.214) * sun * outside * uneven;
+		mottling *= 1. + sun*outside;
+	}
+	if (strain > 0.) {
+		float dull = dot(skin,vec3(.3,.57,.13));
+		skin = mix(skin,vec3(dull),strain*.29*smoothstep(-110.,-75.,p.y));
+		skin *= 1. - strain * (.23*under + .16*socket + .07*cheek);
 	}
 
 	float forehead = bell((q-vec2(0,38))/vec2(39,14));
