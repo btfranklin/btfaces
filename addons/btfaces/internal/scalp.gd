@@ -1,6 +1,7 @@
 extends RefCounted
 ## The foundation is a subset of Skin, lifted along the skull. Each lock
 ## starts at a barycentric point on a source triangle, in millimeters.
+const Age := preload("hair_age.gd")
 const Pigment := preload("hair_color.gd")
 const Fibers := preload("scalp.gdshader")
 
@@ -24,7 +25,7 @@ func _init(data, surfaces, level := 0) -> void:
 	for i in range(0, skin.indices.size(), 3):
 		var a: int = skin.source[skin.indices[i]]
 		var p: Vector3 = model.rest[a] * 1000.0
-		if _edge(p, 0.0, 0.0) < (-38.0 if level else -18.0):
+		if _edge(p, 0., 0., 0., 0.) < (-38.0 if level else -18.0):
 			continue
 		var start := triangles.size()
 		for j in 3:
@@ -52,7 +53,7 @@ static func _axis(p: Vector3) -> Vector3:
 
 
 # Forehead, widow's peak, temples, sideburn, upper ear and nape.
-static func _edge(p: Vector3, hairline: float, thinning: float) -> float:
+static func _edge(p: Vector3, hairline: float, temples: float, crown: float, diffuse: float, whorl := 0.) -> float:
 	var x := absf(p.x)
 	var temple := smoothstep(12, 46, x)
 	var border := 49.0 + 14.0 * hairline + (2.5 + hairline * 10.0) * temple
@@ -61,14 +62,18 @@ static func _edge(p: Vector3, hairline: float, thinning: float) -> float:
 	border = lerpf(border, -21.0, smoothstep(3 + retreat, 42 + retreat, p.z))
 	border = lerpf(border, 7.0, smoothstep(51, 70, p.z))
 	border -= 64.0 * smoothstep(86, 138, p.z)
-	border += smoothstep(.85, 1.0, thinning) * 43.0
-	border += 17.0 * smoothstep(.45, .72, thinning) * (1.0 - smoothstep(22, 53, p.z))
-	var distance := p.y - border
-	# Expose crown and frontal scalp progressively, keeping a fringe.
-	var top := 143.0 - 134.0 * smoothstep(.31, .96, thinning)
-	var crown := top - p.y + .004 * pow(p.z - 49, 2.0)
-	crown += 1.7 * sin(.18 * p.x + .08 * p.z) + 1.3 * cos(.22 * p.z - .06 * p.x)
-	return minf(distance, crown)
+	var retreat_mm := (5. + 33.*temple) * temples * (1. - smoothstep(20.,61.,p.z))
+	var noise := sin(.18*p.x + .08*p.z) + .74*cos(.22*p.z - .06*p.x)
+	var front := p.y - border - retreat_mm + temples * noise
+	# A shrinking island at the whorl, independent of the widow's peak.
+	var radial := Vector2(p.x-12.*whorl, (p.z-94.-whorl*8.)*(.90+.15*whorl)).length()
+	var top := radial + 18. - 81.*crown + 2.7*noise + maxf(0., 49.-p.y)
+	var sparse := smoothstep(.38,1.,diffuse)
+	return minf(front,top) - sparse * (13. + 6.*noise)
+
+
+static func _coverage(p: Vector3, t: Dictionary) -> float:
+	return _edge(p,t.hairline,t.temple_loss,t.crown_loss,t.diffuse_loss,t.whorl)
 
 
 class Batch:
@@ -138,7 +143,7 @@ class Style:
 		comb = traits.comb
 		whorl = traits.whorl
 		fiber = clampf(traits.shaft_width / 73., .6, 1.52)
-		fullness = .67 + .6 * traits.fullness
+		fullness = (.67 + .6 * traits.fullness) * (1. - .48*traits.diffuse_loss)
 		curly = traits.hair_style == "curly"
 		parted = cut in ["center_part", "parted", "bob", "straight", "layered", "wavy", "locs", "coils", "twists", "ringlets", "shag"]
 		side = 1.0 if seed_node.child("sweep").random().below(2) else -1.0
@@ -193,18 +198,18 @@ class Style:
 
 
 func _lock(batch: Batch, root: Vector3, normal: Vector3, guide: Vector3, height: float,
-		style: Style, r: PackedByteArray, color: Color, level: int) -> void:
+		style: Style, r: PackedByteArray, color: Color, level: int, vigor: float, gray: float) -> void:
 	batch.strands += 1
 	var across := normal.cross(guide).normalized()
 	var length := (6.0 if style.crop else 18.0 + 1.8 * height) * (.7 + r[2] / 510.0)
 	var radius := 1.24 + r[3] / 190.0
 	var phase := r[4] * TAU / 256.0
 	var step_count := 3 if style.crop else 5
-	var width := radius * (.7 if style.crop else 1.0) * style.fiber
+	var width := radius * (.7 if style.crop else 1.0) * style.fiber * vigor
 	if style.cut == "buzz":
 		length *= .38
 	var loft := height + (.2 if style.crop else 1.5) + r[5] / (190.0 if style.crop else 100.0)
-	var sway := (r[6] / 255.0 - .5) * .39
+	var sway := (r[6] / 255.0 - .5) * (.39+.084*gray)
 	if style.curly:
 		length *= .40
 		loft += 2.0
@@ -223,6 +228,8 @@ func _lock(batch: Batch, root: Vector3, normal: Vector3, guide: Vector3, height:
 	if r[7] < 18:
 		width *= .19
 		loft *= 1.27
+	length *= .44 + .56*vigor
+	loft *= .67 + .33*vigor
 	var seed_u := float(r[8])
 	for j in range(step_count + 1):
 		var t := float(j) / step_count
@@ -248,17 +255,18 @@ func _lock(batch: Batch, root: Vector3, normal: Vector3, guide: Vector3, height:
 
 # At smaller sizes the fitted foundation carries the silhouette and the
 # reduced lock set supplies the flow. Derive it directly from this level.
-func _shell(batch: Batch, points: PackedVector3Array, traits: Dictionary, style: Style, base: Color, level: int) -> void:
+func _shell(batch: Batch, points: PackedVector3Array, traits: Dictionary, style: Style, level: int) -> void:
 	var distances := PackedFloat32Array()
 	for i in scalp.size():
 		var p := rest[i]
-		var d := style.boundary(p, _edge(p, traits.hairline, traits.thinning))
+		var d := style.boundary(p, _coverage(p,traits))
 		# A coarse triangle can straddle both edges of a thin temple
 		# fringe. Cover half a cell so the strip survives interpolation.
 		if style.cut in ["horseshoe", "crown_loss"] and level >= 2:
 			d += (7. if level == 3 else 2.) * smoothstep(23., 50., absf(p.x))
 		var height := style.height(p, d)
 		var root := points[scalp[i]] * 1000.0
+		var base := Pigment.sample(traits,.34,Age.scalp(traits,p))
 		var shade := .13 - .095 * cos(p.x * .14 + style.wave) * sin(p.z * .13)
 		var lift := .4 + (height + 1.4) * float([0., .25, 1., 1.07][level])
 		if style.foundation and not style.crop:
@@ -276,7 +284,7 @@ func _shell(batch: Batch, points: PackedVector3Array, traits: Dictionary, style:
 
 
 func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary, level: int, groom: Guides, worn := {}) -> ArrayMesh:
-	if traits.hair_style == "bare" or traits.thinning >= 1:
+	if not groom.covered:
 		return null
 	var seed_node := person.child("face", "hair", "scalp")
 	var style := Style.new(traits, seed_node)
@@ -284,31 +292,38 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 	var distances := PackedFloat32Array()
 	var heights := PackedFloat32Array()
 	var roots := PackedVector3Array()
-	var base := Pigment.sample(traits, .34, 1.0).lerp(Color("a39a91"), traits.gray_amount)
+	var grays := PackedFloat32Array()
 	if level:
 		if not shells.has(level):
 			shells[level] = get_script().new(model, layouts, level)
-		shells[level]._shell(batch, points, traits, style, base, level)
+		shells[level]._shell(batch, points, traits, style, level)
 		if level >= 2:
 			return _finish(batch, groom, level, worn)
-	var ground := base.darkened(.32)
+	var skin := preload("surfaces.gd").skin_color(traits)
+	var exposure := maxf(smoothstep(.12,.5,traits.crown_loss),smoothstep(.32,.78,traits.diffuse_loss))
 	var low_part := 1. - smoothstep(.35, .60, traits.hairline) if style.parted and style.foundation else 0.
 	for i in scalp.size():
 		var p := rest[i]
-		var d := style.boundary(p, _edge(p, traits.hairline, traits.thinning))
+		var d := style.boundary(p, _coverage(p,traits))
 		var h := style.height(p, d)
 		var root := points[scalp[i]] * 1000.0
 		roots.append(root)
 		distances.append(d)
 		heights.append(h)
+		grays.append(Age.scalp(traits,p))
 		if not level:
 			var edge := d + 5. * low_part * (1. - smoothstep(0., 30., p.z))
-			batch.vertex(root + axes[i] * (.26 + h * .12), axes[i], ground, Vector2(-edge, -2))
+			# Let scalp pigment show through the hair between receding
+			# follicles. Fade the opaque base before it reaches its edge.
+			var veil := exposure * smoothstep(43.,84.,p.y)
+			var amount := veil * (1.-smoothstep(10.,34.,edge)) * (.85 + .14*sin(.34*p.x)*cos(.45*p.z))
+			var pigment := Pigment.sample(traits,.34,grays[i]).darkened(.32).lerp(skin,amount)
+			batch.vertex(root + axes[i] * (.26 + h * .12), axes[i], pigment, Vector2(-edge, -2))
 	for i in counts.size():
 		var a := triangles[3 * i]
 		var b := triangles[3 * i + 1]
 		var c := triangles[3 * i + 2]
-		if maxf(distances[a], maxf(distances[b], distances[c])) < -3:
+		if maxf(distances[a], maxf(distances[b], distances[c])) < -18:
 			continue
 		if not level:
 			batch.indices.append(a)
@@ -316,12 +331,17 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 			batch.indices.append(c)
 		if worn and not worn.rear and minf(roots[a].y, minf(roots[b].y, roots[c].y)) > (worn.floor_y + .012) * 1000.:
 			continue
-		var extra := 2 if rest[a].z < 48 and distances[a] < 9 else 1
+		var extra := 2 if rest[a].z < 48 and distances[a] < 16 else 1
 		for k in counts[i] * extra:
 			if level and (i * 11 + k) % 3:
 				continue
 			var r := seed_node.child(i * 1024 + k).bytes
-			if r[13] / 256. > .46 + .54 * traits.hair_density:
+			var threshold := r[13] / 256.
+			var density: float = (.46 + .54*traits.hair_density)*(1.-.78*traits.diffuse_loss)
+			var vigor := smoothstep(threshold,threshold+.095,density)
+			if k >= counts[i]:
+				vigor *= 1.-smoothstep(4.,16.,distances[a])
+			if vigor <= 0.:
 				continue
 			var u := r[0] / 256.0
 			var v := r[1] / 256.0
@@ -330,7 +350,15 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 				v = 1.0 - v
 			var w := 1.0 - u - v
 			var distance := distances[a] * u + distances[b] * v + distances[c] * w
-			if distance < r[9] / 58.0 - 2.8:
+			# Miniature fibers linger ahead of the effective hairline.
+			# Map the same follicle to its retreat threshold on every cut.
+			var interior := smoothstep(38.,77.,rest[a].y)
+			var fringe := -2.8 + r[9]/58. - exposure * interior * (r[9]/255.*13.)
+			var recession := maxf(traits.temple_loss,traits.crown_loss)*interior*(1.-.44*exposure)
+			fringe += recession * (r[15] / 255. * 22. - 16.)
+			vigor *= smoothstep(fringe,fringe+3.5+12.*recession,distance)
+			vigor *= lerpf(1.,.23+.77*smoothstep(-6.,24.,distance),recession)
+			if vigor < .002:
 				continue
 			var p := rest[a] * u + rest[b] * v + rest[c] * w
 			var root := roots[a] * u + roots[b] * v + roots[c] * w
@@ -351,9 +379,11 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 				else:
 					guide = guide.lerp(Vector3(signf(p.x) * .14, 1, .5).slide(normal).normalized(), .66 * (1.0 - smoothstep(0, 20, distance))).normalized()
 			var height := heights[a] * u + heights[b] * v + heights[c] * w
-			var color := Pigment.sample(traits, r[10] / 256.0, r[11] / 256.0).lerp(base, .85 if style.foundation else .62)
+			var gray := grays[a]*u + grays[b]*v + grays[c]*w
+			var base := Pigment.sample(traits,.34,gray)
+			var color := Pigment.sample(traits,r[10]/256.,gray,r[11]/256.).lerp(base,.66 if style.foundation else .38)
 			color = color.darkened(r[12] / 1900.0)
-			_lock(batch, root, normal, guide, height, style, r, color, level)
+			_lock(batch, root, normal, guide, height, style, r, color, level, vigor*(1.-.38*traits.diffuse_loss), gray)
 	return _finish(batch, groom, level, worn)
 
 

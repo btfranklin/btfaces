@@ -194,8 +194,24 @@ func _test_traits(faces: BTFaces, person: Seedpath.Seed) -> void:
 			if key in ["hair_length", "thinning"]:
 				expected.hair_style = BTFaces.Hairstyles.choose(person.child("face", "hair"), expected)
 				check(BTFaces.Hairstyles.LENGTH[actual.hair_style] <= actual.hair_length, "Feasible automatic style")
+			if key == "gray_amount":
+				for field in BTFaces.HairAge.COLOR:
+					expected[field] = expected.gray_amount
+			if key == "thinning":
+				for field in BTFaces.HairAge.LOSS:
+					expected[field] = expected.thinning
 			if key == "age_years":
-				expected.gray_amount = actual.gray_amount
+				expected.pigment_age = expected.age_years
+				expected.density_age = expected.age_years
+			# The clock tests exercise the dependent curves across 125 people.
+			# Keep strict equality here for every unrelated trait.
+			if key in ["age_years","pigment_age"]:
+				for field in BTFaces.HairAge.COLOR + ["gray_amount"]:
+					expected[field] = actual[field]
+			if key in ["age_years","density_age"]:
+				for field in BTFaces.HairAge.LOSS + ["brow_density"]:
+					expected[field] = actual[field]
+			if key == "age_years":
 				if expected.age_years <= 13.0:
 					expected.merge({"beard_style": "clean", "beard_density": 0.0, "thinning": 0.0}, true)
 			check(actual == expected, "Trait edit " + key)

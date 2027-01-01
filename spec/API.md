@@ -163,7 +163,7 @@ glasses.position.z = fit.eyewear.lens_z - fit.landmarks.bridge.z
 | `eyewear` | `bridge_width`, `spacing`, `lens_z` and `arms` keyed by side, from hinge to ear. |
 | `colliders` | Ellipsoids for `skull`, `face`, `left_ear`, `right_ear` and `jaw`. Each has a `center`, `radii` and `contact` of band or protected. The jaw allows for mouth opening. |
 | `jaw_travel`, `nose_projection`, `neck_clearance`, `rear_exit` | Clearance distances and the rearward unit vector. |
-| `hair` | `family`, `style`, `regions` as local AABBs, estimated `volume` in m³, `shell`, `minimum_thickness`, `beard_clearance`, `ties`, `free_lengths`, `minimum_length`, `available_length`, `used_length`, `covered` region names, `bend_radius`, `exits` and `alternate` arrangement. |
+| `hair` | `family`, `style`, `worn_style`, `limitation`, `regions` as local AABBs, estimated `volume` in m³, `shell`, `minimum_thickness`, `beard_clearance`, `ties`, `free_lengths`, `minimum_length`, `available_length`, `used_length`, `covered` region names, `bend_radius`, `exits` and `alternate` arrangement. |
 
 `get_head_colliders()` supplies current centers and a rigid basis for each
 ellipsoid. `get_hair_guides()` copies neutral path records, including ID,
@@ -350,3 +350,23 @@ an array of exposed groups with `kind`, `index`, `rest`, `points`,
 coordinates. Transform each point by `scalp_frame()` for the current
 portrait-space location. Multiply by the portrait transform only when
 drawing in the parent's space. The results are independent copies.
+
+## Hair aging
+
+The [hair studio](../docs/controls.md#hair-aging) uses these nullable fields
+on `Controls`. Numeric values follow the usual clamping and validation.
+
+| Field | Range and priority |
+| --- | --- |
+| `pigment_age`, `density_age` | 6–85 years. Each defaults to `age_years`. |
+| `gray_pattern` | `temples`, `scattered`, `streak` or `patches`. |
+| `scalp_gray`, `beard_gray`, `mustache_gray`, `brow_gray` | 0–1. Explicit fraction, then explicit `gray_amount`, then regional clock. |
+| `temple_loss`, `crown_loss`, `diffuse_loss` | 0–1. Explicit region, then explicit `thinning`, then density clock. |
+
+`get_traits` returns the resolved ages and fractions. `gray_amount` reports
+the shared tendency. Use `scalp_gray` for scalp progression. Fractions
+describe a field before local variation and strand filtering.
+`get_head_fit().hair.style` retains the selected style. Read
+`worn_style` and `limitation` for the bare fallback at zero density,
+complete thinning or complete diffuse loss. Length constraints still apply.
+Regenerate at the new age and request the same outfit on the new head.

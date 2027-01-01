@@ -41,12 +41,15 @@ const GROOMING := {
 	"hair_length": "Length (m)", "hair_density": "Hair density", "shaft_width": "Shaft (µm)",
 	"hair_part": "Part", "whorl": "Whorl", "comb": "Comb", "fullness": "Fullness",
 	"hair_width": "Width", "hair_rise": "Rise", "hair_drop": "Drop",
-	 "beard_density": "Density", "beard_length": "Length",
+	"pigment_age": "Color age", "density_age": "Loss age", "scalp_gray": "Scalp gray",
+	"beard_gray": "Beard gray", "mustache_gray": "Stache gray", "brow_gray": "Brow gray",
+	"temple_loss": "Temples", "crown_loss": "Crown loss", "diffuse_loss": "Diffuse loss",
+	"beard_density": "Density", "beard_length": "Length",
 }
 const SECTIONS := {
 	"width": "STRUCTURE", "spacing": "EYES", "nose_length": "NOSE", "mouth": "MOUTH",
 	"age_years": "TRAITS", "brow_density": "BROWS AND LASHES", "hair_color": "HAIR",
-	"beard_density": "FACIAL HAIR", "skull_depth": "SKULL", "cheek_fullness": "CHEEKS AND NOSE",
+	"pigment_age": "HAIR AGING", "beard_density": "FACIAL HAIR", "skull_depth": "SKULL", "cheek_fullness": "CHEEKS AND NOSE",
 	"ear_projection": "EARS", "jaw_angle": "JAW AND CHIN",
 }
 var keys: Array[String] = []
@@ -352,7 +355,7 @@ func _grooming(list: VBoxContainer) -> void:
 	family_row.add_child(family)
 	for key in BTFaces.STYLES:
 		var row := _row(list)
-		_label(row, "Scalp" if key == "hair_style" else "Facial hair", 14).custom_minimum_size.x = 92
+		_label(row, {"hair_style":"Scalp","beard_style":"Facial hair","gray_pattern":"Graying"}[key], 14).custom_minimum_size.x = 92
 		var picker := OptionButton.new()
 		picker.size_flags_horizontal = SIZE_EXPAND_FILL
 		picker.fit_to_longest_item = false
@@ -411,6 +414,21 @@ func _grooming(list: VBoxContainer) -> void:
 	hair_age.size_flags_horizontal = SIZE_EXPAND_FILL
 	hair_age.value_changed.connect(_edit.bind(keys.find("age_years")))
 	age.add_child(hair_age)
+	var clocks := _row(list)
+	_button(clocks,"Hold color",_hold.bind("pigment_age"))
+	_button(clocks,"Hold density",_hold.bind("density_age"))
+	_button(clocks,"Link ages",_hold.bind(""))
+	var compare := _row(list)
+	_button(compare,"Compare with natural aging",_compare_hair.bind(true))
+
+
+func _hold(key: String):
+	if key.is_empty():
+		edits.pigment_age = null
+		edits.density_age = null
+	else:
+		edits.set(key,faces.get_traits(person,edits).age_years)
+	_render()
 
 
 func _filter(index: int) -> void:
@@ -451,7 +469,7 @@ func _regenerate() -> void:
 
 
 func _seed_hair() -> void:
-	for key in BTFaces.Hairstyles.OPTIONS + ["hair_style", "hairline", "thinning", "curl", "gray_amount", "hair_color"]:
+	for key in BTFaces.Hairstyles.OPTIONS + BTFaces.HairAge.FIELDS + ["hair_style", "hairline", "thinning", "curl", "gray_amount", "hair_color"]:
 		edits.set(key, null)
 	_filter(0)
 	_render()
@@ -474,11 +492,11 @@ func _can_compare() -> bool:
 	return portrait_valid
 
 
-func _compare_hair() -> void:
+func _compare_hair(natural := false) -> void:
 	if _can_compare():
 		var pair := HairPair.new()
 		add_child(pair)
-		pair.show_pair(person, edits, lighting.value)
+		pair.show_pair(person, edits, lighting.value, natural)
 
 
 func _controls(column: VBoxContainer) -> void:
@@ -746,6 +764,11 @@ func _render() -> void:
 	var hair: Dictionary = head.get_head_fit().hair
 	hair_status.text = "%s  ·  age %.2f\n%.1f cm available  ·  %.1f cm minimum\n%.1f cm longest guide" % [
 			hair.family.capitalize(), positions.age_years, hair.available_length * 100., hair.minimum_length * 100., hair.used_length * 100.]
+	hair_status.text += "\nColor %.1f%s   ·   Density %.1f%s" % [positions.pigment_age,
+			" held" if edits.pigment_age != null else "", positions.density_age,
+			" held" if edits.density_age != null else ""]
+	if hair.limitation:
+		hair_status.text += "\n" + hair.limitation
 	for key in styles:
 		var picker := styles[key]
 		picker.set_item_text(0, "Generated")

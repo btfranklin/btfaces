@@ -281,3 +281,28 @@ all fields. Keep the same time to freeze a pose. The renderer bends
 only exposed lengths. Map guide points into the animated portrait
 with `portrait.scalp_frame()`. Both `get_air_sample()` and
 `get_hair_motion()` return copies.
+
+### Hair aging
+
+Keep the same person and rebuild the portrait at each absolute age.
+To keep the pigment from age 40 and let density follow the face, use
+the following controls.
+
+```gdscript
+var edits := BTFaces.Controls.new()
+edits.age_years = 72.
+edits.pigment_age = 40.
+edits.gray_pattern = "streak"
+edits.beard_style = "full"
+edits.mustache_gray = .8
+var head := BTFaces.new().generate_portrait(person, edits)
+```
+
+Set `density_age` independently or leave either age null to follow the
+person. The choices for `gray_pattern` are `temples`, `scattered`,
+`streak` and `patches`. Explicit `scalp_gray`, `beard_gray`,
+`mustache_gray` and `brow_gray` override the common `gray_amount`.
+Use `temple_loss`, `crown_loss` and `diffuse_loss` to override individual
+loss fractions. These fractions range from 0 to 1. Complete loss can
+show a bare scalp while retaining the style. Check
+`head.get_head_fit().hair.limitation` and refit headwear on the new head.

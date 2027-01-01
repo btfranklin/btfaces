@@ -515,3 +515,25 @@ inertia. Read the clock as sampled time, since the short turn studies
 play in slow motion. Check the tie, shoulder, roll and wrap at the
 extremes and through reversal. Compare the recorded guide spans with
 the visible tips. Contact samples do not certify every rendered strand.
+
+## Hair aging comparisons
+
+Use the [common captures](#compare-two-revisions) and
+[wide silhouettes](#headwear-comparisons). Copy the
+[pigment driver](../tools/review/pigment.gd) into both checkouts and
+run the first command on each side. Run the remaining commands on
+the candidate only.
+
+```sh
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/pigment.gd -- "$out" 0 1
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/pigment.gd -- "$after" 0 1 --hold
+python3 tools/review/lifetimes.py "$before" "$after" "$bundle" --pigment --title "Hair aging"
+```
+
+Check the front, side and crown at each age. Each triplet shows the
+previous pair, both hair clocks held at 25, then natural progression.
+All use the same crew cut and full beard. The separate rear study follows
+a clean-shaven wearer with a 65 cm braid allowance annually from 25 to
+85. Use the six example rows and the raw fractions in `grooming.csv` to
+compare early and late changes. The fractions describe regional progress
+before the pigment pattern and coverage mask.

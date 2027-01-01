@@ -194,10 +194,14 @@ static func _unit(seed_node: Seedpath.Seed, key: String) -> float:
 	return seed_node.child(key).random().uint32() / 4294967296.0
 
 
-func _complexion(seed_node: Seedpath.Seed, traits: Dictionary) -> ShaderMaterial:
+static func skin_color(traits: Dictionary) -> Color:
 	var t: float = traits.skin_tone * (PALETTE.size() - 1)
 	var i := mini(int(t), PALETTE.size() - 2)
-	var pigment := Color(PALETTE[i]).lerp(Color(PALETTE[i + 1]), t - i)
+	return Color(PALETTE[i]).lerp(Color(PALETTE[i + 1]), t - i)
+
+
+func _complexion(seed_node: Seedpath.Seed, traits: Dictionary) -> ShaderMaterial:
+	var pigment := skin_color(traits)
 	var skin := ShaderMaterial.new()
 	skin.shader = SkinShader
 	skin.set_shader_parameter("pigment", pigment)

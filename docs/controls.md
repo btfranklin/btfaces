@@ -171,6 +171,7 @@ identity's default. Read the resolved strings with `get_traits`.
 | Property | Choices |
 | --- | --- |
 | `hair_style` | Choose a cut from the [hair studio](#hair-studio) |
+| `gray_pattern` | Choose a [gray distribution](#hair-aging) |
 | `beard_style` | `clean`, `stubble`, `mustache`, `goatee`, `sideburns`, `full` |
 
 - `hair_color` ranges from dark to light. Brows use a darker range of
@@ -299,3 +300,31 @@ Copying the example takes one sample at the preview time. See the
 [hair motion input](../spec/API.md#hair-motion) for your own clock.
 For a moving coat, a pack or a case use the
 [BTBodies wind controls](https://github.com/btfranklin/btbodies/blob/main/docs/workshop.md#wind).
+
+## Hair aging
+
+In the hair studio, try the crew cut with a full beard. Select
+**Hold color** at 35 and drag Age up to 75. The hairline, density and
+face still age. **Hold density** pins the scalp loss and brow density
+clock instead. Use **Link ages** to follow the face again. A separate
+slider lets you enter each sampling age from 6 to 85.
+
+Use **Compare with natural aging** to keep the same cut, beard style
+and face on both sides. The natural side clears the hair clocks, pattern,
+gray fractions, loss, thinning and brow density edits. The ordinary
+**Compare** button still compares cuts. **Seed hair** restores the seeded
+scalp and hair aging settings. Reset an individual field with its readout.
+
+| Control | What changes |
+| --- | --- |
+| Graying | Choose temples, scattered, streak or patches. The location follows this person between cuts. |
+| Gray | Set a common gray fraction for scalp, beard, mustache and brows. |
+| Scalp, beard, mustache and brow gray | Override a region independently from 0 to 1. A regional value wins over Gray. |
+| Thinning | Set all three loss fractions. At 1 the scalp is bare. |
+| Temples, crown loss and diffuse loss | Override one fraction from 0 to 1. The temples retreat, the crown opens around the whorl and diffuse loss reduces density across the head. |
+
+The age clocks control natural progression. Explicit fractions stay in
+force until reset. Holding a clock leaves childhood beard growth tied to
+the actual age. No usable hair leaves the cut selected so it can return
+on rewind. Check the status below the style menus for the effective ages
+and any fit limitation.

@@ -22,7 +22,9 @@ const Scalp := preload("internal/scalp.gd")
 const Beard := preload("internal/beard.gd")
 const Portrait := preload("portrait.gd")
 const PortraitCache := preload("portrait_cache.gd")
+const HairAge := preload("internal/hair_age.gd")
 const STYLES := {
+	"gray_pattern": HairAge.PATTERNS,
 	"hair_style": Hairstyles.NAMES,
 	"beard_style": ["clean", "stubble", "mustache", "goatee", "sideburns", "full"],
 }
@@ -32,6 +34,15 @@ const VOLUME_REGIONS := ["temple_volume", "under_eye_volume", "cheek_pad_volume"
 const CREASE_REGIONS := ["forehead_lines", "brow_furrows", "crow_feet", "under_eye_lines",
 		"smile_folds", "corner_folds", "lip_lines"]
 const TRAITS := {
+	"pigment_age": [6., 85.],
+	"density_age": [6., 85.],
+	"scalp_gray": [0., 1.],
+	"beard_gray": [0., 1.],
+	"mustache_gray": [0., 1.],
+	"brow_gray": [0., 1.],
+	"temple_loss": [0., 1.],
+	"crown_loss": [0., 1.],
+	"diffuse_loss": [0., 1.],
 	"hair_length": [0.0, 1.3],
 	"hair_density": [0.0, 1.0],
 	"shaft_width": [25.0, 135.0],
@@ -159,6 +170,16 @@ class Controls extends RefCounted:
 	var hair_style: Variant = null
 	var beard_style: Variant = null
 	var hair_color: Variant = null
+	var gray_pattern: Variant = null
+	var pigment_age: Variant = null
+	var density_age: Variant = null
+	var scalp_gray: Variant = null
+	var beard_gray: Variant = null
+	var mustache_gray: Variant = null
+	var brow_gray: Variant = null
+	var temple_loss: Variant = null
+	var crown_loss: Variant = null
+	var diffuse_loss: Variant = null
 	var gray_amount: Variant = null
 	var thinning: Variant = null
 	var hairline: Variant = null
@@ -308,10 +329,7 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 			traits.beard_density *= maturity
 		if controls.beard_style == null and maturity == 0.0:
 			traits.beard_style = "clean"
-	if not traits.has("gray_amount"):
-		var onset := 22.0 + 37.0 * _unit(hair, "onset")
-		var span := 26.0 + 35.0 * _unit(hair, "span")
-		traits.gray_amount = smoothstep(onset, onset + span, traits.age_years)
+	HairAge.resolve(hair, traits, controls)
 	return traits
 
 

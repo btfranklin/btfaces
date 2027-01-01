@@ -1,4 +1,5 @@
 extends RefCounted
+const HairAge := preload("hair_age.gd")
 ## Tapered strips in millimeters. The root mesh follows the same source
 ## triangles as Skin. Reuse the reference index across all generated heads.
 
@@ -160,7 +161,8 @@ func _brows(batch: Strips, points: PackedVector3Array, seed_node: Seedpath.Seed,
 				path.append(pos + arc * float(t) * (1.5 - t) * (.8 + r[5] / 255.0))
 			if path.size() != 3:
 				continue
-			var color := Color("746559") if r[6] / 256.0 < gray else pigment
+			var silver := HairAge.silver(gray, r[6] / 256.)
+			var color := pigment.lerp(Color("928981"),silver * (.66+.34*r[5]/255.))
 			color = color.lerp(Color("ccb299"), .14 * r[7] / 255.0)
 			batch.strand(path[0], path[1], path[2], arc, width * (.75 + .5 * r[8] / 255.0), color,
 					Vector3(sign_x * (inner + u * span), y + rise * (1 - pow(maxf(0, 1.0 - u / peak), 2)) + v * thickness, -10))
@@ -210,7 +212,7 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 		audit: Dictionary = {}, level: int = 0) -> Dictionary:
 	var face := person.child("face")
 	var color: float = traits.hair_color
-	var gray := smoothstep(40, 92, traits.age_years) * .54
+	var gray: float = traits.brow_gray
 	var pigment := Color("1d1310").lerp(Color("60381e"), color * color)
 	var brows := Strips.new()
 	var lashes := Strips.new()

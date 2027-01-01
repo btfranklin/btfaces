@@ -307,3 +307,26 @@ intermediate points with each chord. Fitted contact uses the finer
 solve. The shader interpolates the offsets before applying the head
 turn and the final clothing clearance. Contact samples describe
 representative paths. Individual fibers can still brush a seam.
+
+## Hair aging
+
+[HairAge](../addons/btfaces/internal/hair_age.gd) keeps the shared onset
+of 22–59 years and span of 26–61. Named children of `face/hair/silver`
+give each region its own retention. The beard, mustache and brow clocks
+also vary onset and span. A pattern biases the local gray fraction
+between fixed endpoints. The scalp maps it in millimetres on the
+undeformed source. The same reference point keeps its streak or patch
+when the cut, shape or camera changes. Strands transition through a
+smooth interval around a persistent threshold. Brow gray and density
+have separate schedules. Lash color stays tied to the base pigment.
+
+Children of `face/hair/loss` set independent starts, spans and severity
+for temples, crown and diffuse loss. One draw favors little loss.
+The automatic style uses the original susceptibility before age sampling.
+The common edge field controls the foundation at all four distances.
+Tapering reduces diameter, length and the surviving fraction of the
+same candidate pool. Gathered locks, braids and bindings share the
+available volume factor. Fitting and motion use the new bundle size.
+Geometry and wardrobe changes never write back to the requested cut.
+The [clock and replay test](../tests/hair_age.gd) covers both sampling
+directions, a cap at each age, removal, motion and all four levels.

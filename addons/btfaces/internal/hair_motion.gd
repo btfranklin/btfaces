@@ -27,7 +27,7 @@ static func binding(lock: Dictionary, style: String, fitted: bool) -> Vector2:
 	return Vector2.ZERO
 
 
-func _init(locks: Array, style: String, fitted: bool, texture: float):
+func _init(locks: Array, style: String, fitted: bool, texture: float, mass: float):
 	offsets.resize(SIZE)
 	curl = texture
 	for lock in locks:
@@ -40,7 +40,7 @@ func _init(locks: Array, style: String, fitted: bool, texture: float):
 			line.resize(STEPS+1)
 			var kind := "braid" if lock.kind == "plait" else ("tail" if index >= 4 else "loose")
 			guides[index] = {"rest":line, "kind":kind, "count":0, "index":index,
-					"radius":.017 if kind == "braid" else (.026 if kind == "tail" else .021)}
+					"radius":lerpf(.46,1.,mass)*(.017 if kind == "braid" else (.026 if kind == "tail" else .021))}
 		var group: Dictionary = guides[index]
 		group.count += 1
 		var path: PackedVector3Array = lock.path

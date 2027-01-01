@@ -87,7 +87,7 @@ static func arrange(result: Dictionary, fit: Dictionary, groom, shell: Dictionar
 	var lower: bool = restyle and "lower_tie" in shell.adjustments
 	var nape: bool = "nape" in shell.edges
 	var bun: float = .032 + groom.traits.hair_rise * .021
-	var volume: float = hair.minimum_thickness + .008 * groom.traits.fullness + .003 * groom.traits.curl
+	var volume: float = hair.minimum_thickness + groom.mass * (.008 * groom.traits.fullness + .003 * groom.traits.curl)
 	var space: float = shell.minimum - shell.clearance
 	var ties := PackedVector3Array()
 	result.floor_y = floor_y
@@ -113,7 +113,7 @@ static func arrange(result: Dictionary, fit: Dictionary, groom, shell: Dictionar
 	elif trailing:
 		if shell.exits and anchors.size() == 1 and not pinned:
 			var hole: Dictionary = shell.exits[0]
-			var width: float = (.013 + groom.traits.fullness * .006) * (1.08 if hair.family == "braided" else 1.)
+			var width: float = groom.mass * (.013 + groom.traits.fullness * .006) * (1.08 if hair.family == "braided" else 1.)
 			if hole.radius >= width + shell.clearance:
 				through = true
 				var port: Vector3 = shell.frame * hole.position

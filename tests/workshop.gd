@@ -192,6 +192,18 @@ func _check_grooming(workshop: Control) -> void:
 	var pair = workshop.get_child(-1)
 	assert(pair.stages.size() == 2 and pair.stages[0].camera.size == pair.stages[1].camera.size)
 	pair.free()
+	workshop._hold("pigment_age")
+	workshop._hold("density_age")
+	var fixed: float = workshop.edits.pigment_age
+	workshop.hair_age.value = 85.
+	workshop._render()
+	assert(workshop.edits.density_age == fixed and workshop.edits.pigment_age == fixed)
+	workshop._compare_hair(true)
+	pair = workshop.get_child(-1)
+	assert(pair.stages.size() == 2 and "Natural" in pair.title)
+	pair.free()
+	workshop._hold("")
+	assert(workshop.edits.pigment_age == null and workshop.edits.density_age == null)
 	workshop._seed_hair()
 	assert(workshop.edits.hair_length == null and workshop.edits.hair_style == null)
 	workshop._select(2857927792, "demo")

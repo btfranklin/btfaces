@@ -327,7 +327,8 @@ The scalp combines a fitted foundation with tapered locks guided by the
 part, crown and skull surface. A filtered shader shades the fibers.
 Facial hair uses a close layer of stubble under longer strands. Both
 builders share a [pigment palette](../addons/btfaces/internal/hair_color.gd)
-and use fixed thresholds to turn individual hairs gray over time.
+and use [regional hair clocks](../spec/BEHAVIOR.md#hair-aging) with
+fixed follicle thresholds to turn individual hairs gray over time.
 The shared region tables initialize on demand.
 
 ## Portrait motion

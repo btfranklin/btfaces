@@ -83,11 +83,8 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 	var beard := person.child("face", "beard")
 	var length: float = 0 if style == "stubble" else traits.beard_length
 	var shadow := .64 if style == "stubble" else .36
-	var tint := Hair.sample(traits, .36, 1.0).lerp(Color("79706a"), traits.gray_amount).darkened(shadow)
 	if level and length > 0:
-		# Blend the unresolved fiber color into the close coat.
-		tint = Hair.sample(traits, .5, .5).lerp(Color("a59d95"), traits.gray_amount)
-		tint = tint.darkened(.20 if level == 1 else .12)
+		shadow = .20 if level == 1 else .12
 	if level and not coats.has(level):
 		coats[level] = get_script().new(model, layouts, level)
 	var coat = coats[level] if level else self
@@ -107,6 +104,7 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 			position += (coat.normals[i] * 3.6 + Vector3.DOWN * drop) * volume * .001
 		shell.append(position)
 		coords.append(Vector2(atan2(p.x, 53 - p.z) * 73, p.y - .45 * p.z))
+		var tint := Hair.sample(traits,.44,Hair.Age.beard(traits,p)).darkened(shadow)
 		colors.append(Color(tint, minf(1., amount * density + .6 * volume)))
 	var indices := PackedInt32Array()
 	for i in range(0, coat.triangles.size(), 3):
@@ -151,8 +149,9 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 				root = layouts.at_level(level)[0].project(p, n, points, model.rest)
 				if root == Vector3.ZERO:
 					continue
-			var pigment := Hair.sample(traits, r[4] / 255.0, r[5] / 256.0).darkened(.12 + r[10] / 1300.0)
-			var curl := r[6] / 255.0 - .5
+			var silver := Hair.Age.beard(traits,p)
+			var pigment := Hair.sample(traits, r[4] / 255.0, silver, r[5] / 256.0).darkened(.12 + r[10] / 1300.0)
+			var curl := (r[6] / 255.0 - .5) * (1. + .13*silver)
 			var size := (length * .88 + .12) * (.61 + r[7] / 390.0)
 			var wave := sin(p.x * .37 + p.z * .28 + p.y * .11) * .06
 			var mid: Vector3

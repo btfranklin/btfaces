@@ -2,6 +2,7 @@ extends RefCounted
 ## One set of scalp bindings, comb paths and section lengths for every view.
 ## All coordinates here are in meters. The existing fiber batch uses millimeters.
 const Rules := preload("hairstyles.gd")
+const Age := preload("hair_age.gd")
 const Pigment := preload("hair_color.gd")
 const CENTER := Vector3(0., .019, .074)
 const UP := Vector3.UP
@@ -11,6 +12,7 @@ const SIDE := Vector3.RIGHT
 var style: String
 var family: String
 var covered: bool
+var mass: float
 var locks: Array[Dictionary] = []
 var approach := .0
 var ties := PackedVector3Array()
@@ -29,7 +31,8 @@ func _init(points: PackedVector3Array, hair: Seedpath.Seed, values: Dictionary, 
 		skin, rest: PackedVector3Array) -> void:
 	style = values.hair_style
 	family = Rules.family(style)
-	covered = style != "bare" and values.thinning < 1. and values.hair_density > 0.
+	covered = style != "bare" and Age.viable(values)
+	mass = Age.volume(values) if covered else 0.
 	traits = values
 	fit = anatomy
 	seeds = hair.child("guides")
@@ -59,6 +62,8 @@ func _init(points: PackedVector3Array, hair: Seedpath.Seed, values: Dictionary, 
 
 func profile() -> Dictionary:
 	var info := Rules.treatment(style)
+	info.worn_style = style if covered else "bare"
+	info.limitation = "No usable scalp hair. Showing bare." if not covered and style != "bare" else ""
 	var regions := {}
 	var volume := 0.
 	var lengths := PackedFloat32Array()
@@ -69,6 +74,7 @@ func profile() -> Dictionary:
 	var shell := .0
 	if covered:
 		shell = .003 if style in ["buzz", "crop"] else .006 + .012 * traits.fullness
+		shell *= mass
 		volume = fit.band.circumference * fit.crown.height * shell
 		for i in 8:
 			var a := TAU * i / 8.
@@ -142,9 +148,20 @@ func _add(key: String, region: String, root: Dictionary, path: PackedVector3Arra
 	if kind in ["hair", "plait"]:
 		path = _trim(path, traits.hair_length - approach)
 	var bytes := seeds.child(key, "pigment").bytes
-	var tint := Pigment.sample(traits, bytes[1] / 256., bytes[2] / 256.)
-	var base := Pigment.sample(traits, .34, 1.).lerp(Color("a39a91"), traits.gray_amount)
-	tint = tint.lerp(base, .83).darkened(.025 + .13 * bytes[0] / 255.)
+	var tint := Color.WHITE
+	if root:
+		var ids: Vector3i = root.indices
+		var w: Vector3 = root.weights
+		var p := (_reference[ids.x]*w.x + _reference[ids.y]*w.y + _reference[ids.z]*w.z) * 1000.
+		var gray := Age.scalp(traits,p)
+		var local := 1.
+		if key.begins_with("fall/") or key.begins_with("lift/") or key.count("/") == 1:
+			var crown := 1.-smoothstep(9.,60.,Vector2(p.x,p.z-94.).length())
+			var temple := smoothstep(23.,57.,absf(p.x))*(1.-smoothstep(10.,55.,p.z))
+			local -= .65*maxf(crown*traits.crown_loss,temple*traits.temple_loss)
+		radius *= mass*local
+		tint = Pigment.sample(traits,bytes[1]/256.,gray,bytes[2]/256.)
+		tint = tint.lerp(Pigment.sample(traits,.34,gray),.72).darkened(.025 + .13 * bytes[0]/255.)
 	if kind == "tie":
 		tint = Color("3b2420")
 	if kind == "pin":
@@ -287,7 +304,7 @@ func _gather() -> void:
 			_add(key, _region(angle), root, path, .009, "hair", .56)
 		approach = route
 		var radius : float = (.012 if twin else .018) * (.78 + .4 * traits.fullness)
-		_band(id, tie, direction, radius * .87)
+		_band(id, tie, direction, radius * .87 * mass)
 		if family == "pinned":
 			_pin(id, bundle_root, tie, direction)
 		elif family == "braided":
@@ -309,7 +326,7 @@ func _tail(key: String, root: Dictionary, tie: Vector3, direction: Vector3, radi
 		var reach := minf(traits.hair_length - approach - .03, .17 + .50 * traits.hair_drop)
 		reach *= .73 + .27 * b[0] / 255.
 		var angle := TAU * j / 22.
-		var spread := Vector3(cos(angle), 0., sin(angle)) * radius * (1. + b[2] / 210.)
+		var spread := Vector3(cos(angle), 0., sin(angle)) * radius * mass * (1. + b[2] / 210.)
 		var top := Vector3(direction.x * .028, maxf(0., direction.y) * .066,
 				.041 + .006 * absf(direction.x)) * minf(1., reach / .19)
 		var path := PackedVector3Array([tie + spread * .15])
@@ -346,7 +363,7 @@ func _braid(key: String, root: Dictionary, line: PackedVector3Array, radius: flo
 		for i in line.size():
 			var t := float(i) / (line.size()-1)
 			var angle := TAU * (turns * t + part_id / 3.)
-			var scale := radius * (1. - .63 * t if loose else 1.)
+			var scale := radius * mass * (1. - .63 * t if loose else 1.)
 			var axis := (line[mini(i+1, line.size()-1)] - line[maxi(0,i-1)]).normalized()
 			var x := SIDE.slide(axis).normalized() if loose or style == "cornrows" else UP.slide(axis).normalized()
 			var y := axis.cross(x)
@@ -358,7 +375,7 @@ func _braid(key: String, root: Dictionary, line: PackedVector3Array, radius: flo
 		_add(key + "/braid/%d" % part_id, "nape" if loose else "crown", root,
 				path, radius * .84, "plait", .63 if loose else 0.)
 	if loose:
-		_band(key + "/end", line[-2], Vector3.DOWN, .67 * radius)
+		_band(key + "/end", line[-2], Vector3.DOWN, .67 * radius * mass)
 
 
 func _rows() -> void:
@@ -420,7 +437,7 @@ func _sculpt() -> void:
 		var path := PackedVector3Array([root.point])
 		var x := n.cross(BACK).normalized()
 		var y := n.cross(x)
-		var loft := n * Vector3(span, rise, span)
+		var loft := n * Vector3(span, rise, span) * lerpf(.52,1.,mass)
 		var flow := Vector3.ZERO
 		match style:
 			"afro":

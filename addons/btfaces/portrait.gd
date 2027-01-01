@@ -204,7 +204,7 @@ func _apply_air():
 	if not _flow:
 		var groom = _levels[_level].groom
 		_flow = Flow.new(_worn.locks if _worn else groom.locks, groom.style,
-				_worn.has("floor_y"), groom.traits.curl)
+				_worn.has("floor_y"), groom.traits.curl, groom.mass)
 	shader.set_shader_parameter("loose", not _flow.guides.is_empty())
 	if _flow.guides:
 		_flow.sample(_air, _turn, _worn.has("floor_y"), _level == 3, _back, _depth)

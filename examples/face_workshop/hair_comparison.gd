@@ -21,8 +21,8 @@ static func frame(stage: Studio, box: AABB) -> void:
 	stage.refresh()
 
 
-func show_pair(person: Seedpath.Seed, edits: BTFaces.Controls, light: float) -> void:
-	title = "Generated hair and your edits"
+func show_pair(person: Seedpath.Seed, edits: BTFaces.Controls, light: float, natural := false) -> void:
+	title = "Natural aging and your edits" if natural else "Generated hair and your edits"
 	get_ok_button().text = "Close"
 	visibility_changed.connect(func():
 		if not visible:
@@ -30,8 +30,12 @@ func show_pair(person: Seedpath.Seed, edits: BTFaces.Controls, light: float) -> 
 	)
 	var faces := BTFaces.new()
 	var controls := BTFaces.Controls.new()
+	var reset := BTFaces.Hairstyles.OPTIONS + ["hair_style","thinning","curl","hairline"]
+	if natural:
+		reset = BTFaces.HairAge.FIELDS + ["gray_amount","thinning","brow_density"]
+		controls.hair_style = faces.get_traits(person,edits).hair_style
 	for key in BTFaces.CONTROLS + BTFaces.TRAITS.keys() + BTFaces.STYLES.keys():
-		if key not in BTFaces.Hairstyles.OPTIONS + ["hair_style", "thinning", "curl", "hairline"]:
+		if key not in reset and (not natural or key != "hair_style"):
 			controls.set(key, edits.get(key))
 	var pair := HBoxContainer.new()
 	add_child(pair)
@@ -41,7 +45,7 @@ func show_pair(person: Seedpath.Seed, edits: BTFaces.Controls, light: float) -> 
 		pair.add_child(column)
 		var label := Label.new()
 		var traits := faces.get_traits(person, settings)
-		label.text = "%s   ·   %s   ·   age %.2f" % ["Seed" if settings == controls else "Edit",
+		label.text = "%s   ·   %s   ·   age %.2f" % [("Natural" if natural else "Seed") if settings == controls else "Edit",
 				traits.hair_style.capitalize(), traits.age_years]
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(label)
