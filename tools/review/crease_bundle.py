@@ -77,7 +77,8 @@ def include(sources, out, manifest):
         dest.mkdir()
         for name in names + (list(PATTERNS) if j else []):
             path = roots[j] / (name + ".png")
-            dims = CORE.get(name.split("-")[-1], (600, 600))
+            view = name.partition("-")[2]
+            dims = CORE[view.removeprefix("smile-")] if view in SMALL else (600, 600)
             with Image.open(path) as image:
                 if image.size != dims or image.getcolors(8):
                     raise ValueError(f"Check {path}")
