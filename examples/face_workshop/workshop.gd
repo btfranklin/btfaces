@@ -30,6 +30,10 @@ const VOLUME := {
 	"lower_cheek_volume": "Lower cheek", "cheek_descent": "Descent", "jowl_volume": "Jowls",
 	"chin_volume": "Chin", "throat_volume": "Throat",
 }
+const CREASES := {
+	"forehead_lines": "Forehead", "brow_furrows": "Furrows", "crow_feet": "Crow’s feet",
+	"under_eye_lines": "Lower lids", "smile_folds": "Smile folds", "corner_folds": "Corners", "lip_lines": "Lip lines",
+}
 const GROOMING := {
 	"brow_density": "Brow density", "brow_arch": "Brow arch", "lash_length": "Lash length",
 	"hair_color": "Hair color", "gray_amount": "Gray", "thinning": "Thinning",
@@ -364,6 +368,10 @@ func _aging(list: VBoxContainer) -> void:
 	var hint := _label(list, "Negative values hollow, positive values fill. Descent moves fullness down. Zero keeps the base aging curve.", 14, MUTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_sliders(list, VOLUME)
+	_label(list, "CREASES", 13, TEAL)
+	var note := _label(list, "Use Shaded and try a smile or brow raise. Zero softens the region to its underlying form.", 14, MUTED)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sliders(list, CREASES)
 	for i in BTFaces.AGING_REGIONS.size():
 		var region: String = BTFaces.AGING_REGIONS[i]
 		_label(list, ["EYES", "MIDFACE", "LOWER FACE", "SKIN"][i], 13, age_plot.COLORS[i])

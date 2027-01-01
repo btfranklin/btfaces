@@ -197,6 +197,7 @@ func _complexion(seed_node: Seedpath.Seed, traits: Dictionary) -> ShaderMaterial
 	skin.set_shader_parameter("seniority", preload("aging.gd").progress(traits, traits.age_years))
 	for key in ["undertone", "freckling", "marks", "grain", "lines"]:
 		skin.set_shader_parameter(key, _unit(seed_node, key))
+	preload("creases.gd").bind(skin, seed_node, traits)
 	return skin
 
 

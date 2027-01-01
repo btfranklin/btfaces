@@ -171,7 +171,7 @@ def film(sources, output, title):
         raise RuntimeError("Video encoding failed")
 
 
-def index(title, volume=False):
+def index(title, volume=False, creases=False):
     studies = ""
     if volume:
         studies = """
@@ -179,6 +179,9 @@ def index(title, volume=False):
 <a href="contact.png">Expressions</a><a href="collar.mp4">Turn and lift</a>
 <a href="sections.png">Sections</a><a href="landmarks.csv">Landmarks</a>
 <a href="sections.csv">Section data</a><a href="stress.json">Triangle scan</a>"""
+    if creases:
+        from crease_bundle import links
+        studies += links()
     return """<!doctype html><html lang="en"><meta charset="utf-8">
 <title>Lifetime comparison</title><style>
 body{background:#0e151f;color:#e9eef4;font:17px system-ui;margin:1.5em}
@@ -197,18 +200,24 @@ const age=document.querySelector('#age'),view=document.querySelector('#view');
 for(const a of [25,40,55,70,85]) age.add(new Option('Age '+a,a));
 age.value=70;
 const angles=""" + ('["front","quarter","profile"]' if volume else '[]') + """;
+const poses=""" + ('["neutral","smile","squint","raise"]' if creases else '[]') + """;
 for(const v of ['large','directory','call','dark','bare',...angles])view.add(new Option(v,v));
+for(const pose of poses)view.add(new Option('Age 70 · '+pose,pose));
 function show(){
  const main=document.querySelector('main'),grid=document.querySelector('#grid');
  main.replaceChildren();
- const v=view.value, cast=!['dark','bare'].includes(v);
- grid.hidden=!cast;grid.href=v+'-'+age.value+'.png';
+ const v=view.value, close=poses.includes(v), cast=!['dark','bare'].includes(v);
+ age.disabled=close;
+ if(close)age.value=70;
+ const years=age.value;
+ grid.hidden=!cast;grid.href=close?'crease-'+v+'.png':v+'-'+years+'.png';
  for(const i of cast?Array.from({length:25},(_,k)=>k):[9,0,3,28,60]){
   const id=String(i).padStart(2,'0'), pair=document.createElement('div');
   for(const side of ['Before','After']){
    const group=angles.includes(v)?'clay':(cast?'cast':v);
-   const url=side.toLowerCase()+'/'+group+'/'+id+'-'+age.value+'-'+(cast?v:'large')+'.png';
-   pair.innerHTML+='<figure><figcaption>port/'+id+' · '+side+' · Age '+age.value+'</figcaption>'+
+   const file=close?'creases/'+id+'-'+v:group+'/'+id+'-'+years+'-'+(cast?v:'large');
+   const url=side.toLowerCase()+'/'+file+'.png';
+   pair.innerHTML+='<figure><figcaption>port/'+id+' · '+side+' · Age '+years+'</figcaption>'+
     '<a href="'+url+'"><img loading="lazy" alt="'+side+' portrait" src="'+url+'"></a></figure>';
   }
   main.append(pair);
@@ -224,6 +233,7 @@ def main():
         parser.add_argument(name, type=Path)
     parser.add_argument("--title", required=True)
     parser.add_argument("--volume", action="store_true", help="Include clay views, measurements and dressed motion")
+    parser.add_argument("--creases", action="store_true", help="Include raking light, motion and crease studies")
     args = parser.parse_args()
     sources = [args.before, args.after]
     manifest = {name: validate(src) for name, src in zip(SIDES, sources)}
@@ -245,8 +255,11 @@ def main():
     if args.volume:
         from volume_bundle import include
         include(sources, out, manifest)
+    if args.creases:
+        from crease_bundle import include as include_creases
+        include_creases(sources, out, manifest)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    (out / "index.html").write_text(index(args.title, args.volume))
+    (out / "index.html").write_text(index(args.title, args.volume, args.creases))
     shutil.copyfile(args.after / "findings.txt", out / "findings.txt")
     for age in AGES:
         for view in VIEWS:

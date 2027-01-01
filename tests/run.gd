@@ -60,6 +60,7 @@ func _initialize() -> void:
 	_test_traits(faces, first)
 	_test_aging(faces, root)
 	_test_volume(faces, root.child("port/09"))
+	_test_creases(faces, root)
 	_test_contours(faces, first)
 	_test_skin(faces, first)
 	_test_mesh(faces, first, heads[0])
@@ -527,6 +528,55 @@ func _test_motion(faces: BTFaces, people: Seedpath.Seed) -> void:
 	head.free()
 	check(object.get_ref() == null, "Held portrait after disposal")
 	other.free()
+
+
+func _test_creases(faces: BTFaces, people: Seedpath.Seed) -> void:
+	var edits := BTFaces.Controls.new()
+	for index in 6:
+		var person := people.child("port/%02d" % index)
+		var binding := ShaderMaterial.new()
+		binding.shader = preload("res://addons/btfaces/materials/skin.gdshader")
+		var path := PackedVector4Array()
+		var samples := {}
+		for years in [6., 17., 25., 46.5, 55., 70., 85., 46.5, 70.]:
+			edits.age_years = years
+			var traits := faces.get_traits(person, edits)
+			preload("res://addons/btfaces/internal/creases.gd").bind(binding, person.child("face", "skin"), traits)
+			var current: PackedVector4Array = binding.get_shader_parameter("crease_path")
+			var depth: PackedVector4Array = binding.get_shader_parameter("crease_depth")
+			if path.is_empty():
+				path = current
+			check(current == path and path.size() == 14, "Persistent paths through aging")
+			if samples.has(years):
+				check(depth == samples[years], "Crease replay")
+			else:
+				for i in depth.size():
+					if samples.size() > 0:
+						check(depth[i].z >= samples.values()[-1][i].z, "Cumulative crease depth")
+					if years == 85.:
+						check(depth[i].z > 0. and depth[i].w > 0., "Mature creases and expression gain")
+					if i % 2 == 0:
+						check(path[i] != path[i + 1], "Independent crease sides")
+			samples[years] = depth
+		if index > 0:
+			continue
+		var head := faces.generate_portrait(person, edits)
+		check(head.set_pose("smile") and head._skin.get_shader_parameter("crease_depth") == samples[70.],
+				"Independent expression and history")
+		head.reset_pose()
+		check(head._skin.get_shader_parameter("crease_path") == path, "Portrait path binding")
+		head.free()
+		var shape := faces.generate_vertices(person, edits)
+		edits.crow_feet = 0.
+		var skin := faces.generate_mesh(person, edits).surface_get_material(0)
+		var changed: PackedVector4Array = skin.get_shader_parameter("crease_depth")
+		for i in changed.size():
+			if i in [4, 5]:
+				check(changed[i].z == 0. and changed[i].w == 0., "Zero at both temples")
+			else:
+				check(changed[i] == samples[70.][i], "Local crease edit")
+		check(faces.generate_vertices(person, edits) == shape, "Crease edit preserves anatomy")
+		edits.crow_feet = null
 
 
 func _test_aging(faces: BTFaces, people: Seedpath.Seed) -> void:

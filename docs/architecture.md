@@ -266,6 +266,31 @@ shadows along the cheek folds, eye sockets and chin remain visible at
 detail levels 0–2. Pigment patches use the existing skin seeds at levels
 0 and 1. Only the closest view adds fine crease relief.
 
+### Expression lines
+
+The [crease binding](../addons/btfaces/internal/creases.gd) samples one
+shared shape per field from `face/skin/creases`, then blends in 38% from
+each named side. The two paths have related positions, curvature, reach
+and spacing. Each side also draws its own fork, phase, delay and depth.
+The [path functions](../addons/btfaces/internal/creases.gdshaderinc)
+evaluate tapered channels on the reference skin. Their coordinates
+interpolate with the moving triangle, so a line follows local anatomy
+through a turn, a blink or a change of cheek fullness.
+
+A small early contribution starts between ages 24 and 41 and reaches
+its plateau at 71. The deeper component follows the regional clock
+with a side-specific delay. Its endpoint stays fixed. Expression gain
+rises gradually from 9 to 32. The shader samples live pose channels
+only during motion and keeps the resting history on the material.
+
+Fine channels broaden and fade as the pixel footprint grows. The two
+mouth folds share their paths with their wider shadows. This keeps
+the fine and distant shading aligned. Lip pigment, eyelid moisture and
+anatomical masks protect the moving margins. Geometry-only calls skip
+binding. Each cached portrait animates its own material.
+
+### Nostril shading
+
 The skin shader estimates depth behind each nostril rim from the reference
 vertices. It dims the reflected light and suppresses highlights and
 backlighting inside the cavity at every age and detail level.

@@ -89,6 +89,14 @@ Eye UVs are local iris coordinates. There is
 no general-purpose skin unwrap. Surface arrays index their own vertices.
 Use `generate_vertices` for the original vertex order.
 
+## Crease controls
+
+`BTFaces.CREASE_REGIONS` lists the seven [regional strengths](../docs/controls.md#creases)
+on `Controls`. Read them through `get_traits`. Explicit numbers clamp to
+[0, 1]. Zero disables the corresponding lines at rest and during motion.
+Use null to restore the seeded value. The generated material binds its
+own paths. Use `Portrait.set_pose` for expression changes.
+
 ## Regional aging
 
 Call `BTFaces.Aging.progress(traits, years)` with a successful

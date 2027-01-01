@@ -103,6 +103,25 @@ it. Try a full upper cheek with little descent, then increase descent
 while keeping the pad full. The [comparison study](comparisons.md#facial-volume-study)
 includes three complete settings at the same age.
 
+## Creases
+
+Choose **Aging** and **Shaded**. Try age 70 at full detail. Zoom in and
+move the light to the side. Compare a neutral pose with a smile, then
+raise the brows. Set a control to 0 to release the lines in that region
+or 1 for the strongest response. Click its value to recover the generated
+strength. **Compare ages** uses the same path shapes on each side.
+
+| Regional timing | Fields | Expression that deepens the lines |
+| --- | --- | --- |
+| Skin | `forehead_lines`, `brow_furrows` | Raise or pinch the brows |
+| Eyes | `crow_feet`, `under_eye_lines` | Squint or lift the cheeks |
+| Midface | `smile_folds` | Lift the mouth corners |
+| Lower face | `corner_folds`, `lip_lines` | Lower the corners or press the lips |
+
+The slider affects both resting and expressive depth. Underlying anatomy,
+orbital shading and pigmentation remain. To inspect the mesh alone,
+switch to **Clay**. See the [rendered comparison procedure](comparisons.md#crease-study).
+
 ## Contours
 
 The workshop's **Contours** tab shows the seeded or edited value of each

@@ -113,6 +113,14 @@ it down the cheek. Zero keeps the underlying age changes. Set a field
 to null to recover the generated value. `BTFaces.VOLUME_REGIONS` lists
 all eight keys. Read their signed values with `get_traits`.
 
+Set `controls.forehead_lines`, `brow_furrows`, `crow_feet`,
+`under_eye_lines`, `smile_folds`, `corner_folds` or `lip_lines` from 0
+to 1. These are the seven fields in `BTFaces.CREASE_REGIONS`. Null restores
+the seeded setting. At age 70 try `controls.crow_feet = 1.0` and call
+`portrait.set_pose("smile")` at full detail. Resetting the pose restores
+resting depth. Fine channels affect the rendered skin. The neutral
+vertices, exported OBJ and hair remain independent of these settings.
+
 Shape the head with `skull_depth`, `forehead_slope`, `cheek_fullness`,
 `nasal_bridge`, `nose_shape`, `ear_projection`, `ear_lobe`, `jaw_angle`
 and `chin_shape`. Each runs from −1 to 1. Set `contour_strength` from

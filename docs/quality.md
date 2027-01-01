@@ -28,6 +28,13 @@ parameters and the portrait attachments. It must match before and after PCK expo
 errors, leaks, failed assertions, missing success markers and timeouts fail
 the check. Release archives exclude the workshop, tools and Seedpath.
 
+For [crease formation](comparisons.md#crease-study), inspect all 25
+faces in side light and check the pigment range under three lights.
+Compare the turn at full speed and frame by frame. Watch the corners
+of the eyes, lips and nostrils. Confirm the return to rest. The runtime
+tests also check rising depth, side variation, replay after age changes,
+regional isolation and the neutral mesh.
+
 The [detail checks](../tests/detail.gd) cover all four mesh budgets,
 vertex attributes, camera projection, hysteresis, pose continuity,
 edit snapshots, cancellation, eviction and independent materials.

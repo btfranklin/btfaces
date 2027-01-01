@@ -79,17 +79,7 @@ float spots(vec2 p, float seed, float density, float pixel) {
 	return step(hash3(cell), density) * (1.0 - smoothstep(r * 0.45, r + pixel, d));
 }
 
-// Broad hollows outlast the fine creases at portrait distances.
-// Follow the same nose-to-mouth boundary as the cheek displacement.
-float folds(vec2 q, float noise) {
-	float u = q.x - (19.5 - .38 * (q.y + 40.)) + noise;
-	float cheek_fold = bell(vec2(u / 2.8, (q.y + 53.) / 16.));
-	float chin_fold = bell(vec2((q.x - 25. + .15 * (q.y + 70.) + noise) / 3., (q.y + 78.) / 12.));
-	float orbit = bell(vec2((q.x - 29.) / 18., (q.y + 18. - .24 * (q.x - 28.) + noise) / 3.8));
-	float hood = bell(vec2((q.x - 33.) / 18., (q.y - 9. + .015 * (q.x - 31.) * (q.x - 31.) + noise) / 2.6));
-	return seniority.x * (.38 * orbit + .54 * hood)
-		+ seniority.y * .76 * cheek_fold + seniority.z * .49 * chin_fold;
-}
+#include "../internal/creases.gdshaderinc"
 
 void fragment() {
 	vec3 p = rest;
@@ -118,11 +108,22 @@ void fragment() {
 	float blood = 0.95*cheek + 0.7*nose + ear;
 	skin *= 1.0 + vec3(0.012,-0.095,-0.069) * blood;
 	skin *= 1.0 - vec3(0.17,0.24,0.22)*socket - vec3(0.1,0.15,0.07)*under - 0.21*brow*drawn_brow;
+	int side = p.x < 0. ? 0 : 1;
+	float jitter = 1.85*broad + .54*mottling;
 	float fold = 0.;
-	if (detail_level < 3 && any(greaterThan(seniority.xyz, vec3(0.)))) {
-		fold = folds(q, 1.7*broad + .55*mottling) * front * (.86 + .28*lines + .30*broad);
+	float crease = 0.;
+	if (detail_level < 3 && front > 0.) {
+		if (q.y < -25.) {
+			vec2 mouth = mouth_paths(q, side, jitter, mm) * (1. - lip);
+			fold = .74 * mouth.y;
+			crease = mouth.x;
+		}
+		float hood = bell(vec2((q.x - 33.) / 18., (q.y - 9. + .015 * (q.x - 31.) * (q.x - 31.) + jitter) / 2.6));
+		float orbit = bell(vec2((q.x - 29.) / 18., (q.y + 18. - .24 * (q.x - 28.) + jitter) / 3.8));
+		fold += seniority.x * (.38 * orbit + .54 * hood);
+		fold *= front * (.86 + .28*lines + .30*broad);
 		float hollow = bell((q-vec2(49,-52))/vec2(12,19)) * front;
-		skin *= 1. - .36*fold - seniority.x * (.11*socket + .06*under) - seniority.y * .14*hollow;
+		skin *= 1. - .28*fold - seniority.x * (.11*socket + .06*under) - seniority.y * .14*hollow;
 		lip *= 1. - seniority.z * (.18 + .58*smoothstep(.32, 1., abs(lip_y)));
 	}
 	vec3 vermilion = pigment * vec3(0.87,0.67,0.76) + vec3(0.024,0.006,0.012);
@@ -145,22 +146,16 @@ void fragment() {
 	}
 
 	float forehead = bell((q-vec2(0,38))/vec2(39,14));
-	float crease = 0.;
 	if (detail_level == 0) {
-		// Shallow irregular folds across the forehead and lateral to each orbit.
-		float temple = bell((q-vec2(49,-2))/vec2(10,8));
-		float wave = q.y + 0.002*q.x*q.x + 2.9*broad + 0.45*mottling;
-		wave += 0.85*sin(p.x*0.14 + lines*12.0) + 0.4*cos(p.x*0.27 + q.y*0.28);
-		crease = pow(0.5 + 0.5*cos(wave*(0.84+lines*0.24)+lines*15.0), 9.0) * forehead;
-		float radial = atan(q.y + 1.0, max(q.x-39.0, 0.1)) + 0.04*broad;
-		crease += pow(0.5 + 0.5*cos(radial*14.0 + lines*4.0), 6.0)*temple;
-		crease += pow(0.5 + 0.5*cos((q.y-0.02*pow(abs(q.x-31.0),2.0))*1.9+lines), 5.0)*under;
-		crease *= front * maturity * medium * (0.8+0.35*broad);
-		float furrow = bell(vec2((q.x-4.5-.17*(q.y-16.)+1.4*broad)/1.15, (q.y-18.)/8.));
-		crease *= 1. + seniority.w * (.58 + .76*broad + .25*lines - 1.15*under);
-		crease += seniority.w * medium * .46 * furrow * front;
+		if (front > 0. && mm < 2.5) {
+			if (q.y > 17.) crease += forehead_paths(p, jitter, mm);
+			if (q.y > -4. && q.x < 24.) crease += furrows(q, side, jitter * .6, mm);
+			if (abs(q.y) < 26.) crease += orbit_paths(q, side, jitter * .62, mm) * (1. - smoothstep(20., 26., abs(q.y)));
+			if (q.y < -44. && q.x < 26.) crease += .84 * lip_paths(q, side, jitter * .44, mm);
+		}
+		crease = min(1.48, crease) * front * (1. - wet) * (1. - lip) * medium * (1. + .56*broad + .27*mottling);
 		float pore = field(p*2.6 + 87.0*grain) * (1.0 - smoothstep(0.09,0.35,mm));
-		float relief = (pore*0.024 + mottling*0.039 - 0.15*crease - .42*fold) * (1.0-wet);
+		float relief = (pore*0.024 + mottling*0.039 - .175*crease - .33*fold) * (1.0-wet);
 		// Screen derivatives recover the tangent gradient of a surface-bound height.
 		vec3 a = dFdx(VERTEX)*1000.0, b = dFdy(VERTEX)*1000.0;
 		vec3 r1 = cross(b,NORMAL), r2 = cross(NORMAL,a);
@@ -170,7 +165,7 @@ void fragment() {
 	}
 	// Suppress direct highlights as well as ambient and transmitted light.
 	float cavity = smoothstep(.04, .88, nostril);
-	ALBEDO = mix(vec3(1.), vec3(.29,.20,.17), cavity) * skin * (1.0 - (0.13 + .06*seniority.w)*crease - 0.09*wet);
+	ALBEDO = mix(vec3(1.), vec3(.29,.20,.17), cavity) * skin * (1.0 - (.125 + .045*seniority.w)*crease - 0.09*wet);
 	ROUGHNESS = mix(clamp(0.65 - 0.16*nose - 0.08*forehead*front - 0.15*lip + 0.06*mottling,0.32,0.8), 0.21, wet);
 	SPECULAR = mix(0.34, 0.63, wet) * (1. - smoothstep(.0, .38, nostril));
 	BACKLIGHT = (1. - cavity) * skin * vec3(0.075,0.04,0.025) * (0.45 + blood);

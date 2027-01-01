@@ -161,6 +161,14 @@ alone. Explicit edits clamp to [−1, 1]. Apply each signed field with its
 regional progress and the [local limits](../docs/architecture.md#soft-tissue).
 Changing these weights leaves timing and the 35-year reference intact.
 
+Resolve the [crease strengths](../docs/controls.md#creases) with
+`0.31 + 0.69 * u` under `face/skin/creases/<field>/strength`. Clamp
+explicit edits to [0, 1]. Keep paired reference paths fixed for a person
+across age, expression and detail changes. Sample their resting depths
+from absolute years and the corresponding regional curves. Pose can
+deepen them temporarily. A zero strength mutes both contributions.
+Preserve vertex positions and OBJ geometry under every crease edit.
+
 An explicit age clamps to 6–85. Below 18 the [growth deformation](../docs/architecture.md#childhood-and-adolescence)
 acts on the resolved positions. The eyes stay rigid. Crown and eye
 midpoint remain in the reference frame. The coefficients, topology,

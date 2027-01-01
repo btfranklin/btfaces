@@ -349,3 +349,35 @@ checkouts and add-ons. Build the extended offline review in a new folder.
 ```sh
 python3 tools/review/lifetimes.py "$before" "$after" "$review" --title "Facial volume" --volume
 ```
+
+## Crease study
+
+Use the [lifetime comparison](#lifetime-comparison) up through outlier
+capture. Copy the same [crease driver](../tools/review/creases.gd)
+into the earlier checkout. Run both commands for each revision with
+`out` set to its absolute capture directory.
+
+```sh
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/creases.gd -- "$out"
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/creases.gd -- "$out" --motion
+```
+
+Run the [attached expressions](https://github.com/btfranklin/btbodies/blob/main/docs/development.md#attached-expressions)
+in both BTBodies checkouts. Use the same driver and each checkout's own
+BTFaces dependency. Finish from the BTFaces candidate.
+
+```sh
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/creases.gd -- "$after" --patterns
+python3 tools/review/lifetimes.py "$before" "$after" "$review" --title "Wrinkle formation" --creases
+```
+
+The 25 subjects use cropped hair and a clean shave at 70. A 68-degree
+side light reveals the channels in neutral, smile, squint and brow raise.
+The smaller smiles use native viewports and automatic detail. Compare
+the full range of base tones under front, side and low light at age 85.
+The four controlled settings at 78 use the same identity with all
+creases off or one group at full strength. The motion study turns the
+same head while raising the brows, squinting and smiling. Compare the
+return to neutral and follow the same paths from 25 through 85. The
+CSV measures the mean of the three per-channel RMS differences in
+8-bit levels. It includes pose and lighting effects on the shaded skin.

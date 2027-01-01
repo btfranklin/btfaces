@@ -26,7 +26,12 @@ const STYLES := {
 const AGING_REGIONS := ["eyes", "midface", "lower", "skin"]
 const VOLUME_REGIONS := ["temple_volume", "under_eye_volume", "cheek_pad_volume",
 		"lower_cheek_volume", "cheek_descent", "jowl_volume", "chin_volume", "throat_volume"]
+const CREASE_REGIONS := ["forehead_lines", "brow_furrows", "crow_feet", "under_eye_lines",
+		"smile_folds", "corner_folds", "lip_lines"]
 const TRAITS := {
+	"forehead_lines": [0., 1.], "brow_furrows": [0., 1.], "crow_feet": [0., 1.],
+	"under_eye_lines": [0., 1.], "smile_folds": [0., 1.], "corner_folds": [0., 1.],
+	"lip_lines": [0., 1.],
 	"temple_volume": [-1., 1.], "under_eye_volume": [-1., 1.],
 	"cheek_pad_volume": [-1., 1.], "lower_cheek_volume": [-1., 1.],
 	"cheek_descent": [-1., 1.], "jowl_volume": [-1., 1.],
@@ -95,6 +100,13 @@ class Controls extends RefCounted:
 	var lips: Variant = null
 	var lip_gap: Variant = null
 	var age_years: Variant = null
+	var forehead_lines: Variant = null
+	var brow_furrows: Variant = null
+	var crow_feet: Variant = null
+	var under_eye_lines: Variant = null
+	var smile_folds: Variant = null
+	var corner_folds: Variant = null
+	var lip_lines: Variant = null
 	var temple_volume: Variant = null
 	var under_eye_volume: Variant = null
 	var cheek_pad_volume: Variant = null
@@ -236,6 +248,9 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 		traits[region + "_onset"] = 41.0 + shift + offset + 12.0 * _unit(channel, "onset")
 		traits[region + "_duration"] = 25.0 + 24.0 * _unit(channel, "duration")
 		traits[region + "_strength"] = .65 + .35 * _unit(channel, "strength")
+	var creases := person.child("face", "skin", "creases")
+	for key in CREASE_REGIONS:
+		traits[key] = .31 + .69 * _unit(creases.child(key), "strength")
 	var volume := timing.child("volume")
 	var retention := 2. * _unit(volume, "retention") - 1.
 	for key in VOLUME_REGIONS:

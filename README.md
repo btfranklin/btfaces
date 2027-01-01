@@ -39,7 +39,7 @@ restore the generated feature. Click **Copy example** to take the current
 identity and edits into a game. For humans, **Export OBJ** saves geometry and license notices.
 
 Choose **Aging** to compare two ages, adjust [facial volume](docs/controls.md#facial-volume)
-and inspect the result in clay.
+in clay and switch to **Shaded** to inspect [creases](docs/controls.md#creases) during a smile.
 
 ![The workshop showing port/08 and its anatomical controls](docs/images/workshop.jpg)
 
