@@ -405,3 +405,17 @@ to 39 ms. A Medium cache hit took about 2.5 ms against 214 ms for a miss.
 These measurements vary with the machine. Prepare levels and draw them
 during loading to cover mesh creation and shader compilation before use.
 See the [cast example](../addons/btfaces/README.md#detail-and-loading).
+
+## Fitted hair
+
+[Headwear](../addons/btfaces/internal/headwear.gd) validates the prop
+stack against the neutral sections. [Hair routing](../addons/btfaces/internal/hair_route.gd)
+works on copies of exposed locks. The scalp builder clips the covered
+foundation before drawing those lengths. The rear panel retains hair
+inside the arch. Grouped styles preserve their part and plait IDs.
+
+The portrait owns the applied answer and its meshes by detail level.
+The shared entry keeps its original points, scalp builder and groom.
+Removal drops only the local meshes. A detail change reuses the decision
+and the renderer evaluates the current expression on the new surfaces.
+The pose loop follows live markers without rebuilding the outfit.

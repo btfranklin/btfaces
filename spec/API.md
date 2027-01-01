@@ -178,6 +178,49 @@ Omit the family for all feasible cuts. A portrait request with
 insufficient length returns null. Inspect `faces.last_error` immediately
 for the required minimum. See [hair studio controls](../docs/controls.md#hair-studio).
 
+## Headwear
+
+```gdscript
+var cap := portrait.headwear_block("cap", {"rear": 0.022, "stretch": 0.003})
+var result := portrait.fit_headwear([cap])
+if result.decision == "incompatible":
+    print(result.section, " · ", result.reason)
+else:
+    print(result.items[0].panel.size())
+```
+
+Call `inspect_headwear(items, restyle = false)` for a dry run.
+`fit_headwear` takes the same arguments and changes the hair only
+on success. Pass the whole stack from inside out, including when
+removing a layer. Pass `[]` to restore the original groom.
+`get_headwear()` copies the applied result or returns an empty dictionary.
+`get_hair_guides()` follows the exposed arrangement. The neutral profile
+in `get_head_fit()` remains available for drafting the next item.
+
+Use metres. `headwear_block(id, options)` starts from the measured band
+with a 12 mm gap. Set `gap`, `height`, `stand` (0 follows the skull,
+1 gives vertical walls), `thickness`, `material`, `stretch`, `brim`,
+`pocket` (usable depth above the crown), `rear` (zero closes the opening),
+`edges`, `coverage`, `over` and `adjustments`. An enclosed hood has no
+open edges. A high bun can stay pinned in a deep pocket. Only declare
+space, exits and fabric travel the finished mesh provides.
+
+| Description | Godot values |
+| --- | --- |
+| All items | String `id`, `slot`, `material` and `anchor`. Upright local Transform3D `offset`. Nonnegative `clearance`, `stretch` and `thickness`. Array `over` lists allowed immediate predecessors. |
+| Crown | `slot = "crown"` on HatAnchor. Five local `rings` of 32 Vector3 samples each. Keep their order and implicit closing edge. Include the band, `brim`, `pocket`, `coverage`, open `edges`, permitted `adjustments` and `exits` from the block. |
+| Rear exit | At most one arch with local `position`, `direction = Vector3.BACK` and usable `radius`. The panel leaves 6 mm additional trim space. |
+| Eyes or jaw | `slot = "eyes"` on EyewearAnchor or `"jaw"` on FaceCoverAnchor. Set `depth` along local −Z to the inner lens or cloth. The lower cover encloses the beard. |
+
+Read `decision` for `fits`, `adjusted` or `incompatible`. Inspect `item`,
+`section`, `adjustment` and `reason`. A successful result includes `items`
+with neutral `frame`, `minimum` room, `expansion` and limiting `location`.
+Crown `panel` contains nine local courses of 96 points each. The outer
+rings for the next garment are already in neutral head coordinates.
+The response also reports `sections`, `covered`, `exposed`, exposed `locks`,
+`ties` and `exits` in neutral head space. Mount the prop separately and
+remove it with its constraints. See [the studio](../docs/controls.md#trying-a-cap).
+
 ## Attaching a portrait to a body
 
 Read `portrait.skin_color` for the base sRGB pigment. Use it for exposed

@@ -164,6 +164,17 @@ func _check_grooming(workshop: Control) -> void:
 	assert(full.end.y < workshop.studio.camera.size * .5 and full.position.y > -workshop.studio.camera.size * .5)
 	workshop.cap.button_pressed = true
 	assert(workshop.studio.subject.has_node("HatAnchor/Example"))
+	workshop.prop.item_selected.emit(1)
+	var garment := workshop.studio.subject.get_node("HatAnchor/TestProp") as Node3D
+	assert("fit_headwear" in workshop.code.text)
+	workshop.prop.item_selected.emit(2)
+	assert("Incompatible" in workshop.fit_message.text)
+	assert(garment == workshop.studio.subject.get_node("HatAnchor/TestProp"))
+	workshop.restyle.button_pressed = true
+	workshop.prop.item_selected.emit(2)
+	assert(workshop.studio.subject.get_headwear().adjustment == "lower_tie")
+	workshop.prop.item_selected.emit(0)
+	assert(workshop.studio.subject.get_headwear().is_empty())
 	workshop.keep_person.button_pressed = true
 	workshop.keep_cut.button_pressed = false
 	var stable = workshop.person.hex

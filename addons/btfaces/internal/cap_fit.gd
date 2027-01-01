@@ -1,24 +1,27 @@
 extends RefCounted
-## Diagnostic cap envelope. Work on copies of the guide centerlines before tessellation.
-## Rings follow the actual skin with a fixed gap and an optional rear aperture.
-static func solve(fit: Dictionary, guides: Array, gap := .012, rear := .022) -> Dictionary:
+## Project the full comb paths for the guide overlay, including hidden
+## sections. Get the actual shell and tie decision from the prop solver.
+const Headwear := preload("headwear.gd")
+
+
+static func solve(fit: Dictionary, groom, gap := .012, rear := .022) -> Dictionary:
+	if not is_finite(rear) or rear < 0. or not is_finite(gap):
+		return {"error": "Specify a finite gap and rear radius.", "routed": false}
+	var request := Headwear.block(fit, "cap", {"gap":gap, "rear":rear})
+	var result := Headwear.solve(fit, groom, [request], true)
+	if result.decision == "incompatible":
+		return {"error": result.reason, "routed": false}
 	var hair: Dictionary = fit.hair
-	if not is_finite(gap) or gap < hair.minimum_thickness:
-		return {"error": "Crown needs %.1f mm for %s." % [1000. * hair.minimum_thickness, hair.style]}
-	if not is_finite(rear) or rear < 0.:
-		return {"error": "Rear opening needs a finite, nonnegative radius."}
 	var origin: Vector3 = fit.colliders.skull.center
 	var floor_y: float = fit.band.center.y
-	var exit: Vector3 = fit.band.path[16] + Vector3(0., rear * .5, gap)
+	var shell: Dictionary = result.items[0]
+	var exit: Vector3 = shell.frame * shell.exits[0].position if rear else fit.band.path[16]
 	var rings := []
-	for ring in fit.crown.rings:
-		var outer := PackedVector3Array()
-		for point in ring:
-			outer.append(point + (point - origin).normalized() * gap)
-		rings.append(outer)
+	for ring in shell.rings:
+		rings.append(shell.frame * ring)
 	var arranged := []
-	var rear_tie: bool = "rear" in hair.exits and hair.alternate == "lower_tie" and rear >= .019
-	for guide in guides:
+	var rear_tie: bool = rear > 0. and exit in result.exits
+	for guide in groom.locks:
 		var path: PackedVector3Array = guide.path.duplicate()
 		var tied: bool = guide.id.begins_with("gather/")
 		var trailing: bool = guide.approach > 0.

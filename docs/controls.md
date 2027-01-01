@@ -223,9 +223,23 @@ the edited portrait.
 
 Under **Head fit**, turn on glasses and earrings, marker axes or contact
 shapes. **Guides** traces representative paths. **Cap guides** draws
-the test envelope and proposed routing through its rear opening. This is
-a diagnostic overlay. The current BTBodies field hat can still intersect
-high-volume hair.
+the test envelope and proposed routing through its rear opening. Use the
+overlay on free hair. **Guides** follows the visible lengths while dressed.
+
+## Trying a cap
+
+In **Grooming**, set length to 0.95 m and choose **High tail**. Select
+**Open cap**. Turn the portrait to see the tie through the rear panel.
+Try **Closed cap** with **Allow restyle** off. The message explains
+the conflict and the original cap stays on. Enable **Allow restyle**
+and pick **Closed cap** again to lower the tie. Try **Narrow cap** for
+an 8 mm opening. **No prop** restores the free hair.
+
+The studio uses a simple shell to show the fit. Copy the example for
+the hair arrangement and attach your own mesh. To try a custom request,
+pass an array of [headwear descriptions](../spec/API.md#headwear) to
+`Prop.apply(head, items, restyle)` in the [prop example](../examples/face_workshop/prop.gd).
+The shell displays crown panels. BTBodies supplies finished garments.
 
 ## Pose
 

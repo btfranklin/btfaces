@@ -218,6 +218,23 @@ feasible options, restricted to sparse cuts above .75 innate thinning.
 Each reference guide has an independent ID under `face/hair/guides`.
 The cut and cap preview preserve the anatomy and intrinsic hair inputs.
 
+### Fitting a garment
+
+[Headwear](API.md#headwear) starts from the same unconstrained guide
+set every time. Each crown must clear the skull or the previous shell.
+Inspect points and edge midpoints. Stop after at most four fabric
+adjustments. A rigid shell has no stretch. A front cover reserves room
+for nose, beard and jaw travel. An occupied contact or unapproved stack
+fails before changing the visible portrait.
+
+The first crown routes hanging lengths below the band. A rear opening
+must admit the bundle with clearance. Lowering a high tie, sweeping
+excess volume back or tucking lengths inside a hood requires both
+garment support and caller permission. A concealed section contributes
+no free locks. Covered roots retain their source bindings for removal.
+A refusal keeps the previous fitted mesh, markers, controls and clock.
+Sharing a cached portrait never shares its applied outfit.
+
 ## Motion
 
 The portrait clock uses named children of `face/motion`. The keys

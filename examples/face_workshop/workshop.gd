@@ -51,6 +51,7 @@ const SECTIONS := {
 }
 var keys: Array[String] = []
 
+const Prop := preload("prop.gd")
 const Fittings := preload("fittings.gd")
 const HairPair := preload("hair_comparison.gd")
 var family := OptionButton.new()
@@ -60,6 +61,10 @@ var outline := CheckBox.new()
 var spin := CheckBox.new()
 var paths := CheckBox.new()
 var cap := CheckBox.new()
+var prop := OptionButton.new()
+var restyle := CheckBox.new()
+var fit_message := Label.new()
+var fitted := 0
 var hair_age := HSlider.new()
 var hair_status := Label.new()
 var props := CheckBox.new()
@@ -359,6 +364,18 @@ func _grooming(list: VBoxContainer) -> void:
 	hair_status.add_theme_font_size_override("font_size", 13)
 	hair_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	list.add_child(hair_status)
+	var choices := HBoxContainer.new()
+	list.add_child(choices)
+	for title in ["No prop", "Open cap", "Closed cap", "Narrow cap"]:
+		prop.add_item(title)
+	prop.item_selected.connect(_try_prop)
+	choices.add_child(prop)
+	restyle.text = "Allow restyle"
+	restyle.toggled.connect(func(_v): _try_prop(fitted))
+	choices.add_child(restyle)
+	fit_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	fit_message.add_theme_font_size_override("font_size", 13)
+	list.add_child(fit_message)
 	var switches := GridContainer.new()
 	switches.columns = 2
 	list.add_child(switches)
@@ -607,7 +624,35 @@ func _select(value: int, id: String) -> void:
 	_clear()
 
 
+func _try_prop(index: int) -> void:
+	if not studio.subject is BTFaces.Portrait:
+		return
+	if _fit_prop(studio.subject, index):
+		fitted = index
+	else:
+		if index == fitted:
+			restyle.set_pressed_no_signal(not restyle.button_pressed)
+	prop.select(fitted)
+	_example()
+	_show_fit()
+	_geometry_info()
+	studio.refresh()
+
+
+func _fit_prop(head: BTFaces.Portrait, index: int) -> bool:
+	var items := []
+	if index:
+		items.append(Prop.cap(head, [0., .022, 0., .008][index]))
+	var answer := Prop.apply(head, items, restyle.button_pressed)
+	fit_message.text = "%s · %s" % [answer.decision.capitalize(), answer.reason] if index else ""
+	return answer.decision != "incompatible"
+
+
 func _clear() -> void:
+	fitted = 0
+	prop.select(0)
+	fit_message.text = ""
+	restyle.set_pressed_no_signal(false)
 	edits = BTFaces.Controls.new()
 	_filter(0)
 	for toggle in [keep_person, keep_cut, spin, paths, cap, axes, props, colliders]:
@@ -665,6 +710,10 @@ func _render() -> void:
 		code.text = faces.last_error
 		return
 	build_ms = (Time.get_ticks_usec() - start) / 1000.0
+	if fitted and not _fit_prop(head, fitted):
+		status.text = "Fit conflict. Previous portrait retained."
+		head.free()
+		return
 	portrait_valid = true
 	for layer in layers:
 		head.set_layer(layer, layers[layer].button_pressed)
@@ -818,6 +867,11 @@ func _example() -> void:
 	for layer in layers:
 		if not layers[layer].button_pressed:
 			snippet += 'portrait.set_layer("%s", false)\n' % layer
+	if fitted:
+		var radius: float = [0., .022, 0., .008][fitted]
+		snippet += 'var cap := portrait.headwear_block("cap", {"rear": %s, "stretch": .003})\n' % str(radius)
+		snippet += "var fit := portrait.fit_headwear([cap], %s)\n" % str(restyle.button_pressed)
+		snippet += "# Mount your prop under HatAnchor using fit.items[0].panel.\n"
 	if uncovered.button_pressed:
 		snippet += "portrait.set_grooming(false)\n"
 	code.text = snippet + pose.example() + "add_child(portrait)"

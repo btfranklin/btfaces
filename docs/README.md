@@ -16,6 +16,7 @@ same seed reproduces.
 | Shape a human face | [Measurements, age and contours](controls.md) | [Human heads](../spec/BEHAVIOR.md#human-heads) |
 | Change hair, brows or lashes | [Grooming](controls.md#grooming) | [Portrait layers](../spec/API.md#portrait-layers) |
 | Cut, gather and pin hair | [Hair studio](controls.md#hair-studio) | [Guide construction](architecture.md#scalp-and-facial-hair) |
+| Fit a cap or supply a garment | [Headwear](../spec/API.md#headwear) | [Try a cap](controls.md#trying-a-cap) |
 | Fit a hat, glasses or earrings | [Head fittings](../spec/API.md#head-fittings) | [Attachment frames](../spec/BEHAVIOR.md#head-fittings) |
 | Animate a portrait | [Pose controls](controls.md#pose) | [Timing and overrides](../spec/BEHAVIOR.md#motion) |
 | Open a jaw or drive robot optics | [Head motion](../spec/API.md#head-motion) | [Skull and ten robot mechanisms](../spec/BEHAVIOR.md#articulated-heads) |
@@ -31,6 +32,7 @@ same seed reproduces.
 - [Compare generated faces](comparisons.md) covers native portrait sizes,
   [measurements](comparisons.md#reading-the-measurements), the [lifetime comparison](comparisons.md#lifetime-comparison),
   [hair studies](comparisons.md#hair-and-fittings) and [hair detail and cost](comparisons.md#hair-detail-and-cost).
+  See also [headwear comparisons](comparisons.md#headwear-comparisons).
 - [Render all ten robot layouts](comparisons.md#robot-heads) or
   [inspect the mechanisms and jaw in motion](comparisons.md#head-motion).
 - [Quality checks and release procedure](quality.md) covers development,

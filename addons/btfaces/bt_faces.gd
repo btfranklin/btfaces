@@ -15,6 +15,7 @@ const Asymmetry := preload("internal/asymmetry.gd")
 const Contours := preload("internal/contours.gd")
 const Aging := preload("internal/aging.gd")
 const Groom := preload("internal/groom.gd")
+const Headwear := preload("internal/headwear.gd")
 const Hairstyles := preload("internal/hairstyles.gd")
 const HeadFit := preload("internal/head_fit.gd")
 const Scalp := preload("internal/scalp.gd")
@@ -587,7 +588,7 @@ func _advance(job: Preparation, level: int, request: Dictionary, key: String) ->
 				if beard:
 					request.layers.beard = beard
 			job._entry = {"mesh": request.mesh, "layers": request.layers, "points": points, "fit": request.fit,
-					"groom": request.groom}
+					"groom": request.groom, "scalp": _scalp}
 			if request.cache:
 				request.cache._store(key, job._entry)
 	job._stage += 1

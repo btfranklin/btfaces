@@ -473,3 +473,27 @@ After recording both revisions and the findings, run the
 ```sh
 python3 tools/review/lifetimes.py "$before" "$after" "$review" --title "Hair at a distance" --distance
 ```
+
+## Headwear comparisons
+
+Start with the [common age captures](#compare-two-revisions). In both
+BTFaces checkouts add the full silhouette set with the same camera.
+
+```sh
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/outline.gd -- "$out" --wide
+```
+
+Use the [BTBodies headwear drivers](https://github.com/btfranklin/btbodies/blob/main/docs/development.md#headwear-review)
+to add the field hat to the earlier captures and the wardrobe, orbits
+and clearance sweep to the candidate. Run the following in BTFaces.
+
+```sh
+python3 tools/review/lifetimes.py "$before" "$after" "$bundle" --headwear --title "Headwear and hair"
+```
+
+The field hat is the nearest previous garment. Each sheet also includes
+the candidate with the feature off and after removal. The fixed cuts,
+35-year-old wearer, walk phase and camera match between sides. For
+rotations, watch the rear binding, exposed lengths, brim, pins, straps
+and jaw. Gold traces in section views describe the measured head and
+estimated hidden hair volume. Aqua traces mark the inside of the panel.

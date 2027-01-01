@@ -9,6 +9,10 @@ static func draw(batch, groom, level: int) -> void:
 	for i in groom.locks.size():
 		var lock: Dictionary = groom.locks[i]
 		var hardware: bool = lock.kind in ["pin", "tie"]
+		if level >= 2 and lock.id.begins_with("edge/"):
+			if i % (4 if level == 3 else 2) == 0:
+				_sweep(batch, lock, 3, 3, 1.24, false)
+			continue
 		if level >= 2 and not hardware:
 			continue
 		var lift: bool = lock.id.begins_with("lift/")

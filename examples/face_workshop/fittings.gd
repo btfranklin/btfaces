@@ -35,6 +35,7 @@ static func display(head: Node3D, props: bool, axes: bool, colliders: bool, guid
 			if guides or cap:
 				var locks: Array = head.call("get_hair_guides")
 				var overlay: Dictionary = head.call("inspect_cap") if cap else {}
+				cap = cap and not overlay.has("error") and head.call("get_headwear").is_empty()
 				if cap:
 					for ring in overlay.rings:
 						for i in ring.size():

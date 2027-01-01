@@ -265,7 +265,7 @@ func _shell(batch: Batch, points: PackedVector3Array, traits: Dictionary, style:
 			batch.indices.append(c)
 
 
-func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary, level: int, groom: Guides) -> ArrayMesh:
+func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary, level: int, groom: Guides, worn := {}) -> ArrayMesh:
 	if traits.hair_style == "bare" or traits.thinning >= 1:
 		return null
 	var seed_node := person.child("face", "hair", "scalp")
@@ -280,8 +280,7 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 			shells[level] = get_script().new(model, layouts, level)
 		shells[level]._shell(batch, points, traits, style, base, level)
 		if level >= 2:
-			Locks.draw(batch, groom, level)
-			return batch.mesh(level)
+			return _finish(batch, groom, level, worn)
 	var ground := base.darkened(.32)
 	var low_part := 1. - smoothstep(.35, .60, traits.hairline) if style.parted and style.foundation else 0.
 	for i in scalp.size():
@@ -305,6 +304,8 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 			batch.indices.append(a)
 			batch.indices.append(b)
 			batch.indices.append(c)
+		if worn and not worn.rear and minf(roots[a].y, minf(roots[b].y, roots[c].y)) > (worn.floor_y + .012) * 1000.:
+			continue
 		var extra := 2 if rest[a].z < 48 and distances[a] < 9 else 1
 		for k in counts[i] * extra:
 			if level and (i * 11 + k) % 3:
@@ -343,5 +344,56 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 			var color := Pigment.sample(traits, r[10] / 256.0, r[11] / 256.0).lerp(base, .85 if style.foundation else .62)
 			color = color.darkened(r[12] / 1900.0)
 			_lock(batch, root, normal, guide, height, style, r, color, level)
-	Locks.draw(batch, groom, level)
+	return _finish(batch, groom, level, worn)
+
+
+# Foundations and sideburns stay on the skin. Clip the covered portion
+# before adding exposed lengths, which can legitimately cross the band.
+func _finish(batch: Batch, groom: Guides, level: int, worn: Dictionary) -> ArrayMesh:
+	if worn:
+		var limit: float = worn.floor_y + .002
+		var heights := PackedFloat32Array()
+		heights.resize(batch.positions.size())
+		heights.fill(limit)
+		if worn.rear:
+			var port: Vector3 = worn.origin + worn.rear.position
+			for i in batch.positions.size():
+				var p := batch.positions[i]
+				if p.z > port.z - .076 and absf(p.x - port.x) < worn.rear.radius + .018:
+					heights[i] = port.y + worn.rear.radius + .012
+		var visible := PackedInt32Array()
+		for i in range(0, batch.indices.size(), 3):
+			var a := batch.indices[i]
+			var b := batch.indices[i+1]
+			var c := batch.indices[i+2]
+			if batch.positions[a].y < heights[a] or batch.positions[b].y < heights[b] or batch.positions[c].y < heights[c]:
+				visible.append(a)
+				visible.append(b)
+				visible.append(c)
+		batch.indices = visible
+		for i in batch.positions.size():
+			var point := batch.positions[i]
+			if point.y < limit - .015:
+				continue
+			var delta: Vector3 = (point - worn.origin).slide(Vector3.UP)
+			var u := fposmod(atan2(delta.x, -delta.z), TAU) * 32. / TAU
+			var index := floori(u)
+			var edge: Vector3 = worn.rim[index%32].lerp(worn.rim[(index+1)%32], u-index)
+			var radius := maxf(0., edge.length() - .002)
+			var amount := smoothstep(limit - .015, limit - .003, point.y)
+			point += (delta.limit_length(radius) - delta) * amount
+			if heights[i] > limit and point.y > limit:
+				var back: Vector3 = groom.fit.band.path[16]
+				for ring in groom.fit.crown.rings:
+					var next: Vector3 = ring[16]
+					if next.y >= point.y:
+						back = back.lerp(next, inverse_lerp(back.y, next.y, point.y))
+						break
+					back = next
+				point.z = minf(point.z, back.z + .006 - delta.x * delta.x * 5.)
+			point.y = minf(heights[i], point.y)
+			batch.positions[i] = point
+		Locks.draw(batch, worn, level)
+	else:
+		Locks.draw(batch, groom, level)
 	return batch.mesh(level)

@@ -60,6 +60,9 @@ var _build: Callable
 var _shared := false
 var _levels := {}
 var _fit: Dictionary
+var _worn := {}
+var _dressed := {}
+const Headwear := preload("internal/headwear.gd")
 var _markers := {}
 var _turn := Transform3D.IDENTITY
 
@@ -71,7 +74,48 @@ func get_head_fit() -> Dictionary:
 
 ## Neutral guide snapshots. A diagnostic cap can show compression and rear routing.
 func get_hair_guides() -> Array:
-	return _levels[_level].groom.locks.duplicate(true)
+	return _worn.locks.duplicate(true) if _worn else _levels[_level].groom.locks.duplicate(true)
+
+
+func headwear_block(id: String, options := {}) -> Dictionary:
+	return Headwear.block(_fit, id, options)
+
+
+func inspect_headwear(items: Array, restyle := false) -> Dictionary:
+	return Headwear.solve(_fit, _levels[_level].groom, items, restyle)
+
+
+func get_headwear() -> Dictionary:
+	return _worn.duplicate(true)
+
+
+## Commit the arrangement only after the entire stack fits. An empty array
+## restores the original cache entry, including its exact mesh objects.
+func fit_headwear(items: Array, restyle := false) -> Dictionary:
+	var result := inspect_headwear(items, restyle)
+	if result.decision == "incompatible":
+		return result
+	_worn = result.duplicate(true) if items else {}
+	_dressed.clear()
+	_show_level(_level, true)
+	return result
+
+
+func _garment_layers(entry: Dictionary) -> Dictionary:
+	if not _worn:
+		return entry.layers
+	if not _dressed.has(_level):
+		var layers: Dictionary = entry.layers.duplicate()
+		if _worn.conceal_beard:
+			layers.erase("beard")
+		if _worn.has("floor_y"):
+			var scalp: ArrayMesh = entry.scalp.build(entry.points, _person, entry.groom.traits, _level, entry.groom, _worn)
+			if scalp:
+				layers.scalp = scalp
+			else:
+				layers.erase("scalp")
+		_dressed[_level] = layers
+	return _dressed[_level]
 
 
 ## Geometry submitted by this portrait's visible scalp at the current level.
@@ -84,7 +128,7 @@ func hair_cost() -> Dictionary:
 
 
 func inspect_cap(gap := .012, rear := .022) -> Dictionary:
-	return preload("internal/cap_fit.gd").solve(_fit, _levels[_level].groom.locks, gap, rear)
+	return preload("internal/cap_fit.gd").solve(_fit, _levels[_level].groom, gap, rear)
 
 
 ## Current ellipsoid frames, in the same local space as the live attachment markers.
@@ -258,8 +302,8 @@ func _install(part: MeshInstance3D, shape: ArrayMesh) -> void:
 			part.set_surface_override_material(i, shape.surface_get_material(i).duplicate())
 
 
-func _show_level(level: int) -> void:
-	if level == _level:
+func _show_level(level: int, refresh := false) -> void:
+	if level == _level and not refresh:
 		return
 	if not _levels.has(level):
 		_levels[level] = _build.call(level)
@@ -271,20 +315,21 @@ func _show_level(level: int) -> void:
 	_install(self, entry.mesh)
 	_skin = get_surface_override_material(0) if _shared else mesh.surface_get_material(0)
 	_apply_collar()
+	var layers := _garment_layers(entry)
 	for key in _layers:
-		if not entry.layers.has(key):
+		if not layers.has(key):
 			_layers[key].visible = false
 			if _shared and _layers[key].mesh:
 				for i in _layers[key].get_surface_override_material_count():
 					_layers[key].set_surface_override_material(i, null)
 			_layers[key].mesh = null
-	for key in entry.layers:
+	for key in layers:
 		if not _layers.has(key):
 			var node := MeshInstance3D.new()
 			node.name = key
 			add_child(node)
 			_layers[key] = node
-		_install(_layers[key], entry.layers[key])
+		_install(_layers[key], layers[key])
 		set_layer(key, _enabled.get(key, true))
 	_apply_back()
 	_motion = null

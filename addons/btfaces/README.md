@@ -187,6 +187,24 @@ in meters. Use `head.fit_back(chest, depth)` for long hair. Supply the
 rigid chest frame at the neck base (+Z back) and clothed depth in head
 space. Call `head.clear_back()` on release.
 
+### Fit a head covering
+
+```gdscript
+var block := head.headwear_block("cap", {"rear": 0.022, "stretch": 0.003})
+var fitted := head.fit_headwear([block], false)
+if fitted.decision == "incompatible":
+    print(fitted.reason)
+```
+
+Call `inspect_headwear` with the same arguments for a preview. The first
+argument lists all layers from inside out. The second permits temporary
+restyling. The result gives the chosen ties, exposed guides and resolved
+items. Use the nine local rings in `fitted.items[0].panel` to construct
+a shell under HatAnchor. Each has 96 points beginning at the front.
+Close the last point to the first. The rear opening is already cut.
+The garment owner supplies the trim and the top. Remove the mesh and
+call `head.fit_headwear([])` to restore the original groom.
+
 ### Geometry
 
 Coordinates are meters, with +Y up and the nose toward -Z. Call `generate_mesh` to cache an ArrayMesh, or
