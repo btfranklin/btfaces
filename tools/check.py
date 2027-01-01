@@ -104,6 +104,7 @@ def main():
         print(godot(project, "--script", "res://tests/fittings.gd", marker="Head fittings passed"))
         print(godot(project, "--script", "res://tests/hair_age.gd", marker="Hair aging passed"))
         print(godot(project, "--script", "res://tests/history.gd", marker="Life history passed"))
+        print(godot(project, "--script", "res://tests/identity.gd", marker="Resolved identities passed"))
         godot(project, "--script", "res://tests/workshop.gd", marker="Workshop checks passed")
         godot(project, "--script", "res://tests/detail.gd", marker="Detail and cache passed")
         archive = build_zip(project, work, args.tag)

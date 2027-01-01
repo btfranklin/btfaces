@@ -22,39 +22,36 @@ can play a demonstration, seek to a time or accept direct input.
 For a specific layout, compare its [mechanical response](../spec/BEHAVIOR.md#articulated-heads)
 with the [rendered motion](comparisons.md#head-motion).
 
-## Using BTBodies
+## Using BTHumanoids
 
-[BTFaces](../README.md) and [BTBodies](https://github.com/btfranklin/btbodies)
-each need only Seedpath. For this example use Godot 4.8 with all three
-add-ons installed. Place the code in a Node3D script.
+[BTFaces](../README.md) depends on Seedpath. [BTHumanoids](https://github.com/btfranklin/bthumanoids)
+uses both at runtime. A [resolved identity](../spec/API.md#resolved-identities)
+lets a portrait and a dressed actor share the same decisions. In a Godot
+4.8 project with all three add-ons, attach this script to a Node3D.
 
 ```gdscript
 extends Node3D
 
 func _ready() -> void:
     var person := Seedpath.create(2857927792).child("person", "port/03")
-    var body := BTBodies.new().generate(person, BTBodies.Form.ROBOT)
-    var head := BTFaces.new().generate_robot(person)
-    if not body.attach_head(head):
-        head.free()
-        body.free()
-        return
+    var identity := BTFaces.new().resolve(person, null, BTFaces.HeadType.ROBOT)
+    var body := BTHumanoids.new().from_identity(identity)
     add_child(body)
     body.walk()
-    head.play()
+    body.get_head().play()
 ```
 
-BTBodies places the head and owns it until `detach_head()` returns it.
+BTHumanoids places the head and owns it until `detach_head()` returns it.
 The game starts head playback independently. To synchronize with a route,
 sample the head at the route time. A robot shares `robot/enamel`,
 `robot/metal` and `robot/signal` with its body. The optical layout and
 body frame use separate choices. A skull uses its own `skull` stream.
 
-For a human, set `body.skin_color = portrait.skin_color`. Both generators
-read `face/age/years` for the default age. Apply an age edit to both.
-BTBodies updates the [portrait collar](../spec/API.md#attaching-a-portrait-to-a-body)
+For a human, set the age and history once in the portrait controls.
+The full actor inherits age, history and skin color from the identity.
+BTHumanoids updates the [portrait collar](../spec/API.md#attaching-a-portrait-to-a-body)
 as the person moves. The portrait can change detail independently of
-the body. See the [BTBodies head guide](https://github.com/btfranklin/btbodies/blob/main/addons/btbodies/README.md#generated-heads)
+the body. See the [BTHumanoids head guide](https://github.com/btfranklin/bthumanoids/blob/main/addons/bthumanoids/README.md#generated-heads)
 for sizing, custom mounts and detachment.
 
 ## Human portrait pipeline
@@ -161,7 +158,7 @@ for highlights.
 ## Childhood and adolescence
 
 Keep the same person and set `age_years` in both libraries. BTFaces
-changes the facial proportions in the eye-centered frame. BTBodies
+changes the facial proportions in the eye-centered frame. BTHumanoids
 places that frame and sizes it for the skeleton. Apply the head size
 multiplier only once when attaching the portrait.
 

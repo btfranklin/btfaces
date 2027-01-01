@@ -15,12 +15,12 @@ the driver, source or camera.
 In each isolated source checkout, install the same Seedpath copy and use
 the candidate's `tools/review/lifetimes.gd`, `sample.gd` and `loading.gd`.
 Set `out` to the absolute capture directory and `body` to the corresponding
-BTBodies checkout. Record any local edits alongside both commit IDs.
+BTHumanoids checkout. Record any local edits alongside both commit IDs.
 
 ```sh
 mkdir -p "$out"
 git rev-parse HEAD > "$out/btfaces.commit"
-git -C "$body" rev-parse HEAD > "$out/btbodies.commit"
+git -C "$body" rev-parse HEAD > "$out/bthumanoids.commit"
 godot --headless --import
 godot --headless --script tools/review/sample.gd -- "$out"
 godot --headless --script tools/review/loading.gd > "$out/loading.txt"
@@ -342,8 +342,8 @@ reference. It also measures front-view depth from the upper gum to
 the cheek in neutral and with both mouth corners pulled down. This
 samples vertices. Inspect the expression close-ups for edge crossings.
 
-Capture the [clothed collar review](https://github.com/btfranklin/btbodies/blob/main/docs/development.md#collar-review)
-into `$before/collar` and `$after/collar` with the corresponding BTBodies
+Capture the [clothed collar review](https://github.com/btfranklin/bthumanoids/blob/main/docs/development.md#collar-review)
+into `$before/collar` and `$after/collar` with the corresponding BTHumanoids
 checkouts and add-ons. Build the extended offline review in a new folder.
 
 ```sh
@@ -362,8 +362,8 @@ godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/r
 godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/creases.gd -- "$out" --motion
 ```
 
-Run the [attached expressions](https://github.com/btfranklin/btbodies/blob/main/docs/development.md#attached-expressions)
-in both BTBodies checkouts. Use the same driver and each checkout's own
+Run the [attached expressions](https://github.com/btfranklin/bthumanoids/blob/main/docs/development.md#attached-expressions)
+in both BTHumanoids checkouts. Use the same driver and each checkout's own
 BTFaces dependency. Finish from the BTFaces candidate.
 
 ```sh
@@ -397,7 +397,7 @@ godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/r
 godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/outline.gd -- "$out" --references
 ```
 
-In each BTBodies checkout use the same candidate `tools/hats.gd` alongside
+In each BTHumanoids checkout use the same candidate `tools/hats.gd` alongside
 `tools/collar.gd`. Keep the previously accepted BTFaces with the previous
 body. The long study uses a crop where waves are unavailable.
 
@@ -483,7 +483,7 @@ BTFaces checkouts add the full silhouette set with the same camera.
 godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/outline.gd -- "$out" --wide
 ```
 
-Use the [BTBodies headwear drivers](https://github.com/btfranklin/btbodies/blob/main/docs/development.md#headwear-review)
+Use the [BTHumanoids headwear drivers](https://github.com/btfranklin/bthumanoids/blob/main/docs/development.md#headwear-review)
 to add the field hat to the earlier captures and the wardrobe, orbits
 and clearance sweep to the candidate. Run the following in BTFaces.
 
@@ -502,7 +502,7 @@ estimated hidden hair volume. Aqua traces mark the inside of the panel.
 
 Capture the [common views](#compare-two-revisions) and the wide
 silhouettes from [headwear comparisons](#headwear-comparisons) on both
-sides. Add the [BTBodies motion captures](https://github.com/btfranklin/btbodies/blob/main/docs/development.md#wind-review).
+sides. Add the [BTHumanoids motion captures](https://github.com/btfranklin/bthumanoids/blob/main/docs/development.md#wind-review).
 Build the archive from BTFaces with the same two directories.
 
 ```sh
@@ -541,7 +541,7 @@ before the pigment pattern and coverage mask.
 ## Life history comparisons
 
 Keep the [common captures](#adult-ages), measurements, wide views and
-age films. Use absolute paths to the current BTFaces and BTBodies driver
+age films. Use absolute paths to the current BTFaces and BTHumanoids driver
 files with the previous and candidate checkouts. Run these commands from
 the candidate BTFaces checkout. Import all four projects first.
 

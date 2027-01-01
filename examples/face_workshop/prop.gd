@@ -1,5 +1,5 @@
 extends RefCounted
-## A simple test shell. The wearable garment and its trim belong to BTBodies.
+## A simple test shell. The wearable garment and its trim belong to BTHumanoids.
 static func cap(head: BTFaces.Portrait, rear := .022) -> Dictionary:
 	return head.headwear_block("cap", {"rear": rear, "stretch": .003})
 

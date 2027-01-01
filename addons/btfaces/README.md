@@ -33,11 +33,25 @@ pool grows. The identity still determines the parts, dimensions and
 finishes. A null person or invalid choice
 returns null.
 
-To mount a head on a [BTBodies](https://github.com/btfranklin/btbodies)
-body, call `body.attach_head(head)` instead of adding it to the tree.
-Use `body.rig.identity` as the person. BTBodies supplies the neck and
-positions the skull or robot. Human portraits fit their own neck to the body.
-BTFaces works on its own with Seedpath.
+## Reuse an identity
+
+BTFaces works on its own with Seedpath. Resolve a snapshot before you need
+a mesh. The same snapshot can supply a separate portrait and a complete
+[BTHumanoids](https://github.com/btfranklin/bthumanoids) actor.
+
+```gdscript
+var faces := BTFaces.new()
+var controls := BTFaces.Controls.new()
+controls.age_years = 47.
+controls.history = {"sun": .6}
+var identity := faces.resolve(person, controls)
+var portrait := faces.generate_resolved(identity)
+```
+
+With BTHumanoids installed, pass that identity to
+`BTHumanoids.new().from_identity(identity)`. Each call creates a fresh
+head. The actor owns its head and fits the neck. The caller owns the
+separate portrait. Free each node when you have finished with it.
 
 ## Head motion
 
@@ -90,10 +104,7 @@ a shorter lower face, smaller nose, softer brow and fuller cheeks. The
 original seed determines the adult features. Through age 13 the default
 grooming gives a clean face and full hair density for the selected style.
 
-When using BTBodies, pass `body.rig.identity` to the generator and set
-`controls.age_years = body.rig.profile.values.age_years`. BTBodies sizes
-the head at the eye anchor and fits the neck. Generate a new portrait
-after a change in age.
+For an age change, resolve a new identity with the updated controls.
 Set `controls.asymmetry` from 0 to 1 to adjust the added left–right
 differences. Age 35 and asymmetry 0 preserve the shape before both edits.
 

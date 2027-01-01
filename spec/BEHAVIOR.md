@@ -7,6 +7,15 @@ separately. The identity hash does not include edits. See the
 [generation paths](../docs/architecture.md#generation-paths) for the
 outputs, dependencies and attachment conventions.
 
+## Shared identity
+
+[Resolving an identity](API.md#resolved-identities) snapshots the input
+controls and history. Changing a returned traits dictionary or the
+original edits leaves later heads from this snapshot unchanged. Resolving
+again from the same seed and controls reproduces the type, age, human
+traits and robot layout. Only the consuming application needs to know
+whether the identity will be used for a portrait or a complete humanoid.
+
 ## Articulated heads
 
 The [head types](API.md#head-types) share an eye frame and use separate

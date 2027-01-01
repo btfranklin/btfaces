@@ -10,6 +10,7 @@ same seed reproduces.
 
 | Task | Start here | How it works |
 | --- | --- | --- |
+| Share an identity | [Resolve once](../spec/API.md#resolved-identities) | [Snapshot rules](../spec/BEHAVIOR.md#shared-identity) |
 | Choose a human, skull or robot | [Head types](../spec/API.md#head-types) | [Generation paths](architecture.md#generation-paths) |
 | Generate a child or teenager | [Age in years](controls.md#traits) | [Childhood and adolescence](architecture.md#childhood-and-adolescence) |
 | Age an adult | [Regional aging](controls.md#regional-aging), [facial volume](controls.md#facial-volume) and [creases](controls.md#creases) | [Adult aging](architecture.md#adult-aging) and [skin shading](architecture.md#skin) |
@@ -23,7 +24,7 @@ same seed reproduces.
 | Compare two life histories | [Aging panel](controls.md#life-history) and [inputs](../spec/API.md#life-history) | [Contract](../spec/BEHAVIOR.md#life-history) and [reviews](comparisons.md#life-history-comparisons) |
 | Animate a portrait | [Pose controls](controls.md#pose) | [Timing and overrides](../spec/BEHAVIOR.md#motion) |
 | Open a jaw or drive robot optics | [Head motion](../spec/API.md#head-motion) | [Skull and ten robot mechanisms](../spec/BEHAVIOR.md#articulated-heads) |
-| Attach a head to a character | [Using BTBodies](architecture.md#using-btbodies) | [Fit a custom collar](../spec/API.md#attaching-a-portrait-to-a-body) |
+| Attach a head to a character | [Using BTHumanoids](architecture.md#using-bthumanoids) | [Fit a custom collar](../spec/API.md#attaching-a-portrait-to-a-body) |
 | Prepare a cast or zoom the camera | [Detail and loading](../spec/API.md#detail-and-loading) | [Pixel thresholds](controls.md#portrait-detail) and [reuse](architecture.md#loading-and-reuse) |
 
 ## Inspect and maintain the library
@@ -52,6 +53,6 @@ These documents preserve the original targets and experiments. Use the
 [implementation guide](architecture.md#human-portrait-pipeline) for current behavior.
 
 - [Individual aging, procedural hair and fitted headwear](aging-hair-headwear.md)
-  records the joint design with BTBodies and [review of all nine stages](comparisons.md#all-nine-stages).
+  records the joint design with BTHumanoids and [review of all nine stages](comparisons.md#all-nine-stages).
 - [Five improvements to generated faces](face-design.md) covered individuality, eyelids, aging, asymmetry and skin.
 - [Recognizable portraits in motion](portrait-design.md) covered grooming, contours, expression, detail and loading.

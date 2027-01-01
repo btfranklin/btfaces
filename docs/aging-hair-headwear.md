@@ -1,10 +1,10 @@
 # Individual aging, procedural hair and fitted headwear
 
-**Completed design for BTFaces and BTBodies.** This page preserves the
+**Completed design for BTFaces and BTHumanoids.** This page preserves the
 original nine stages, experiments and acceptance criteria. For current
 behavior, see the [generation contract](../spec/BEHAVIOR.md),
 [controls](controls.md), [life history inputs](../spec/API.md#life-history)
-and [BTBodies workshop](https://github.com/btfranklin/btbodies/blob/main/docs/workshop.md#life-history).
+and [BTHumanoids workshop](https://github.com/btfranklin/bthumanoids/blob/main/docs/workshop.md#life-history).
 The [integrated review](comparisons.md#all-nine-stages) compares the original
 cast with each accepted pair.
 
@@ -18,7 +18,7 @@ portrait as well as in a close frontal view.
 ## Goal prompt
 
 > Implement all nine tranches of BTFaces `docs/aging-hair-headwear.md` in
-> order, including the BTBodies work. Own the runtime, both workshops,
+> order, including the BTHumanoids work. Own the runtime, both workshops,
 > presets, review tooling, tests, documentation and visual iteration.
 > Capture the starting revisions before changing either generator. For
 > each tranche, follow the shared review procedure and the tranche's
@@ -27,7 +27,7 @@ portrait as well as in a close frontal view.
 > the final candidate. Commit and push each tested tranche directly to
 > main in the affected repositories, verify the remote commits and CI,
 > and share the comparison, measurements and remaining limitations before
-> moving on. Keep BTBodies' workshop dependency current. Finish with a
+> moving on. Keep BTHumanoids' workshop dependency current. Finish with a
 > baseline-to-final review, all nine comparison bundles and reproducible
 > commands. Do not publish a release or modify Titans.
 
@@ -51,7 +51,7 @@ portrait as well as in a close frontal view.
   fitting measurements, head collision shapes and the response of hair to
   constraints and movement. Its standalone workshop can fit sample props
   and preview wind with no body installed.
-- **BTBodies** owns garments, equipment, closures, cloth, wear order, body
+- **BTHumanoids** owns garments, equipment, closures, cloth, wear order, body
   contacts and movement. Its workshop passes the same person and resolved
   age to both generators. It can dress third-party heads through the
   [fitting interface](#head-fitting-interface). Its runtime ZIP continues
@@ -87,7 +87,7 @@ portrait as well as in a close frontal view.
    topology, eye centers, lip contact, neck boundary and model attribution.
    Pigment, hair, headwear and motion do not change neutral vertices.
    Geometry-only callers do not construct a groom, markers or simulation.
-5. Extend the current controls, workshop examples and BTBodies character
+5. Extend the current controls, workshop examples and BTHumanoids character
    presets as fields arrive. Save identity, choices, explicit edits, locks,
    layers in order, condition inputs and preview time. Rebuild derived
    geometry and fit on load. Preserve the meaning of existing named styles
@@ -102,7 +102,7 @@ portrait as well as in a close frontal view.
 ## Review after every tranche
 
 Use the [comparison guide](comparisons.md#compare-two-revisions) and the
-[BTBodies development guide](https://github.com/btfranklin/btbodies/blob/main/docs/development.md)
+[BTHumanoids development guide](https://github.com/btfranklin/bthumanoids/blob/main/docs/development.md)
 as starting points. The existing age capture uses **20, 35, 55 and 75**.
 Extend the review tools in tranche 1 for the matrix below. Add the other
 diagnostics alongside the features that need them. Record the actual
@@ -153,15 +153,15 @@ commands in the guides as they become available.
    `perfect-doc --no-banner check . --offline`, which is sufficient for
    documentation alone. Check the installed ZIP and exported game.
    Inspect graphical runs for shader errors, leaks and invalid resources.
-3. For combined work, test the candidate pair in an isolated BTBodies
+3. For combined work, test the candidate pair in an isolated BTHumanoids
    checkout first. Use the candidate BTFaces add-on there and verify its
    contents. Preserve existing developer installations. Once accepted,
-   push BTFaces first. Update BTBodies' `tools/setup.py` source revision
+   push BTFaces first. Update BTHumanoids' `tools/setup.py` source revision
    and extracted add-on digest plus its development links. Verify a fresh
-   download, rerun BTBodies checks and push BTBodies. Verify both remote
+   download, rerun BTHumanoids checks and push BTHumanoids. Verify both remote
    heads and CI. A failed second step leaves the tranche open. Record
    the published BTFaces commit and last accepted pair. On resumption,
-   finish and verify the BTBodies update against that exact commit before
+   finish and verify the BTHumanoids update against that exact commit before
    advancing the comparison baseline. If either remote changed meanwhile,
    inspect the changes and repeat affected checks with the actual pair.
 4. Inspect each sheet at native size and watch each required clip. Fix
@@ -235,7 +235,7 @@ Keep the existing eye, nose tip and neck protections.
 **Render** front, three-quarter and profile clay pairs for all 25 at
 the five ages. Show shaded and clay views together for the most distinct
 patterns. Include one identity with the same timing and three contrasting
-volume settings, plus a clothed BTBodies turn and lift at 25 and 85.
+volume settings, plus a clothed BTHumanoids turn and lift at 25 and 85.
 
 ## 3. Wrinkle formation
 
@@ -267,15 +267,15 @@ a close timelapse of the same creases growing deeper.
 ## 4. Head fitting and hairstyles
 
 **Start with the fitting interface in BTFaces.** Demonstrate it with
-simple props in the standalone workshop and the current BTBodies hat
+simple props in the standalone workshop and the current BTHumanoids hat
 before building taller or longer styles. Then implement the hair model,
 construction rules and hair studio in this same tranche.
 
 ### Head fitting interface
 
-BTFaces owns the placement and measurements on generated heads. BTBodies
+BTFaces owns the placement and measurements on generated heads. BTHumanoids
 already consumes an optional `HatAnchor`. Preserve that convention and
-its [custom head support](https://github.com/btfranklin/btbodies/blob/main/addons/btbodies/README.md#head-attachments).
+its [custom head support](https://github.com/btfranklin/bthumanoids/blob/main/addons/bthumanoids/README.md#head-attachments).
 Keep the eye reference `HeadAnchor` and the existing
 [collar fit](../spec/API.md#attaching-a-portrait-to-a-body) separate
 from the accessory markers.
@@ -327,7 +327,7 @@ marker times its own offset. Convert between the body's +Z and portrait's
 −Z once at the head mount. Apply the body and head scale once. Keep mouth
 clearance valid during jaw motion without moving the hat with the jaw.
 
-BTBodies should use available markers and measurements. A marker-only
+BTHumanoids should use available markers and measurements. A marker-only
 custom head can still wear its declared hat. Retain the simple eye-frame
 estimate where it is already supported. An invalid supplied marker or
 missing measurement required for a complex fit must yield a clear failure.
@@ -377,7 +377,7 @@ independent identity and style locks, regenerate and reset, age scrub,
 turntable, guide and collision overlays, marker axes and head measurements.
 Show before and after on one person. Support native small views, a full
 silhouette and copying a reproducible example. Round-trip the choices in
-the BTBodies workshop preset. A preset must recreate the same style,
+the BTHumanoids workshop preset. A preset must recreate the same style,
 including a deliberately bare head.
 
 **Accept when** the seven markers follow age, asymmetric anatomy, head
@@ -393,7 +393,7 @@ silhouette of each family. Verify style changes leave the face intact.
 person across every family. Include front, side, rear and above views,
 a long-hair full-body view and a tall-hair turntable. Show attachment
 axes and fitted sample props on children, adults and elders, with the
-current hat following a turn in BTBodies.
+current hat following a turn in BTHumanoids.
 
 ## 5. Hair rendering and distance
 
@@ -437,7 +437,7 @@ a changed part or tie when switching levels.
 
 ## 6. Headwear and hair
 
-**BTBodies leads garment construction. BTFaces resolves the hair.** Build
+**BTHumanoids leads garment construction. BTFaces resolves the hair.** Build
 on the earlier fit interface, the current hat block and the procedural
 garment patterns. Generate a hat with an actual band, crown and brim.
 Include a brimmed desert hat, a close cap with an optional rear opening,
@@ -446,7 +446,7 @@ constraints in the standalone hair studio.
 
 ### Equip, inspect and remove
 
-1. BTBodies samples the bare head and unconstrained hair. A garment
+1. BTHumanoids samples the bare head and unconstrained hair. A garment
    describes its anchor and local offset, interior sections, contact
    surfaces, required clearance, coverage, open edges and exits, material
    stretch limits and supported layers. A brim and a helmet shell are
@@ -488,7 +488,7 @@ constraints in the standalone hair studio.
 ### Example of a shared fit
 
 Use a high ponytail with a cap as the first end-to-end case. Give a
-standalone prop and the BTBodies cap the same interior sections and
+standalone prop and the BTHumanoids cap the same interior sections and
 opening in the hat band's frame. The two callers should obtain the same
 result. Use an inspectable request and response built from Godot values.
 
@@ -518,7 +518,7 @@ turbans, bandanas, hooded shawls, wraps exposing braids and lower-face
 dust coverings. Include goggles over a wrap and a hat over a scarf.
 Check sightlines, straps behind ears, beard contact and opening the jaw.
 
-Add a fitting mode to the BTBodies workshop. Cycle through all supported
+Add a fitting mode to the BTHumanoids workshop. Cycle through all supported
 style and item combinations, orbit, isolate layers, inspect sections and
 openings, toggle hair and view the chosen response or failure. Keep
 validation and messaging consistent with the standalone studio. Save
@@ -543,7 +543,7 @@ the approved alternate arrangement on the same person.
 
 ## 7. Motion and wind
 
-**Both libraries participate.** BTFaces moves exposed hair. BTBodies
+**Both libraries participate.** BTFaces moves exposed hair. BTHumanoids
 moves garments and supplies optional collision samples for shoulders,
 back, chest, collar, pack and carried objects. Share time, gravity,
 wind velocity and posed transforms through a small value-based input.
@@ -560,7 +560,7 @@ recipient's frame once. Supply a stationary default for standalone use.
   response by length, mass, curl, braid and fabric. A braid should lag a
   quick turn, a ponytail should swing and settle, and loose tips should
   react earlier than a secured wrap. Apply wind shielding under headwear.
-- Follow the existing BTBodies pose sampling approach. Use a bounded
+- Follow the existing BTHumanoids pose sampling approach. Use a bounded
   window of reproducible input samples or deterministic fixed steps from
   a known state. Define rest behavior on teleport, first sample and missing
   history. Direct seeks use the same sampled history as playback. Freeze
@@ -631,7 +631,7 @@ infer them from skin tone, sex, occupation or age. A caller that omits
 history gets the result of tranche 8. These controls describe appearance
 and movement in a game and do not diagnose or predict health.
 
-| Input | BTFaces response | BTBodies response |
+| Input | BTFaces response | BTHumanoids response |
 | --- | --- | --- |
 | Cumulative sun exposure | Uneven pigmentation, exposed-area texture, deeper selected lines | Coordinate exposed skin color where visible |
 | Sustained physical hardship | Modest changes in hollowing and persistent lines | Influence carriage and exertion through condition |

@@ -32,7 +32,7 @@ def page(records):
     for i,row in enumerate(records):
         link = f'<a href="{i}/{HIGHLIGHTS[i-1]}">Study</a> · <a href="{i}/findings.txt">Findings and commands</a>' if i else ""
         rows.append(f'<tr><td>{i} · {NAMES[i]}</td><td>{row["btfaces"][:10]}</td>'
-                    f'<td>{row["btbodies"][:10]}</td><td>{link}</td></tr>')
+                    f'<td>{row["bthumanoids"][:10]}</td><td>{link}</td></tr>')
     return """<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>One cast over time</title>
 <style>body{background:#0e151f;color:#e9eef4;font:17px/1.55 system-ui;margin:3% auto;width:94%;max-width:1650px}
@@ -52,7 +52,7 @@ wind and individual histories. Some stages change only the body or the way detai
 <div id="pair"><a id="a"><img id="first" alt="Left portrait"></a><a id="b"><img id="last" alt="Right portrait"></a></div>
 <h2>All ten snapshots</h2><img id="stages" alt="Same person through all stages">
 <h2>Original and final</h2><img id="cast" alt="25 matched people">
-<p><a href="9/paths-55.png">Histories at 55</a>　<a href="9/sweeps.png">Face inputs</a>　<a href="9/body-inputs.png">Body inputs</a></p><h2>Review by stage</h2><table><tr><th>Stage</th><th>BTFaces</th><th>BTBodies</th><th>Review</th></tr>""" + "".join(rows) + """
+<p><a href="9/paths-55.png">Histories at 55</a>　<a href="9/sweeps.png">Face inputs</a>　<a href="9/body-inputs.png">Body inputs</a></p><h2>Review by stage</h2><table><tr><th>Stage</th><th>BTFaces</th><th>BTHumanoids</th><th>Review</th></tr>""" + "".join(rows) + """
 </table><p>Rebuild from nine unpacked reviews in chronological order with
 <code>python3 tools/review/integrated.py OUTPUT REVIEW1 … REVIEW9</code>.</p>
 <script>
@@ -86,12 +86,16 @@ def main():
         folder = out/str(i)
         folder.mkdir()
         data = read(source.parent/"manifest.json")
+        # The nine published comparison bundles predate the repository rename.
+        for entry in (data["Before"], data["After"]):
+            if "btbodies" in entry:
+                entry["bthumanoids"] = entry.pop("btbodies")
         side = data["After" if i else "Before"]
-        if i and any(data["Before"][key] != records[-1][key] for key in ("btfaces","btbodies")):
+        if i and any(data["Before"][key] != records[-1][key] for key in ("btfaces","bthumanoids")):
             raise ValueError(f"Broken revision chain at {source}")
         if side["identities"] != data["Before"]["identities"] or (i and side["identities"] != records[0]["identities"]):
             raise ValueError(f"Cast changed at {source}")
-        record = {key:side[key] for key in ("btfaces","btbodies","identities","median_build_ms")}
+        record = {key:side[key] for key in ("btfaces","bthumanoids","identities","median_build_ms")}
         record.update(name=NAMES[i],images={})
         for age in AGES:
             for person in range(25):

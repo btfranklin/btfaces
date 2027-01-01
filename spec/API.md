@@ -6,6 +6,28 @@ a person. Choose the [head type](#head-types) for a whole head.
 Human geometry and portrait methods accept optional `BTFaces.Controls`. Generation is synchronous unless you request a loading job. Construct and use generators on the
 main thread. The shared model initializes on first use.
 
+## Resolved identities
+
+`resolve(person, controls, type, layout)` returns a `BTFaces.Identity`.
+The options default to null controls, a human head and generated layout.
+Only robots accept a specific layout. Invalid inputs return null with
+`last_error`. Resolve on the main thread. This step needs no scene,
+graphics resources or decoded human model.
+
+Read `person`, `type`, `layout`, `age_years`, `history` and `traits`.
+Human traits include the resolved grooming and surface values. The
+`skin_color` property includes exposure and explicit skin tone edits.
+Skulls and robots share age and history, expose only age in traits and
+return white for the unused skin color. A generated robot layout resolves
+to a concrete choice. Use `BTFaces.seeded_age(person)` for the unedited
+age alone.
+
+`generate_resolved(identity, level, cache)` creates an independent head.
+Human detail defaults to 0 and the optional portrait cache defaults to
+null. Articulated heads use their single level. The caller owns the node.
+See [using BTHumanoids](../docs/architecture.md#using-bthumanoids) for
+the complete actor.
+
 ## Head types
 
 `generate_head(person, type)` accepts `BTFaces.HeadType.HUMAN` (default),
@@ -226,7 +248,7 @@ remove it with its constraints. See [the studio](../docs/controls.md#trying-a-ca
 Read `portrait.skin_color` for the base sRGB pigment. Use it for exposed
 skin on the body. Local shading, freckles and lighting affect the result.
 
-[BTBodies](../docs/architecture.md#using-btbodies) manages the collar frame
+[BTHumanoids](../docs/architecture.md#using-bthumanoids) manages the collar frame
 and clears it on detachment. The following steps are for a custom rig.
 
 Call `portrait.fit_neck(collar, radii)` after placing the head. The

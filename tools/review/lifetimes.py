@@ -281,9 +281,9 @@ def main():
         dest.mkdir()
         for group in ("cast", "dark", "bare", "lifetime", "inspect"):
             shutil.copytree(src / group, dest / group)
-        for filename in ("metrics.json", "btfaces.commit", "btbodies.commit", "loading.txt", "frames.json"):
+        for filename in ("metrics.json", "btfaces.commit", "bthumanoids.commit", "loading.txt", "frames.json"):
             shutil.copyfile(src / filename, dest / filename)
-        for repo in ("btfaces", "btbodies"):
+        for repo in ("btfaces", "bthumanoids"):
             manifest[name][repo] = (src / (repo + ".commit")).read_text().strip()
     manifest.update({"world": 2857927792, "title": args.title, "ages": AGES,
                      "sizes": {k: CORE[k] for k in VIEWS}, "lifetime_people": LIFETIMES})

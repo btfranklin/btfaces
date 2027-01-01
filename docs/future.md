@@ -11,7 +11,7 @@
 
 ## Project boundaries
 
-[BTBodies](architecture.md#using-btbodies) already supplies optional bodies,
+[BTHumanoids](architecture.md#using-bthumanoids) already supplies optional bodies,
 clothing and whole-body motion. BTFaces owns the heads, including skulls,
 robot optics and their local animation. Each library works independently
 with Seedpath. Game-specific integration and ports to other languages

@@ -240,7 +240,7 @@ The studio uses a simple shell to show the fit. Copy the example for
 the hair arrangement and attach your own mesh. To try a custom request,
 pass an array of [headwear descriptions](../spec/API.md#headwear) to
 `Prop.apply(head, items, restyle)` in the [prop example](../examples/face_workshop/prop.gd).
-The shell displays crown panels. BTBodies supplies finished garments.
+The shell displays crown panels. BTHumanoids supplies finished garments.
 
 ## Pose
 
@@ -299,7 +299,7 @@ a gust. Try an open cap and inspect the fixed opening during a turn.
 Copying the example takes one sample at the preview time. See the
 [hair motion input](../spec/API.md#hair-motion) for your own clock.
 For a moving coat, a pack or a case use the
-[BTBodies wind controls](https://github.com/btfranklin/btbodies/blob/main/docs/workshop.md#wind).
+[BTHumanoids wind controls](https://github.com/btfranklin/bthumanoids/blob/main/docs/workshop.md#wind).
 
 ## Hair aging
 

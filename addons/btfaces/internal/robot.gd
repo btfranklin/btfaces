@@ -19,9 +19,14 @@ const ASSEMBLIES := {
 }
 
 
-static func build(person: Seedpath.Seed, layout: Layout) -> Motion:
+static func resolve_layout(person: Seedpath.Seed, layout: Layout) -> Layout:
 	if layout == Layout.GENERATED:
 		layout = person.child("robot", "layout").random().below(Layout.size() - 1) as Layout
+	return layout
+
+
+static func build(person: Seedpath.Seed, layout: Layout) -> Motion:
+	layout = resolve_layout(person, layout)
 	var parts = ASSEMBLIES[layout].new()
 	parts.configure(person)
 	parts.assemble()

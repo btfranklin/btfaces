@@ -200,6 +200,80 @@ class Controls extends RefCounted:
 	var chin_shape: Variant = null
 
 
+## Snapshot of the decisions shared by a portrait and a complete humanoid.
+## No model, mesh or scene node is needed until generate_resolved().
+class Identity extends RefCounted:
+	var _person: Seedpath.Seed
+	var _type: HeadType
+	var _layout: RobotLayout
+	var _traits: Dictionary
+	var _controls: Controls
+
+	var person: Seedpath.Seed:
+		get: return _person
+	var type: HeadType:
+		get: return _type
+	var layout: RobotLayout:
+		get: return _layout
+	var age_years: float:
+		get: return _traits.age_years
+	var traits: Dictionary:
+		get: return _traits.duplicate(true)
+	var history: Dictionary:
+		get: return _controls.history.duplicate(true) if _controls else {}
+	var skin_color: Color:
+		get: return Surfaces.skin_color(_traits) if type == HeadType.HUMAN else Color.WHITE
+
+
+static func seeded_age(person: Seedpath.Seed) -> float:
+	return 18. + 67. * person.child("face", "age", "years").random().uint32() / 4294967296.
+
+
+func resolve(person: Seedpath.Seed, controls: Controls = null, type := HeadType.HUMAN,
+		layout := RobotLayout.GENERATED) -> Identity:
+	if not _valid(person, controls):
+		return null
+	if type not in HeadType.values() or layout not in RobotLayout.values() or (
+			type != HeadType.ROBOT and layout != RobotLayout.GENERATED):
+		last_error = "Choose a supported head type and a robot layout only for robots."
+		return null
+	var identity := Identity.new()
+	identity._person = person
+	identity._type = type
+	identity._layout = Robot.resolve_layout(person, layout) if type == HeadType.ROBOT else layout
+	if controls:
+		identity._controls = Controls.new()
+		identity._controls.history = controls.history.duplicate(true)
+		for key in CONTROLS + TRAITS.keys() + STYLES.keys():
+			identity._controls.set(key, controls.get(key))
+	if type == HeadType.HUMAN:
+		identity._traits = get_traits(person, controls)
+		if not _valid_length(identity._traits):
+			return null
+	else:
+		var age := seeded_age(person)
+		if controls and controls.age_years != null:
+			age = clampf(controls.age_years, TRAITS.age_years[0], TRAITS.age_years[1])
+		identity._traits = {"age_years": age}
+	return identity
+
+
+func generate_resolved(identity: Identity, level := 0, cache: PortraitCache = null) -> MeshInstance3D:
+	if not identity or not identity.person:
+		last_error = "Resolve an identity before generating a head."
+		return null
+	last_error = ""
+	match identity.type:
+		HeadType.HUMAN:
+			var request := _request(identity.person, identity._controls, level, cache, identity.traits)
+			return _portrait(identity.person, level, cache, request)
+		HeadType.ROBOT:
+			return generate_robot(identity.person, identity.layout)
+		HeadType.SKULL:
+			return Skull.generate(identity.person)
+	return null
+
+
 ## Each type returns a fresh head with the origin at eye height, facing -Z.
 func generate_head(person: Seedpath.Seed, type := HeadType.HUMAN) -> MeshInstance3D:
 	if person == null:
@@ -245,9 +319,6 @@ func _valid(person: Seedpath.Seed, controls: Controls) -> bool:
 	if person == null:
 		last_error = "A person seed is required."
 		return false
-	_load_human()
-	if _model == null:
-		return false
 	if controls != null:
 		last_error = History.validate(controls.history)
 		if last_error:
@@ -273,7 +344,6 @@ static func _unit(channel: Seedpath.Seed, key: String) -> float:
 func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 	if not _valid(person, controls):
 		return {}
-	var age := person.child("face", "age", "years").random()
 	var strength := person.child("face", "asymmetry", "strength").random()
 	var tone := person.child("face", "skin", "tone").random()
 	var brows := person.child("face", "brows")
@@ -294,7 +364,7 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 			"lash_length": .35 + .6 * _unit(person.child("face", "lashes"), "length"),
 			"skin_tone": tone.uint32() / 4294967296.0,
 			"asymmetry": .55 + .4 * strength.uint32() / 4294967296.0,
-			"age_years": 18.0 + 67.0 * age.uint32() / 4294967296.0}
+			"age_years": seeded_age(person)}
 	Hairstyles.parameters(hair, traits)
 	# Shared timing moves all four onsets a few years. Severity is independent.
 	var timing := person.child("face", "age")
@@ -346,6 +416,9 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 ## position within their measurement range. Others set a conditional weight.
 func get_weights(person: Seedpath.Seed, controls: Controls = null) -> PackedFloat32Array:
 	if not _valid(person, controls):
+		return PackedFloat32Array()
+	_load_human()
+	if _model == null:
 		return PackedFloat32Array()
 	var edits := {}
 	if controls != null:
@@ -467,7 +540,10 @@ func generate(person: Seedpath.Seed, controls: Controls = null) -> MeshInstance3
 ## Optional groomed portrait. The caller owns the entire subtree.
 func generate_portrait(person: Seedpath.Seed, controls: Controls = null, level: int = 0,
 		cache: PortraitCache = null) -> Portrait:
-	var request := _request(person, controls, level, cache)
+	return _portrait(person, level, cache, _request(person, controls, level, cache))
+
+
+func _portrait(person: Seedpath.Seed, level: int, cache: PortraitCache, request: Dictionary) -> Portrait:
 	if request.is_empty():
 		return null
 	var entry := _level(level, request)
@@ -490,15 +566,26 @@ func prewarm(cache: PortraitCache, person: Seedpath.Seed, controls: Controls = n
 
 # Resolve controls now. Editing the caller's object later cannot change an
 # already displayed head when the camera crosses a boundary.
-func _request(person: Seedpath.Seed, controls: Controls, level: int, cache: PortraitCache) -> Dictionary:
-	if level < 0 or level > 3 or not _valid(person, controls):
-		return {}
-	var traits := get_traits(person, controls)
+func _valid_length(traits: Dictionary) -> bool:
 	var required: float = Hairstyles.LENGTH[traits.hair_style]
 	if traits.hair_length < required:
 		last_error = "hair_length needs at least %.1f cm for %s." % [100. * required, traits.hair_style]
+		return false
+	return true
+
+
+func _request(person: Seedpath.Seed, controls: Controls, level: int, cache: PortraitCache,
+		traits := {}) -> Dictionary:
+	if level < 0 or level > 3:
+		last_error = "Choose a portrait detail level from 0 to 3."
+		return {}
+	if traits.is_empty():
+		traits = get_traits(person, controls)
+	if traits.is_empty() or not _valid_length(traits):
 		return {}
 	var weights := get_weights(person, controls)
+	if weights.is_empty():
+		return {}
 	var key := ""
 	if cache:
 		key = person.hex + var_to_bytes([weights, traits]).hex_encode()
