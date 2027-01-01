@@ -63,8 +63,21 @@ func sample(years: float) -> Dictionary:
 	return left.values.duplicate()
 
 
-static func _response(person: Seedpath.Seed, key: String) -> float:
+static func response(person: Seedpath.Seed, key: String) -> float:
 	return .75 + .25 * person.child("history",key).random().random()
+
+
+static func _tan(person: Seedpath.Seed, sun: float) -> float:
+	return sun * response(person, "pigment")
+
+
+static func apply_tan(base: Color, amount: float) -> Color:
+	return base * Color(1. - .11 * amount, 1. - .23 * amount, 1. - .29 * amount)
+
+
+## For an unedited base pigment. A resolved identity already includes this effect.
+static func skin_color(person: Seedpath.Seed, base: Color, values: Dictionary) -> Color:
+	return apply_tan(base, _tan(person, values.get("sun", 0.)))
 
 
 static func resolve(person: Seedpath.Seed, values: Dictionary, edits) -> Dictionary:
@@ -75,7 +88,7 @@ static func resolve(person: Seedpath.Seed, values: Dictionary, edits) -> Diction
 	var weight: float = values.get("weight",0.)
 	if sun == 0. and hardship == 0. and lack == 0. and strain == 0. and weight == 0.:
 		return {}
-	var color := sun * _response(person,"pigment") if edits.skin_tone == null else 0.
+	var color := _tan(person, sun) if edits.skin_tone == null else 0.
 	var tissue := {}
 	var fullness := .69*weight - .40*lack - .21*strain
 	for key in ["temple_volume","cheek_pad_volume","lower_cheek_volume","jowl_volume","chin_volume"]:
@@ -87,7 +100,7 @@ static func resolve(person: Seedpath.Seed, values: Dictionary, edits) -> Diction
 		elif key in ["jowl_volume","chin_volume"]:
 			amount = .73*fullness
 		if amount != 0.:
-			tissue[key] = clampf(amount,-.82,.74)*_response(person,key)
+			tissue[key] = clampf(amount,-.82,.74)*response(person,key)
 	var lines := {}
 	for key in BTFaces.CREASE_REGIONS:
 		if edits.get(key) != null:
@@ -98,9 +111,9 @@ static func resolve(person: Seedpath.Seed, values: Dictionary, edits) -> Diction
 		if key in ["brow_furrows","smile_folds","corner_folds"]:
 			amount += .48*hardship
 		if amount:
-			lines[key] = amount * _response(person,key)
+			lines[key] = amount * response(person,key)
 	return {"tissue":tissue, "lines":lines, "tan":color,
-			"sun":sun*_response(person,"surface"), "strain":strain*_response(person,"complexion")}
+			"sun":sun*response(person,"surface"), "strain":strain*response(person,"complexion")}
 
 
 ## Illustrative keyframes shared by the workshops. No scenario is selected by seed.

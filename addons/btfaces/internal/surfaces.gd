@@ -199,7 +199,7 @@ static func skin_color(traits: Dictionary) -> Color:
 	var i := mini(int(t), PALETTE.size() - 2)
 	var color := Color(PALETTE[i]).lerp(Color(PALETTE[i + 1]), t - i)
 	var tan_amount: float = traits.get("history",{}).get("tan",0.)
-	return color * Color(1.-.11*tan_amount, 1.-.23*tan_amount, 1.-.29*tan_amount)
+	return preload("history.gd").apply_tan(color, tan_amount)
 
 
 func _complexion(seed_node: Seedpath.Seed, traits: Dictionary) -> ShaderMaterial:

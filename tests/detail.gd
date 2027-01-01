@@ -80,6 +80,7 @@ func run() -> void:
 	await _cameras(head)
 	_hair(person)
 	_cache(person)
+	_loading_lifetime(person)
 	if failures == 0:
 		print("Detail and cache passed")
 	quit(int(failures > 0))
@@ -123,6 +124,36 @@ func _cameras(head: BTFaces.Portrait) -> void:
 	await process_frame
 	check(not head.is_processing(), "Disposed camera")
 	viewport.free()
+
+
+func _loading_lifetime(person: Seedpath.Seed) -> void:
+	var identity := faces.resolve(person)
+	for background in [false, true]:
+		var cache := BTFaces.PortraitCache.new(1)
+		var generator := BTFaces.new()
+		var owner: WeakRef = weakref(generator)
+		var cancelled := generator.prepare(cache, person, null, 2, background)
+		generator = null
+		cancelled.cancel()
+		check(cancelled.advance() and owner.get_ref() == null and cache.size() == 0,
+				"Cancellation must release the generator without publishing a level")
+		generator = BTFaces.new()
+		owner = weakref(generator)
+		var job := generator.prepare_resolved(cache, identity, 2, background)
+		generator = null
+		check(owner.get_ref() != null, "A pending job must retain its generator")
+		if not owner.get_ref():
+			continue
+		var done := false
+		for attempt in 5000:
+			if job.advance():
+				done = true
+				break
+			OS.delay_msec(1)
+		check(done and owner.get_ref() == null, "Completion must release the generator")
+		var head := faces.generate_resolved(identity, 2, cache)
+		check(cache.hits == 1 and head.mesh != null, "Consume a staged level")
+		head.free()
 
 
 func _cache(person: Seedpath.Seed) -> void:

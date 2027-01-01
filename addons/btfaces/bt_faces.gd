@@ -229,6 +229,16 @@ static func seeded_age(person: Seedpath.Seed) -> float:
 	return 18. + 67. * person.child("face", "age", "years").random().uint32() / 4294967296.
 
 
+## Select an independent enamel from an already-scoped part seed.
+static func robot_enamel(part: Seedpath.Seed) -> Color:
+	return preload("internal/instrument.gd").enamel_color(part)
+
+
+## Resolve the colors shared by a robot head and chassis.
+static func robot_finish(person: Seedpath.Seed) -> Dictionary:
+	return preload("internal/instrument.gd").finish_colors(person.child("robot"))
+
+
 func resolve(person: Seedpath.Seed, controls: Controls = null, type := HeadType.HUMAN,
 		layout := RobotLayout.GENERATED) -> Identity:
 	if not _valid(person, controls):
@@ -486,11 +496,17 @@ func _values(weights: PackedFloat32Array) -> Dictionary:
 
 ## Return a new position array in meters in the original vertex order.
 func generate_vertices(person: Seedpath.Seed, controls: Controls = null) -> PackedVector3Array:
+	return _vertices(person, controls, get_traits(person, controls))
+
+
+func _vertices(person: Seedpath.Seed, controls: Controls, traits: Dictionary) -> PackedVector3Array:
+	if traits.is_empty():
+		return PackedVector3Array()
 	var weights := get_weights(person, controls)
 	if weights.is_empty():
 		return PackedVector3Array()
 	_initialize_tables()
-	return _fit(_model.vertices(weights), person, weights, get_traits(person, controls))
+	return _fit(_model.vertices(weights), person, weights, traits)
 
 
 func _initialize_tables() -> void:
@@ -513,10 +529,11 @@ func _fit(points: PackedVector3Array, person: Seedpath.Seed, weights: PackedFloa
 
 ## Build a new, indexed mesh. Each call owns its materials.
 func generate_mesh(person: Seedpath.Seed, controls: Controls = null) -> ArrayMesh:
-	var points := generate_vertices(person, controls)
+	var traits := get_traits(person, controls)
+	var points := _vertices(person, controls, traits)
 	if points.is_empty():
 		return null
-	return _mesh(points, person, get_traits(person, controls))
+	return _mesh(points, person, traits)
 
 
 func _mesh(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary, animated := false, level := 0) -> ArrayMesh:
@@ -605,13 +622,20 @@ class Preparation extends RefCounted:
 	func advance() -> bool:
 		if not _cancelled and _entry.is_empty():
 			_advance.call(self)
+			if not _entry.is_empty():
+				_advance = Callable()
 		return _cancelled or not _entry.is_empty()
+
+	func _finish() -> Dictionary:
+		while not advance():
+			pass
+		return _entry
 
 	func cancel() -> void:
 		_cancelled = true
+		_join()
 		_advance = Callable()
 		_entry = {}
-		_join()
 
 	func _join() -> PackedVector3Array:
 		if _worker and _worker.is_started():
@@ -635,11 +659,28 @@ func prepare(cache: PortraitCache, person: Seedpath.Seed, controls: Controls = n
 	return _start(level, request, background)
 
 
+## Prepare the same human portrait that generate_resolved will request.
+func prepare_resolved(cache: PortraitCache, identity: Identity, level := 0,
+		background := true) -> Preparation:
+	if not cache or not identity or not identity.person or identity.type != HeadType.HUMAN:
+		last_error = "Supply a portrait cache and a resolved human identity."
+		return null
+	var request := _request(identity.person, identity._controls, level, cache, identity.traits)
+	if request.is_empty():
+		return null
+	return _start(level, request, background)
+
+
+func prewarm_resolved(cache: PortraitCache, identity: Identity, level := 0) -> bool:
+	var job := prepare_resolved(cache, identity, level, false)
+	if not job:
+		return false
+	job._finish()
+	return true
+
+
 func _level(level: int, request: Dictionary) -> Dictionary:
-	var job := _start(level, request, false)
-	while not job.advance():
-		pass
-	return job._entry
+	return _start(level, request, false)._finish()
 
 
 func _start(level: int, request: Dictionary, background: bool) -> Preparation:
@@ -657,7 +698,9 @@ func _start(level: int, request: Dictionary, background: bool) -> Preparation:
 	if request.points.is_empty() and background:
 		job._worker = Thread.new()
 		job._worker.start(_model.vertices.bind(request.weights), Thread.PRIORITY_LOW)
-	job._advance = _advance.bind(level, request, key)
+	# A bound method alone would lose a temporary generator between advances.
+	var generator := self
+	job._advance = func(pending: Preparation) -> void: generator._advance(pending, level, request, key)
 	return job
 
 

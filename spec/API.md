@@ -43,6 +43,11 @@ Specify `CYCLOPS`, `CLUSTER`, `SCANNER`, `BINOCULAR`, `DOME`, `HAMMERHEAD`,
 and, for a dome, `Canopy`. Both calls return null for a missing identity
 or an invalid enumeration value.
 
+Use `BTFaces.robot_finish(person)` for matching chassis colors. The result
+contains `enamel`, `trim` and `lamp` as Color values. To choose paint
+for an independent part, pass its own seed to `BTFaces.robot_enamel(part)`.
+It draws directly from the `enamel` child of that seed.
+
 All heads face −Z in metres with +Y up. The origin lies between the
 eyes or at the center of the optical mounting plane. Attach the
 unparented node to a body or add it directly to your scene. Free the
@@ -345,6 +350,13 @@ portrait retains its own references until freed.
   its entry. Set `background` to false to stage everything on the main
   thread. Use `job.cancel()` before replacing a pending job. Cancellation
   waits for an active vertex calculation and discards the result.
+  A pending job keeps its generator alive through completion or cancellation.
+- `faces.prepare_resolved(cache, identity, level = 0, background = true)`
+  returns a job for a resolved human identity. Use
+  `faces.prewarm_resolved(cache, identity, level = 0)` to finish the work
+  synchronously. These calls require a cache and a human identity. They
+  return null and false respectively on invalid input. Call
+  `faces.generate_resolved(identity, level, cache)` to use the result.
 
 See the [cast loading example](../addons/btfaces/README.md#detail-and-loading).
 
@@ -419,6 +431,13 @@ out-of-range inputs or nonfinite numbers produce an error. Use
 `BTFaces.History.validate(values)` to check a direct dictionary.
 An invalid or empty timeline or invalid sample age returns `{}`.
 An empty history leaves the generator at its seeded appearance.
+
+For an unedited base pigment, `BTFaces.History.skin_color(person, base, values)`
+applies the person's response to sun in a validated sample. Use
+`identity.skin_color` directly for a resolved portrait. It already accounts
+for the sample and honors explicit skin tone edits.
+`BTFaces.History.response(person, key)` gives a stable multiplier from
+0.75 up to 1 for a named sensitivity under the person's `history` seed.
 
 The [workshop](../docs/controls.md#life-history) uses the same samples.
 The optional `history_editor.gd` dialog takes two arrays, a shared age and

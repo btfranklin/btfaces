@@ -45,7 +45,9 @@ func check_response(outdoor, recovery):
 	e.history = outdoor.sample(55.)
 	var t := faces.get_traits(person,e)
 	assert(t.history.tan > .6 and t.history.lines.crow_feet > 0.)
-	assert(BTFaces.Surfaces.skin_color(t).r < BTFaces.Surfaces.skin_color(baseline).r)
+	var base := BTFaces.Surfaces.skin_color(baseline)
+	var tanned := History.skin_color(person, base, e.history)
+	assert(tanned.r < base.r and tanned == BTFaces.Surfaces.skin_color(t))
 	e.history = recovery.sample(55.)
 	var lean := faces.generate_vertices(person,e)
 	assert(lean != neutral)
@@ -83,7 +85,7 @@ func check_workshop(data: Dictionary):
 	pair.sliders[0].value = 70.
 	assert(pair.sliders[1].value == 70. and pair.labels[1].text.contains("70.00"))
 	assert(app.edits.history == Editor.sample(data,0,55.))
-	assert(app.code.text.contains("BTFaces.History"))
+	preload("workshop.gd").check_example(app)
 	pair.hide()
 	app._history_dialog()
 	var dialog := app.get_child(-1) as Editor

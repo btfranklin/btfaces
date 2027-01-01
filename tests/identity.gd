@@ -21,16 +21,24 @@ func _initialize():
 	var copy := identity.traits
 	copy.age_years = 80.
 	assert(identity.age_years == 12.5 and identity.history.sun == .4)
-	var actual := faces.generate_resolved(identity, 1) as BTFaces.Portrait
+	var cache := BTFaces.PortraitCache.new(1)
+	assert(faces.prewarm_resolved(cache, identity, 1))
+	var actual := faces.generate_resolved(identity, 1, cache) as BTFaces.Portrait
+	assert(cache.hits == 1)
 	assert(actual.skin_color == expected.skin_color and actual.skin_color == identity.skin_color)
 	assert(actual.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] == expected.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
 	actual.free()
 	expected.free()
 	for type in [BTFaces.HeadType.ROBOT, BTFaces.HeadType.SKULL]:
 		var machine := faces.resolve(seed, null, type)
-		var head := faces.generate_resolved(machine)
-		var direct := faces.generate_head(seed, type)
-		assert(head.mesh.resource_name == direct.mesh.resource_name and head != direct)
+		var head := faces.generate_resolved(machine) as BTFaces.Articulated
+		var direct := faces.generate_head(seed, type) as BTFaces.Articulated
+		assert(head.mesh.get_faces() == direct.mesh.get_faces())
+		assert(head.rig != direct.rig and head.rig.get_bone_count() == direct.rig.get_bone_count())
+		head.sample_at(1.15)
+		direct.sample_at(1.15)
+		for bone in head.rig.get_bone_count():
+			assert(head.rig.get_bone_pose(bone).is_equal_approx(direct.rig.get_bone_pose(bone)))
 		head.free()
 		direct.free()
 	print("Resolved identities passed")

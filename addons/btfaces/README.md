@@ -53,6 +53,12 @@ With BTHumanoids installed, pass that identity to
 head. The actor owns its head and fits the neck. The caller owns the
 separate portrait. Free each node when you have finished with it.
 
+Use `identity.skin_color` directly for exposed skin. It already includes
+the effect of sun and explicit tone edits. For machines,
+`BTFaces.robot_finish(person)` returns the colors `enamel`, `trim` and
+`lamp`. Use `BTFaces.robot_enamel(part)` with a replacement part's own
+seed to give it an independent paint choice.
+
 ## Head motion
 
 Skulls and robots are `BTFaces.Articulated` mesh instances. They start
@@ -244,6 +250,11 @@ Both counts are zero when hair is hidden. Full and Medium keep individual
 fibers. Low and Distant use solid sections with zero individual strands.
 A tall hairstyle does not increase the height used to choose detail.
 For two cameras, give each its own portrait and share the cache.
+
+For a resolved human identity, use `faces.prepare_resolved(cache, identity, 2)`
+to stage Low detail or `faces.prewarm_resolved(cache, identity, 2)` to load
+it synchronously. Create the head with `faces.generate_resolved(identity, 2, cache)`.
+A job retains its generator until completion or cancellation.
 
 For a menu, create a bounded cache and prepare the cast during loading.
 This example builds Low directly. Keep the cache alive while the menu uses it.

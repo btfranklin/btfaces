@@ -5,7 +5,7 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _check_example(workshop: Control) -> void:
+static func check_example(workshop: Control) -> void:
 	# Run the exact code copied into a consumer's node.
 	var example := GDScript.new()
 	example.source_code = "extends Node\nfunc build():\n" + workshop.code.text.indent("\t")
@@ -27,6 +27,15 @@ func _check_example(workshop: Control) -> void:
 		sample.free()
 		return
 	assert(portrait.detail_level == workshop.studio.subject.detail_level)
+	assert(portrait.is_processing() == workshop.studio.subject.is_processing())
+	assert(portrait.skin_color == workshop.studio.subject.skin_color)
+	assert(portrait.get_headwear() == workshop.studio.subject.get_headwear())
+	var air: Dictionary = workshop.studio.subject.get_air_sample()
+	var copied_air: Dictionary = portrait.get_air_sample()
+	assert(air.is_empty() == copied_air.is_empty())
+	if air:
+		assert(is_equal_approx(air.time, copied_air.time))
+		assert(air.wind.is_equal_approx(copied_air.wind))
 	assert(portrait.playing == workshop.studio.subject.playing)
 	assert(is_equal_approx(portrait.elapsed, workshop.studio.subject.elapsed))
 	var expected: Dictionary = workshop.studio.subject.get_pose()
@@ -57,8 +66,7 @@ func _check_detail(workshop: Control) -> void:
 		assert(head.detail_level == level and studio.original == head.mesh)
 		assert(workshop.status.text.contains("Scalp   ·   %d triangles" % head.hair_cost().triangles))
 		assert(head.get_pose().blink_left == .75)
-		assert(workshop.code.text.contains("generate_portrait(person, controls, %d)" % level))
-		_check_example(workshop)
+		check_example(workshop)
 	workshop._mode(2)
 	assert(workshop.detail.disabled and studio.original == full and head.mesh == studio.lines)
 	workshop._mode(0)
@@ -73,8 +81,7 @@ func _check_detail(workshop: Control) -> void:
 		assert(head.detail_level == BTFaces.Portrait.level_for_pixels(pixels))
 		assert(studio.original == head.mesh and head.get_pose().blink_left == .75)
 		assert(workshop.detail_info.text.begins_with(workshop.DETAIL[head.detail_level]))
-	assert(workshop.code.text.contains("set_auto_detail("))
-	_check_example(workshop)
+	check_example(workshop)
 	workshop._toggle_gallery()
 	assert(not head.is_processing() and workshop.detail.disabled)
 	workshop._toggle_gallery()
@@ -100,12 +107,10 @@ func _check_contours(workshop: Control) -> void:
 	workshop._render()
 	assert(workshop.readouts[cheek].text == "-0.80")
 	assert(workshop.slider_list[cheek].tooltip_text.contains("-0.40"))
-	assert(workshop.code.text.contains("controls.contour_strength = 0.50"))
-	_check_example(workshop)
+	check_example(workshop)
 	workshop.slider_list[strength].value = 0.0
 	workshop._render()
-	assert(workshop.code.text.contains("controls.contour_strength = 0.00"))
-	assert(workshop.code.text.contains("controls.cheek_fullness = -0.80"))
+	check_example(workshop)
 	workshop.readouts[strength].pressed.emit()
 	assert(workshop.edits.contour_strength == null and workshop.readouts[cheek].text == "-0.80")
 	workshop._clear()
@@ -119,14 +124,12 @@ func _check_grooming(workshop: Control) -> void:
 	workshop.styles.beard_style.item_selected.emit(BTFaces.STYLES.beard_style.find("full") + 1)
 	workshop.slider_list[workshop.keys.find("thinning")].value = 0.1
 	workshop._render()
-	assert(workshop.code.text.contains('controls.hair_style = "swept"'))
-	assert(workshop.code.text.contains('controls.beard_style = "full"'))
 	workshop.layers.scalp.button_pressed = false
 	var portrait: MeshInstance3D = workshop.studio.subject
 	assert(not portrait.get_node("scalp").visible and portrait.get_node("beard").visible)
 	workshop.uncovered.button_pressed = true
 	assert(not portrait.get_node("beard").visible and workshop.layers.beard.disabled)
-	_check_example(workshop)
+	check_example(workshop)
 	workshop.uncovered.button_pressed = false
 	assert(not portrait.get_node("scalp").visible and portrait.get_node("beard").visible)
 	workshop._mode(1)
@@ -138,7 +141,7 @@ func _check_grooming(workshop: Control) -> void:
 	workshop._render()
 	assert(not workshop.studio.subject.has_node("scalp"))
 	assert(not workshop.studio.subject.has_node("beard"))
-	_check_example(workshop)
+	check_example(workshop)
 	workshop.styles.hair_style.item_selected.emit(0)
 	workshop._render()
 	assert(workshop.edits.hair_style == null and workshop.edits.beard_style == "clean")
@@ -160,8 +163,7 @@ func _check_grooming(workshop: Control) -> void:
 	workshop.breeze.item_selected.emit(4)
 	workshop.gusts.button_pressed = true
 	assert(workshop.studio.subject.get_air_sample().wind.x < 0.)
-	assert("sample_hair_motion" in workshop.code.text)
-	_check_example(workshop)
+	check_example(workshop)
 	workshop.breeze.select(0)
 	workshop.breeze.item_selected.emit(0)
 	workshop.keep_cut.button_pressed = true
@@ -174,7 +176,7 @@ func _check_grooming(workshop: Control) -> void:
 	assert(workshop.studio.subject.has_node("HatAnchor/Example"))
 	workshop.prop.item_selected.emit(1)
 	var garment := workshop.studio.subject.get_node("HatAnchor/TestProp") as Node3D
-	assert("fit_headwear" in workshop.code.text)
+	check_example(workshop)
 	workshop.prop.item_selected.emit(2)
 	assert("Incompatible" in workshop.fit_message.text)
 	assert(garment == workshop.studio.subject.get_node("HatAnchor/TestProp"))
@@ -236,9 +238,7 @@ func _check_pose(workshop: Control) -> void:
 	assert(workshop.studio.subject == head and workshop.person.hex == identity)
 	assert(not head.playing and head.elapsed == 1.25)
 	assert(head.get_pose().blink_left == 1.0 and head.get_pose().gaze_x == -0.5)
-	assert(workshop.code.text.contains('portrait.set_pose("smile"'))
-	assert(not workshop.code.text.contains("controls.gaze_x"))
-	_check_example(workshop)
+	check_example(workshop)
 	pose.playback.pressed.emit()
 	assert(head.playing and pose.is_processing())
 	head.hide()
@@ -270,7 +270,7 @@ func _check_pose(workshop: Control) -> void:
 	assert(workshop.studio.subject.get_pose() == frozen)
 	pose.reset_button.pressed.emit()
 	assert(workshop.studio.subject.get_pose() == neutral)
-	assert(not workshop.code.text.contains("set_pose") and not workshop.code.text.contains("sample_at"))
+	check_example(workshop)
 	pose.playback.pressed.emit()
 	workshop._move(1)
 	assert(not workshop.studio.subject.playing and not pose.is_processing())
@@ -286,8 +286,7 @@ func _check_head_types(workshop: Control) -> void:
 	workshop.head_type.item_selected.emit(BTFaces.HeadType.SKULL)
 	assert(workshop.person.hex == original_id and not workshop.human_panel.visible)
 	assert(workshop.pose.head == null and not workshop.pose.is_processing())
-	assert(workshop.code.text.contains("HeadType.SKULL"))
-	_check_example(workshop)
+	check_example(workshop)
 	workshop._orient(2)
 	assert(is_equal_approx(studio.pivot.rotation.y, -PI / 2))
 	workshop.head_type.item_selected.emit(BTFaces.HeadType.HUMAN)
@@ -315,9 +314,8 @@ func _check_head_types(workshop: Control) -> void:
 	click.position = workshop.gallery_layer.size * .5 - spacing * Vector2(2 * workshop.Studio.GALLERY_RATIO, 2)
 	workshop._pick(click)
 	assert(workshop.identity == "port/00" and not workshop.gallery_layer.visible)
-	assert(workshop.code.text.contains("RobotLayout.DOME"))
 	assert(studio.original.get_faces() == workshop.gallery.pivot.get_child(0).mesh.get_faces())
-	_check_example(workshop)
+	check_example(workshop)
 	workshop._mode(1)
 	assert(studio.subject.material_override == studio.clay)
 	assert(studio.subject.mesh.get_surface_count() + 1 == studio.original.get_surface_count())
@@ -330,11 +328,9 @@ func _check_head_types(workshop: Control) -> void:
 		assert(workshop.robot_layout.get_item_text(index) == key.capitalize())
 		workshop.robot_layout.item_selected.emit(index)
 		assert(studio.original.resource_name == key.to_pascal_case())
-		assert(workshop.code.text.contains("RobotLayout." + key))
-	_check_example(workshop)
+		check_example(workshop)
 	workshop.robot_layout.item_selected.emit(0)
-	assert(workshop.code.text.contains("HeadType.ROBOT"))
-	_check_example(workshop)
+	check_example(workshop)
 	workshop.head_type.item_selected.emit(BTFaces.HeadType.HUMAN)
 	assert(workshop.studio.subject is BTFaces.Portrait and workshop.export_button.visible)
 
@@ -346,11 +342,10 @@ func _check_head_motion(workshop: Control) -> void:
 	assert(motion.visible and motion.jaw_row.visible and not skull.playing)
 	motion.timeline.value = 1.25
 	assert(is_equal_approx(skull.time_seconds, 1.25) and skull.jaw_open > 0.0)
-	_check_example(workshop)
+	check_example(workshop)
 	motion.jaw.value = .8
 	assert(is_equal_approx(skull.jaw_open, .8) and not skull.playing)
-	assert(workshop.code.text.contains("head.set_jaw("))
-	_check_example(workshop)
+	check_example(workshop)
 	workshop._mode(2)
 	var wire_arrays := skull.mesh.surface_get_arrays(0)
 	assert(wire_arrays[Mesh.ARRAY_BONES].has(skull.rig.find_bone("Mandible")))
@@ -358,7 +353,7 @@ func _check_head_motion(workshop: Control) -> void:
 	workshop._mode(0)
 	motion.reset_button.pressed.emit()
 	assert(skull.jaw_open == 0.0 and skull.time_seconds == 0.0)
-	_check_example(workshop)
+	check_example(workshop)
 
 	workshop.head_type.item_selected.emit(BTFaces.HeadType.ROBOT)
 	workshop.robot_layout.item_selected.emit(BTFaces.RobotLayout.keys().find("SENTINEL"))
@@ -372,7 +367,7 @@ func _check_head_motion(workshop: Control) -> void:
 	var elapsed := robot.time_seconds
 	assert(elapsed > 1.6)
 	workshop._example()
-	_check_example(workshop)
+	check_example(workshop)
 	workshop._toggle_gallery()
 	await process_frame
 	assert(not motion.visible and not motion.is_processing() and not robot.playing)
@@ -393,7 +388,8 @@ func _run() -> void:
 	workshop.slider_list[2].value = 1.5
 	await process_frame
 	await process_frame
-	assert(workshop.code.text.contains("controls.jaw = 1.50"))
+	assert(workshop.edits.jaw == 1.5)
+	check_example(workshop)
 	workshop._restore(2)
 	assert(workshop.edits.jaw == null)
 	var identity: String = workshop.person.hex
@@ -405,7 +401,7 @@ func _run() -> void:
 		slider.value = slider.min_value
 		slider.value = slider.max_value
 		workshop._render()
-		assert(workshop.code.text.contains("controls.%s = %.2f" % [key, slider.max_value]))
+		assert(is_equal_approx(workshop.edits.get(key), slider.max_value))
 		assert(workshop.person.hex == identity)
 		workshop._restore(i)
 		assert(workshop.edits.get(key) == null and slider.value == original)
@@ -442,14 +438,13 @@ func _run() -> void:
 	var portrait: MeshInstance3D = workshop.studio.subject
 	workshop.layers.brows.button_pressed = false
 	assert(not portrait.get_node("brows").visible and portrait.get_node("lashes").visible)
-	assert(workshop.code.text.contains('portrait.set_layer("brows", false)'))
 	assert(workshop.edits.brow_density == null and workshop.person.hex == identity)
 	workshop.slider_list[workshop.keys.find("brow_arch")].value = 0.75
 	workshop.slider_list[15].value = 76
 	workshop._render()
 	portrait = workshop.studio.subject
 	assert(not portrait.get_node("brows").visible and portrait.get_node("lashes").visible)
-	_check_example(workshop)
+	check_example(workshop)
 	workshop._mode(1)
 	assert(portrait.material_override != null and workshop.layers.lashes.disabled)
 	assert(not portrait.get_node("lashes").visible)
@@ -461,7 +456,7 @@ func _run() -> void:
 	assert(not portrait.get_node("lashes").visible)
 	workshop._clear()
 	assert(workshop.layers.brows.button_pressed and workshop.layers.lashes.button_pressed)
-	assert(not workshop.code.text.contains("set_layer"))
+	check_example(workshop)
 	workshop.layers.lashes.button_pressed = false
 	workshop._mode(2)
 	workshop.slider_list[15].value = 76

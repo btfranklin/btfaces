@@ -13,11 +13,24 @@ var trim: Color
 var lamp: Color
 
 
+static func enamel_color(part: Seedpath.Seed) -> Color:
+	return Color(PAINTS[part.child("enamel").random().below(PAINTS.size())])
+
+
+static func finish_colors(robot: Seedpath.Seed) -> Dictionary:
+	return {
+		"enamel": enamel_color(robot),
+		"lamp": Color(LAMPS[robot.child("signal").random().below(LAMPS.size())]),
+		"trim": Color("778087") if robot.child("metal").random().below(2) else Color("a98558"),
+	}
+
+
 func configure(person: Seedpath.Seed) -> void:
 	seed = person.child("robot")
-	enamel = Color(PAINTS[choice("enamel", PAINTS.size())])
-	lamp = Color(LAMPS[choice("signal", LAMPS.size())])
-	trim = Color("778087") if choice("metal", 2) else Color("a98558")
+	var colors := finish_colors(seed)
+	enamel = colors.enamel
+	lamp = colors.lamp
+	trim = colors.trim
 
 
 func choice(key: String, count: int) -> int:

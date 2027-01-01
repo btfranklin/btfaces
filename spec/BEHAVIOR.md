@@ -65,6 +65,8 @@ Generated selection samples all ten layouts. Growing this set can change
 which layout a given person gets. Specify the layout to keep the family
 fixed. Each assembly below uses its own child of `robot` for construction
 details and shares the person's paint, trim and signal choices.
+[Robot finishes](API.md#head-types) sample the `enamel`, `metal` and
+`signal` children of `robot` even when no head has been built.
 
 All ten layouts use a muted palette and
 [shared camera parts](../addons/btfaces/internal/optical.gd). The layout
@@ -297,6 +299,11 @@ all available layers. Visibility, clock, pose and camera settings are
 per-instance and never change a cached entry. A level change reapplies
 the current pose and layer choices. The neutral geometry, plain generation
 calls and OBJ stay at full resolution.
+
+A [loading job](API.md#detail-and-loading) keeps its generator alive
+until it finishes or is cancelled. Only completed jobs publish entries.
+Preparing a resolved human and generating from the same snapshot, level
+and cache reuse that entry until eviction.
 
 ## Hair motion
 

@@ -10,7 +10,7 @@ same seed reproduces.
 
 | Task | Start here | How it works |
 | --- | --- | --- |
-| Share an identity | [Resolve once](../spec/API.md#resolved-identities) | [Snapshot rules](../spec/BEHAVIOR.md#shared-identity) |
+| Share an identity and match skin or robot finishes | [Resolve once](../spec/API.md#resolved-identities) | [Snapshot rules](../spec/BEHAVIOR.md#shared-identity) and [robot colors](../spec/API.md#head-types) |
 | Choose a human, skull or robot | [Head types](../spec/API.md#head-types) | [Generation paths](architecture.md#generation-paths) |
 | Generate a child or teenager | [Age in years](controls.md#traits) | [Childhood and adolescence](architecture.md#childhood-and-adolescence) |
 | Age an adult | [Regional aging](controls.md#regional-aging), [facial volume](controls.md#facial-volume) and [creases](controls.md#creases) | [Adult aging](architecture.md#adult-aging) and [skin shading](architecture.md#skin) |
@@ -25,7 +25,7 @@ same seed reproduces.
 | Animate a portrait | [Pose controls](controls.md#pose) | [Timing and overrides](../spec/BEHAVIOR.md#motion) |
 | Open a jaw or drive robot optics | [Head motion](../spec/API.md#head-motion) | [Skull and ten robot mechanisms](../spec/BEHAVIOR.md#articulated-heads) |
 | Attach a head to a character | [Using BTHumanoids](architecture.md#using-bthumanoids) | [Fit a custom collar](../spec/API.md#attaching-a-portrait-to-a-body) |
-| Prepare a cast or zoom the camera | [Detail and loading](../spec/API.md#detail-and-loading) | [Pixel thresholds](controls.md#portrait-detail) and [reuse](architecture.md#loading-and-reuse) |
+| Prepare a cast from seeds or snapshots, or zoom the camera | [Detail and loading](../spec/API.md#detail-and-loading) | [Pixel thresholds](controls.md#portrait-detail) and [reuse](architecture.md#loading-and-reuse) |
 
 ## Inspect and maintain the library
 
