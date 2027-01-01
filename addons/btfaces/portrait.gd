@@ -1,6 +1,9 @@
 extends MeshInstance3D
 ## A head with optional, independently visible attachment meshes.
 
+## Independent portrait motion can move mounted equipment between body poses.
+signal fittings_changed
+
 const Motion := preload("internal/motion.gd")
 const Schedule := preload("internal/schedule.gd")
 const CHANNELS := {
@@ -36,6 +39,8 @@ var _layers := {}
 var _enabled := {}
 var _grooming := true
 var _skin: ShaderMaterial
+var _back := Transform3D.IDENTITY
+var _depth := 0.
 var _collar := Transform3D.IDENTITY
 var _radii := Vector2.ZERO
 
@@ -54,6 +59,82 @@ var _height: float
 var _build: Callable
 var _shared := false
 var _levels := {}
+var _fit: Dictionary
+var _markers := {}
+var _turn := Transform3D.IDENTITY
+
+
+## Neutral anatomical fit, unaffected by detail, pose, clothing or temporary grooming.
+func get_head_fit() -> Dictionary:
+	return _fit.duplicate(true)
+
+
+## Neutral guide snapshots. A diagnostic cap can show compression and rear routing.
+func get_hair_guides() -> Array:
+	return _levels[_level].groom.locks.duplicate(true)
+
+
+func inspect_cap(gap := .012, rear := .022) -> Dictionary:
+	return preload("internal/cap_fit.gd").solve(_fit, _levels[_level].groom.locks, gap, rear)
+
+
+## Current ellipsoid frames, in the same local space as the live attachment markers.
+func get_head_colliders() -> Dictionary:
+	var shapes: Dictionary = _fit.colliders.duplicate(true)
+	for part in shapes.values():
+		part.center = _turn * part.center
+		part.basis = _turn.basis
+	return shapes
+
+
+func _install_fittings(profile: Dictionary) -> void:
+	_fit = profile
+	for key in _fit.anchors:
+		var marker := Marker3D.new()
+		marker.name = key
+		marker.transform = _fit.anchors[key]
+		if key == "HatAnchor":
+			marker.set_meta("hat_size", _fit.band.inner_radii)
+			marker.set_meta("crown_height", _fit.crown.height)
+		_markers[key] = marker
+		add_child(marker)
+
+
+func _turn_fittings(frame: Transform3D) -> void:
+	if frame == _turn:
+		return
+	_turn = frame
+	for key in _markers:
+		_markers[key].transform = frame * _fit.anchors[key]
+	fittings_changed.emit()
+
+
+## Optional body contact. Express the chest in portrait space with +Z toward the back.
+func fit_back(chest: Transform3D, depth: float) -> bool:
+	if not is_finite(depth) or depth <= 0. or not chest.is_finite():
+		return false
+	if chest.basis.determinant() <= 0. or not chest.basis.is_equal_approx(chest.basis.orthonormalized()):
+		return false
+	_back = chest
+	_depth = depth
+	_apply_back()
+	return true
+
+
+func clear_back() -> void:
+	_depth = 0.
+	_apply_back()
+
+
+func _apply_back() -> void:
+	var layer := _layers.get("scalp") as MeshInstance3D
+	if not layer or not layer.mesh:
+		return
+	var shader := layer.get_active_material(0) as ShaderMaterial
+	if shader:
+		shader.set_shader_parameter("back_depth", _depth)
+		shader.set_shader_parameter("chest", _back)
+	layer.extra_cull_margin = .22 if _depth > 0. else 0.
 
 
 ## Attach the lower neck to an ellipse in the portrait's coordinates (meters).
@@ -91,6 +172,7 @@ func _init(entry: Dictionary, person: Seedpath.Seed, level: int, build: Callable
 	visibility_changed.connect(_update_processing)
 	for key in CHANNELS:
 		_pose[key] = 0.0
+	_install_fittings(entry.fit)
 	_levels[level] = entry
 	_show_level(level)
 
@@ -181,6 +263,9 @@ func _show_level(level: int) -> void:
 	for key in _layers:
 		if not entry.layers.has(key):
 			_layers[key].visible = false
+			if _shared and _layers[key].mesh:
+				for i in _layers[key].get_surface_override_material_count():
+					_layers[key].set_surface_override_material(i, null)
 			_layers[key].mesh = null
 	for key in entry.layers:
 		if not _layers.has(key):
@@ -190,6 +275,7 @@ func _show_level(level: int) -> void:
 			_layers[key] = node
 		_install(_layers[key], entry.layers[key])
 		set_layer(key, _enabled.get(key, true))
+	_apply_back()
 	_motion = null
 	_evaluate()
 
@@ -281,12 +367,14 @@ func _evaluate() -> void:
 		_timing().sample(_elapsed, _pose)
 	_pose.merge(_directed, true)
 	if not _idle and _directed.is_empty():
+		_turn_fittings(Transform3D.IDENTITY)
 		if _motion:
 			_motion.reset()
 		return
 	if not _motion:
 		_motion = Motion.new(self)
-	_motion.apply(_pose, _schedule.rotation if _idle else Vector3.ZERO, _schedule.rise if _idle else 0.0)
+	_turn_fittings(_motion.apply(_pose, _schedule.rotation if _idle else Vector3.ZERO,
+			_schedule.rise if _idle else 0.0))
 
 
 func _update_processing() -> void:
@@ -316,6 +404,6 @@ func _notification(what: int) -> void:
 	# Detach private overrides before Godot destroys the shared mesh users.
 	if what == NOTIFICATION_PREDELETE and _shared:
 		for part in [self] + _layers.values():
-			if is_instance_valid(part):
+			if is_instance_valid(part) and part.mesh:
 				for i in part.get_surface_override_material_count():
 					part.set_surface_override_material(i, null)

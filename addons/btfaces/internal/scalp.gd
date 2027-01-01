@@ -4,6 +4,8 @@ extends RefCounted
 const Pigment := preload("hair_color.gd")
 const Fibers := preload("scalp.gdshader")
 
+const Guides := preload("hair_guides.gd")
+const Locks := preload("locks.gd")
 var scalp := PackedInt32Array()
 var triangles := PackedInt32Array()
 var rest := PackedVector3Array()
@@ -39,6 +41,10 @@ func _init(data, surfaces, level := 0) -> void:
 		# Stratify root sampling by reference area, never by deformed area.
 		var area := (b - p).cross(c - p).length() * .5
 		counts.append(maxi(1, roundi(area / 23.0)))
+
+
+func plan(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary, fit: Dictionary) -> Guides:
+	return Guides.new(points, person.child("face", "hair"), traits, fit, layouts.at_level(0)[0], model.rest)
 
 
 static func _axis(p: Vector3) -> Vector3:
@@ -105,38 +111,66 @@ class Style:
 	var curl: float
 	var part: float
 	var wave: float
+	var cut: String
+	var fullness: float
+	var whorl: float
+	var fiber: float
+	var comb: float
 
 	func _init(traits: Dictionary, seed_node: Seedpath.Seed) -> void:
-		crop = traits.hair_style == "crop"
+		cut = traits.hair_style
+		crop = cut in ["buzz", "crop", "mohawk", "shaved_sides", "undercut", "cornrows"]
+		comb = traits.comb
+		whorl = traits.whorl
+		fiber = clampf(traits.shaft_width / 73., .6, 1.52)
+		fullness = .67 + .6 * traits.fullness
 		curly = traits.hair_style == "curly"
-		parted = traits.hair_style == "parted"
+		parted = cut in ["center_part", "parted", "bob", "straight", "layered", "wavy"]
 		side = 1.0 if seed_node.child("sweep").random().below(2) else -1.0
 		curl = traits.curl
-		part = side * (10 + 26 * seed_node.child("part").random().random())
+		part = traits.hair_part * (4. if cut == "center_part" else 36.)
 		wave = seed_node.child("wave").random().random() * TAU
 
 	func top(p: Vector3) -> float:
 		return smoothstep(26, 91, p.y) * (1.0 - smoothstep(78, 152, p.z))
 
+	func boundary(p: Vector3, distance: float) -> float:
+		match cut:
+			"receding":
+				return distance - smoothstep(51., 4., p.z) * (12. + 22. * smoothstep(9., 39., absf(p.x)))
+			"horseshoe":
+				return minf(distance, minf(34. - p.y, p.z - 36.))
+			"crown_loss":
+				return minf(distance, Vector2(p.x, p.z - 91.).length() - 46. if p.y > 34. else distance)
+			"mohawk":
+				return minf(distance, 14. - absf(p.x))
+			"shaved_sides":
+				return minf(distance, 42. - absf(p.x))
+		return distance
+
 	func height(p: Vector3, distance: float) -> float:
 		var h := 4.5 + top(p) * 12.0
 		if crop:
-			h = 1.6
+			h = .55 if cut == "buzz" else 1.6
+		if cut == "crew":
+			h = 1.6 + 9. * top(p)
+		if cut == "slick":
+			h *= .46
 		if curly:
 			h *= 1.18
 		if parted:
 			h *= lerpf(.12 + .88 * smoothstep(0, 20, absf(p.x - part)), 1, smoothstep(76, 112, p.z))
 		h *= 1.0 + .17 * sin(.11 * p.x + wave) * cos(.087 * p.z + .075 * p.y)
-		return h * smoothstep(0, 20, distance)
+		return fullness * h * smoothstep(0, 20, distance)
 
 	func direction(p: Vector3, n: Vector3) -> Vector3:
-		var split := -side * .87
+		var split := 0. if cut == "slick" else -side * .87 + .55 * comb
 		if parted:
 			split = 1.4 * tanh((p.x - part) / 4.0)
-		var whorl := Vector3(p.z - 103, 0, -p.x).normalized() * side
+		var swirl := Vector3(p.z - 103, 0, -p.x).normalized() * whorl
 		var flow := Vector3(0, -1, .17)
 		flow = flow.lerp(Vector3(split, .58, .86), top(p))
-		flow += whorl * .52 * smoothstep(54, 100, p.y)
+		flow += swirl * .52 * smoothstep(54, 100, p.y)
 		flow += Vector3(0, 0, .4) * smoothstep(8, 55, p.y)
 		return flow.slide(n).normalized()
 
@@ -148,7 +182,9 @@ func _lock(batch: Batch, root: Vector3, normal: Vector3, guide: Vector3, height:
 	var radius := 1.24 + r[3] / 190.0
 	var phase := r[4] * TAU / 256.0
 	var step_count := 3 if style.crop else 5
-	var width := radius * (.7 if style.crop else 1.0)
+	var width := radius * (.7 if style.crop else 1.0) * style.fiber
+	if style.cut == "buzz":
+		length *= .38
 	var loft := height + (.2 if style.crop else 1.5) + r[5] / (190.0 if style.crop else 100.0)
 	var sway := (r[6] / 255.0 - .5) * .39
 	if style.curly:
@@ -193,7 +229,7 @@ func _shell(batch: Batch, points: PackedVector3Array, traits: Dictionary, style:
 	var distances := PackedFloat32Array()
 	for i in scalp.size():
 		var p := rest[i]
-		var d := _edge(p, traits.hairline, traits.thinning)
+		var d := style.boundary(p, _edge(p, traits.hairline, traits.thinning))
 		var height := style.height(p, d)
 		var root := points[scalp[i]] * 1000.0
 		var shade := .19 - .095 * cos(p.x * .14 + style.wave) * sin(p.z * .13)
@@ -210,7 +246,7 @@ func _shell(batch: Batch, points: PackedVector3Array, traits: Dictionary, style:
 			batch.indices.append(c)
 
 
-func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary, level: int = 0) -> ArrayMesh:
+func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary, level: int, groom: Guides) -> ArrayMesh:
 	if traits.hair_style == "bare" or traits.thinning >= 1:
 		return null
 	var seed_node := person.child("face", "hair", "scalp")
@@ -225,11 +261,12 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 			shells[level] = get_script().new(model, layouts, level)
 		shells[level]._shell(batch, points, traits, style, base, level)
 		if level == 3:
+			Locks.draw(batch, groom, level)
 			return batch.mesh()
 	var ground := base.darkened(.32)
 	for i in scalp.size():
 		var p := rest[i]
-		var d := _edge(p, traits.hairline, traits.thinning)
+		var d := style.boundary(p, _edge(p, traits.hairline, traits.thinning))
 		var h := style.height(p, d)
 		var root := points[scalp[i]] * 1000.0
 		roots.append(root)
@@ -252,6 +289,8 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 			if level and (i * 11 + k) % (3 if level == 1 else 15):
 				continue
 			var r := seed_node.child(i * 1024 + k).bytes
+			if r[13] / 256. > .46 + .54 * traits.hair_density:
+				continue
 			var u := r[0] / 256.0
 			var v := r[1] / 256.0
 			if u + v > 1.0:
@@ -275,4 +314,5 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 			var color := Pigment.sample(traits, r[10] / 256.0, r[11] / 256.0).lerp(base, .62)
 			color = color.darkened(r[12] / 1900.0)
 			_lock(batch, root, normal, guide, height, style, r, color, level)
+	Locks.draw(batch, groom, level)
 	return batch.mesh()

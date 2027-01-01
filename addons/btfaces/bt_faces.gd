@@ -15,12 +15,14 @@ const Asymmetry := preload("internal/asymmetry.gd")
 const Contours := preload("internal/contours.gd")
 const Aging := preload("internal/aging.gd")
 const Groom := preload("internal/groom.gd")
+const Hairstyles := preload("internal/hairstyles.gd")
+const HeadFit := preload("internal/head_fit.gd")
 const Scalp := preload("internal/scalp.gd")
 const Beard := preload("internal/beard.gd")
 const Portrait := preload("portrait.gd")
 const PortraitCache := preload("portrait_cache.gd")
 const STYLES := {
-	"hair_style": ["bare", "crop", "swept", "parted", "curly"],
+	"hair_style": Hairstyles.NAMES,
 	"beard_style": ["clean", "stubble", "mustache", "goatee", "sideburns", "full"],
 }
 const AGING_REGIONS := ["eyes", "midface", "lower", "skin"]
@@ -29,6 +31,16 @@ const VOLUME_REGIONS := ["temple_volume", "under_eye_volume", "cheek_pad_volume"
 const CREASE_REGIONS := ["forehead_lines", "brow_furrows", "crow_feet", "under_eye_lines",
 		"smile_folds", "corner_folds", "lip_lines"]
 const TRAITS := {
+	"hair_length": [0.0, 1.3],
+	"hair_density": [0.0, 1.0],
+	"shaft_width": [25.0, 135.0],
+	"hair_rise": [0.0, 1.0],
+	"hair_width": [0.0, 1.0],
+	"hair_part": [-1.0, 1.0],
+	"hair_drop": [0.0, 1.0],
+	"whorl": [-1.0, 1.0],
+	"comb": [-1.0, 1.0],
+	"fullness": [0.0, 1.0],
 	"forehead_lines": [0., 1.], "brow_furrows": [0., 1.], "crow_feet": [0., 1.],
 	"under_eye_lines": [0., 1.], "smile_folds": [0., 1.], "corner_folds": [0., 1.],
 	"lip_lines": [0., 1.],
@@ -78,6 +90,7 @@ static var _aging: Aging
 static var _lids: Lids
 static var _surfaces: Surfaces
 static var _groom: Groom
+static var _fittings: HeadFit
 static var _scalp: Scalp
 static var _beard: Beard
 
@@ -132,6 +145,16 @@ class Controls extends RefCounted:
 	var brow_density: Variant = null
 	var brow_arch: Variant = null
 	var lash_length: Variant = null
+	var hair_length: Variant = null
+	var hair_density: Variant = null
+	var shaft_width: Variant = null
+	var hair_rise: Variant = null
+	var hair_width: Variant = null
+	var hair_part: Variant = null
+	var hair_drop: Variant = null
+	var whorl: Variant = null
+	var comb: Variant = null
+	var fullness: Variant = null
 	var hair_style: Variant = null
 	var beard_style: Variant = null
 	var hair_color: Variant = null
@@ -190,8 +213,13 @@ func _sample(channel: Seedpath.Seed) -> float:
 	return sqrt(-2.0 * log(a)) * cos(TAU * b)
 
 
+var last_error := ""
+
+
 func _valid(person: Seedpath.Seed, controls: Controls) -> bool:
+	last_error = ""
 	if person == null:
+		last_error = "A person seed is required."
 		return false
 	_load_human()
 	if _model == null:
@@ -200,10 +228,12 @@ func _valid(person: Seedpath.Seed, controls: Controls) -> bool:
 		for key in STYLES:
 			var style: Variant = controls.get(key)
 			if style != null and (typeof(style) != TYPE_STRING or not STYLES[key].has(style)):
+				last_error = "%s needs a supported style." % key
 				return false
 		for key in CONTROLS + TRAITS.keys():
 			var value: Variant = controls.get(key)
 			if value != null and (typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(value)):
+				last_error = "%s needs a finite number." % key
 				return false
 	return true
 
@@ -226,7 +256,6 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 	var count := STYLES.beard_style.size() - 1
 	var beard_index := maxi(0, beard.child("style").random().below(count * 2) - count + 1)
 	var traits := {
-			"hair_style": STYLES.hair_style[hair.child("style").random().below(STYLES.hair_style.size())],
 			"beard_style": STYLES.beard_style[beard_index],
 			"hair_color": hair.child("pigment").random().random(),
 			"thinning": pow(_unit(hair, "thinning"), 3),
@@ -239,6 +268,7 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 			"skin_tone": tone.uint32() / 4294967296.0,
 			"asymmetry": .55 + .4 * strength.uint32() / 4294967296.0,
 			"age_years": 18.0 + 67.0 * age.uint32() / 4294967296.0}
+	Hairstyles.parameters(hair, traits)
 	# Shared timing moves all four onsets a few years. Severity is independent.
 	var timing := person.child("face", "age")
 	var shift := 8.0 * _unit(timing, "timing") - 4.0
@@ -267,6 +297,8 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 		for key in TRAITS:
 			if controls.get(key) != null:
 				traits[key] = clampf(controls.get(key), TRAITS[key][0], TRAITS[key][1])
+	if not traits.has("hair_style"):
+		traits.hair_style = Hairstyles.choose(hair, traits)
 	if traits.age_years < 18.0:
 		var maturity := smoothstep(13.0, 18.0, traits.age_years)
 		if controls.thinning == null:
@@ -434,6 +466,10 @@ func _request(person: Seedpath.Seed, controls: Controls, level: int, cache: Port
 	if level < 0 or level > 3 or not _valid(person, controls):
 		return {}
 	var traits := get_traits(person, controls)
+	var required: float = Hairstyles.LENGTH[traits.hair_style]
+	if traits.hair_length < required:
+		last_error = "hair_length needs at least %.1f cm for %s." % [100. * required, traits.hair_style]
+		return {}
 	var weights := get_weights(person, controls)
 	var key := ""
 	if cache:
@@ -499,6 +535,8 @@ func _start(level: int, request: Dictionary, background: bool) -> Preparation:
 		job._entry = cache._find(key)
 		if not job._entry.is_empty():
 			request.points = job._entry.points
+			request.fit = job._entry.fit
+			request.groom = job._entry.groom
 			return job
 	_initialize_tables()
 	if request.points.is_empty() and background:
@@ -523,15 +561,22 @@ func _advance(job: Preparation, level: int, request: Dictionary, key: String) ->
 				request.points = _fit(points, person, request.weights, traits)
 		1:
 			request.mesh = _mesh(points, person, traits, true, level)
+			if not request.has("fit"):
+				if _fittings == null:
+					_fittings = HeadFit.new(_model, _surfaces)
+				request.fit = _fittings.measure(points, _model)
 		2:
 			if _groom == null:
 				_groom = Groom.new(_model, _lids, _surfaces)
 			request.layers = _groom.build(points, person, traits, {}, level)
+			if _scalp == null:
+				_scalp = Scalp.new(_model, _surfaces)
+			if not request.has("groom"):
+				request.groom = _scalp.plan(points, person, traits, request.fit)
+				request.fit.hair = request.groom.profile()
 		3:
-			if traits.hair_style != "bare":
-				if _scalp == null:
-					_scalp = Scalp.new(_model, _surfaces)
-				var scalp := _scalp.build(points, person, traits, level)
+			if request.groom.covered:
+				var scalp := _scalp.build(points, person, traits, level, request.groom)
 				if scalp:
 					request.layers.scalp = scalp
 		4:
@@ -541,7 +586,8 @@ func _advance(job: Preparation, level: int, request: Dictionary, key: String) ->
 				var beard := _beard.build(points, person, traits, level)
 				if beard:
 					request.layers.beard = beard
-			job._entry = {"mesh": request.mesh, "layers": request.layers, "points": points}
+			job._entry = {"mesh": request.mesh, "layers": request.layers, "points": points, "fit": request.fit,
+					"groom": request.groom}
 			if request.cache:
 				request.cache._store(key, job._entry)
 	job._stage += 1

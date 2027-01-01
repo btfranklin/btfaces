@@ -203,6 +203,21 @@ beard style is clean. Multiply default beard density and thinning by
 take precedence. Scalp style and root choices stay fixed. Brows retain their own aging rate.
 Changing beard style has no effect on scalp sampling, brows or anatomy.
 
+## Head fittings
+
+[Neutral measurements](API.md#head-fittings) come from the final full
+head before dressing. A portrait reuses them across detail changes.
+Mutating a snapshot cannot affect the wearer or another cached copy.
+Each live marker equals the rigid shader turn and rise times the neutral
+frame. A pose reset restores the frame. Blinking and jaw motion leave
+the band fixed. Only the mounted portrait receives its body contacts.
+
+The [style catalog](../docs/controls.md#hair-studio) draws each parameter
+from its own child of `face/hair`. Automatic style uses the ordered
+feasible options, restricted to sparse cuts above .75 innate thinning.
+Each reference guide has an independent ID under `face/hair/guides`.
+The cut and cap preview preserve the anatomy and intrinsic hair inputs.
+
 ## Motion
 
 The portrait clock uses named children of `face/motion`. The keys

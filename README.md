@@ -40,6 +40,8 @@ identity and edits into a game. For humans, **Export OBJ** saves geometry and li
 
 Choose **Aging** to compare two ages, adjust [facial volume](docs/controls.md#facial-volume)
 in clay and switch to **Shaded** to inspect [creases](docs/controls.md#creases) during a smile.
+Use **Grooming** to [try 41 hairstyles](docs/controls.md#hair-studio),
+compare the same person with a different cut and inspect their fitted glasses and earrings.
 
 ![The workshop showing port/08 and its anatomical controls](docs/images/workshop.jpg)
 

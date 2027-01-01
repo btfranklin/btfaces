@@ -15,6 +15,8 @@ same seed reproduces.
 | Age an adult | [Regional aging](controls.md#regional-aging), [facial volume](controls.md#facial-volume) and [creases](controls.md#creases) | [Adult aging](architecture.md#adult-aging) and [skin shading](architecture.md#skin) |
 | Shape a human face | [Measurements, age and contours](controls.md) | [Human heads](../spec/BEHAVIOR.md#human-heads) |
 | Change hair, brows or lashes | [Grooming](controls.md#grooming) | [Portrait layers](../spec/API.md#portrait-layers) |
+| Cut, gather and pin hair | [Hair studio](controls.md#hair-studio) | [Guide construction](architecture.md#scalp-and-facial-hair) |
+| Fit a hat, glasses or earrings | [Head fittings](../spec/API.md#head-fittings) | [Attachment frames](../spec/BEHAVIOR.md#head-fittings) |
 | Animate a portrait | [Pose controls](controls.md#pose) | [Timing and overrides](../spec/BEHAVIOR.md#motion) |
 | Open a jaw or drive robot optics | [Head motion](../spec/API.md#head-motion) | [Skull and ten robot mechanisms](../spec/BEHAVIOR.md#articulated-heads) |
 | Attach a head to a character | [Using BTBodies](architecture.md#using-btbodies) | [Fit a custom collar](../spec/API.md#attaching-a-portrait-to-a-body) |
@@ -27,7 +29,7 @@ same seed reproduces.
 - [Model sources and reconstruction](model.md) covers provenance, notices,
   model compilation and detail maps.
 - [Compare generated faces](comparisons.md) covers native portrait sizes,
-  [measurements](comparisons.md#reading-the-measurements) and the [lifetime comparison](comparisons.md#lifetime-comparison).
+  [measurements](comparisons.md#reading-the-measurements) the [lifetime comparison](comparisons.md#lifetime-comparison) and [hair studies](comparisons.md#hair-and-fittings).
 - [Render all ten robot layouts](comparisons.md#robot-heads) or
   [inspect the mechanisms and jaw in motion](comparisons.md#head-motion).
 - [Quality checks and release procedure](quality.md) covers development,

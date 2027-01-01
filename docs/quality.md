@@ -16,6 +16,7 @@ change use `perfect-doc --no-banner check . --offline`.
 
 The suite imports a clean copy, verifies the deterministic fixtures,
 landmark edits, topology and OBJ notices, and exercises workshop controls.
+The [fitting checks](../tests/fittings.gd) compare live markers with the skin transform through seeks, resets, age edits and detail changes. They check cap routing, root positions and independent wearers.
 The [head checks](../tests/heads.gd) evaluate 25 identities as skulls,
 automatically selected robots and each explicit robot layout. They check
 distinct shapes, seed replay, mesh bounds, triangle areas, normals and

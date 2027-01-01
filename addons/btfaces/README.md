@@ -130,8 +130,14 @@ These contours change the neutral mesh, including OBJ exports.
 Use `controls.skin_tone` from 0 (lighter) to 1 (deeper) for pigmentation.
 It changes only the skin material. Other controls still work independently.
 
-Choose a `hair_style` of `"bare"`, `"crop"`, `"swept"`, `"parted"` or
-`"curly"`. Choose a `beard_style` of `"clean"`, `"stubble"`, `"mustache"`,
+Choose one of 41 cuts from `BTFaces.Hairstyles.FAMILIES`. For example,
+set `controls.hair_length = .92` and `controls.hair_style = "twin_braids"`.
+List choices with `BTFaces.Hairstyles.feasible(.92)`. Length is in meters
+from 0 to 1.3. An infeasible cut returns a null portrait and sets
+`faces.last_error`. Choose `"bare"` to uncover the scalp. Set
+`hair_density`, `hair_width`, `hair_rise`, `hair_drop` and `fullness` from
+0 to 1, `comb`, `whorl` and `hair_part` from −1 to 1 and `shaft_width`
+from 25 to 135 µm. Choose a `beard_style` of `"clean"`, `"stubble"`, `"mustache"`,
 `"goatee"`, `"sideburns"` or `"full"`. Assign null to restore a seeded
 style. The numeric controls `hair_color`, `gray_amount`, `thinning`,
 `hairline`, `curl`, `beard_length` and `beard_density` accept values from
@@ -170,6 +176,16 @@ head. Pass the opening as a rigid Transform3D in head space, with +Y up
 and +Z toward the back. The radii are half the width and depth in local
 meters. Update the fit as the torso moves. Call `head.clear_collar()`
 to release it.
+
+A human portrait exposes seven local markers, `HatAnchor`,
+`EyewearAnchor`, `LeftEarAnchor`, `RightEarAnchor`, `HeadwrapAnchor`,
+`FaceCoverAnchor` and `NapeAnchor`. Parent a prop to its marker. Read
+`head.get_head_fit()` for neutral frames, band and crown paths, landmarks,
+protected ellipsoids and hair clearances. The live nodes follow turns.
+The hat marker has Vector2 metadata `hat_size` with inner X and Z radii
+in meters. Use `head.fit_back(chest, depth)` for long hair. Supply the
+rigid chest frame at the neck base (+Z back) and clothed depth in head
+space. Call `head.clear_back()` on release.
 
 ### Geometry
 

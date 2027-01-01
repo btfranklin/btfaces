@@ -1,8 +1,9 @@
 # Individual aging, procedural hair and fitted headwear
 
-**Implementation plan for BTFaces and BTBodies.** Tranches 1–3
-cover [regional aging](controls.md#regional-aging), [facial volume](controls.md#facial-volume)
-and [creases](controls.md#creases). Continue with [head fitting and hairstyles](#4-head-fitting-and-hairstyles). The [BTFaces contract](../spec/BEHAVIOR.md) and the
+**Implementation plan for BTFaces and BTBodies.** Tranches 1–4
+cover [regional aging](controls.md#regional-aging), [facial volume](controls.md#facial-volume),
+[creases](controls.md#creases), [head fittings](../spec/API.md#head-fittings)
+and [hairstyles](controls.md#hair-studio). Continue with [hair rendering and distance](#5-hair-rendering-and-distance). The [BTFaces contract](../spec/BEHAVIOR.md) and the
 [BTBodies contract](https://github.com/btfranklin/btbodies/blob/main/spec/BEHAVIOR.md)
 describe what ships today. Names and numerical targets introduced here are
 design choices to validate during implementation.

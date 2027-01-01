@@ -145,6 +145,36 @@ func _check_grooming(workshop: Control) -> void:
 	workshop._clear()
 	assert(workshop.styles.beard_style.selected == 0 and workshop.edits.beard_style == null)
 	assert(workshop.layers.scalp.button_pressed and not workshop.uncovered.button_pressed)
+	var previous_head = workshop.studio.subject
+	workshop.edits.hair_length = .08
+	workshop._filter(4)
+	assert(not workshop._can_compare())
+	assert(workshop.studio.subject == previous_head and workshop.hair_status.text.contains("hair_length"))
+	workshop.edits.hair_length = 1.2
+	workshop.edits.thinning = 0.
+	workshop._filter(4)
+	workshop._render()
+	assert(workshop.edits.hair_style == "high_tail")
+	workshop.keep_cut.button_pressed = true
+	workshop._regenerate()
+	assert(workshop.edits.hair_style == "high_tail" and workshop.edits.hair_length == 1.2)
+	workshop.outline.button_pressed = true
+	var full: AABB = workshop.studio.subject.transform * workshop.HairPair.bounds(workshop.studio.subject)
+	assert(full.end.y < workshop.studio.camera.size * .5 and full.position.y > -workshop.studio.camera.size * .5)
+	workshop.cap.button_pressed = true
+	assert(workshop.studio.subject.has_node("HatAnchor/Example"))
+	workshop.keep_person.button_pressed = true
+	workshop.keep_cut.button_pressed = false
+	var stable = workshop.person.hex
+	workshop._regenerate()
+	assert(workshop.person.hex == stable and workshop.edits.hair_style != "high_tail")
+	workshop._compare_hair()
+	var pair = workshop.get_child(-1)
+	assert(pair.stages.size() == 2 and pair.stages[0].camera.size == pair.stages[1].camera.size)
+	pair.free()
+	workshop._seed_hair()
+	assert(workshop.edits.hair_length == null and workshop.edits.hair_style == null)
+	workshop._select(2857927792, "demo")
 	workshop.tabs[0].pressed.emit()
 	assert(workshop.pages[0].visible)
 
@@ -423,10 +453,10 @@ func _run() -> void:
 		assert(not head.is_processing())
 		var scalp: MeshInstance3D = head.get_node_or_null("scalp")
 		if scalp and scalp.mesh:
-			var top := scalp.mesh.get_aabb().end.y
-			var camera: Camera3D = workshop.studio.camera
-			assert(top + workshop.studio.pivot.position.y + workshop.studio.subject.position.y < camera.position.y + camera.size / 2.0)
-			assert(head.position.y + top < workshop.gallery.camera.position.y + workshop.gallery.camera.size / 2.0)
+			var box: AABB = head.transform * scalp.mesh.get_aabb()
+			var cell_y: float = (2 - floori(head.get_index() / 5.0)) * workshop.PORTRAIT_HEIGHT
+			assert(box.end.y < cell_y + workshop.PORTRAIT_HEIGHT / 2.)
+			assert(box.position.y > cell_y - workshop.PORTRAIT_HEIGHT / 2.)
 	assert(workshop.layers.brows.disabled and workshop.styles.beard_style.disabled)
 	var click := InputEventMouseButton.new()
 	click.pressed = true

@@ -24,7 +24,8 @@ def read(path):
     return json.loads(path.read_text())
 
 
-def validate(folder):
+def validate(folder, hair=False):
+    portrait_crops = []
     hashes = {}
     timings = []
     identities = {}
@@ -50,12 +51,22 @@ def validate(folder):
                         pixels = image.convert("RGB")
                         bg = Image.new("RGB", image.size, pixels.getpixel((0, 0)))
                         bounds = ImageChops.difference(pixels, bg).getbbox()
-                        if not bounds or min(bounds[:2]) == 0 or bounds[2] == image.width or bounds[3] == image.height:
+                        if not bounds or bounds[0] == 0 or bounds[2] == image.width:
                             raise ValueError(f"Empty or clipped output at {path}")
+                        if bounds[1] == 0 or bounds[3] == image.height:
+                            # Keep the ordinary eye scale. The companion wide view
+                            # must include the whole style at all five cast ages.
+                            style = row["traits"]["hair_style"]
+                            if not hair or style in ("bare", "crop", "buzz", "parted", "crew", "slick"):
+                                raise ValueError(f"Clipped output at {path}")
+                            portrait_crops.append(str(path.relative_to(folder)))
                     hashes[str(path.relative_to(folder))] = digest(path)
     if len(set(identities.values())) != len(identities):
         raise ValueError("Expected distinct people")
-    return {"identities": identities, "median_build_ms": median(timings) / 1000, "images": hashes}
+    result = {"identities": identities, "median_build_ms": median(timings) / 1000, "images": hashes}
+    if hair:
+        result["portrait_crops"] = portrait_crops
+    return result
 
 
 def sheet(sources, view, age):
@@ -171,7 +182,7 @@ def film(sources, output, title):
         raise RuntimeError("Video encoding failed")
 
 
-def index(title, volume=False, creases=False):
+def index(title, volume=False, creases=False, hair=False):
     studies = ""
     if volume:
         studies = """
@@ -182,6 +193,9 @@ def index(title, volume=False, creases=False):
     if creases:
         from crease_bundle import links
         studies += links()
+    if hair:
+        from hair_bundle import links as hair_links
+        studies += hair_links()
     return """<!doctype html><html lang="en"><meta charset="utf-8">
 <title>Lifetime comparison</title><style>
 body{background:#0e151f;color:#e9eef4;font:17px system-ui;margin:1.5em}
@@ -234,9 +248,10 @@ def main():
     parser.add_argument("--title", required=True)
     parser.add_argument("--volume", action="store_true", help="Include clay views, measurements and dressed motion")
     parser.add_argument("--creases", action="store_true", help="Include raking light, motion and crease studies")
+    parser.add_argument("--hair", action="store_true", help="Include fitted props, wide views, family sheets and turns")
     args = parser.parse_args()
     sources = [args.before, args.after]
-    manifest = {name: validate(src) for name, src in zip(SIDES, sources)}
+    manifest = {name: validate(src, args.hair) for name, src in zip(SIDES, sources)}
     if manifest["Before"]["identities"] != manifest["After"]["identities"]:
         raise ValueError("Identity mismatch between revisions")
     out = args.output
@@ -258,8 +273,11 @@ def main():
     if args.creases:
         from crease_bundle import include as include_creases
         include_creases(sources, out, manifest)
+    if args.hair:
+        from hair_bundle import include as include_hair
+        include_hair(sources, out, manifest)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    (out / "index.html").write_text(index(args.title, args.volume, args.creases))
+    (out / "index.html").write_text(index(args.title, args.volume, args.creases, args.hair))
     shutil.copyfile(args.after / "findings.txt", out / "findings.txt")
     for age in AGES:
         for view in VIEWS:

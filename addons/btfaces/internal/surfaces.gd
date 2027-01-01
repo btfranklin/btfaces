@@ -21,22 +21,30 @@ class Surface:
 	# Shoot from just outside the reference skin. Interpolate the displayed
 	# triangle's current positions, including age, contours and asymmetry.
 	func project(root: Vector3, normal: Vector3, points: PackedVector3Array, reference: PackedVector3Array, reach := 8.0) -> Vector3:
+		var hit := binding(root + normal * reach, root - normal * reach, reference)
+		if hit.is_empty():
+			return Vector3.ZERO
+		var ids: Vector3i = hit.indices
+		var w: Vector3 = hit.weights
+		return (points[ids.x] * w.x + points[ids.y] * w.y + points[ids.z] * w.z) * 1000.0
+
+	func binding(start: Vector3, end: Vector3, reference: PackedVector3Array) -> Dictionary:
 		if not projector:
 			var faces := PackedVector3Array()
 			for index in indices:
 				faces.append(reference[source[index]] * 1000.0)
 			projector = TriangleMesh.new()
 			projector.create_from_faces(faces)
-		var hit := projector.intersect_segment(root + normal * reach, root - normal * reach)
+		var hit := projector.intersect_segment(start, end)
 		if hit.is_empty():
-			return Vector3.ZERO
+			return {}
 		var i: int = hit.face_index * 3
 		var a := source[indices[i]]
 		var b := source[indices[i + 1]]
 		var c := source[indices[i + 2]]
 		var w := Geometry3D.get_triangle_barycentric_coords(hit.position,
 				reference[a] * 1000, reference[b] * 1000, reference[c] * 1000)
-		return (points[a] * w.x + points[b] * w.y + points[c] * w.z) * 1000.0
+		return {"indices": Vector3i(a,b,c), "weights": w}
 
 	func reduced(map: Array) -> Surface:
 		var result := Surface.new()

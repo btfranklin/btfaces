@@ -381,3 +381,52 @@ same head while raising the brows, squinting and smiling. Compare the
 return to neutral and follow the same paths from 25 through 85. The
 CSV measures the mean of the three per-channel RMS differences in
 8-bit levels. It includes pose and lighting effects on the shaded skin.
+
+## Hair and fittings
+
+Start with the [lifetime comparison](#lifetime-comparison) through outlier
+inspection. Keep the eye line fixed for the three ordinary crops.
+For every cast member repeat all five ages at a wider 1.18 m height.
+Use the candidate's [outline driver](../tools/review/outline.gd)
+in each BTFaces checkout. Set `out` to the corresponding absolute
+capture directory. The second command supplies five controlled cuts
+at age 35 in each revision.
+
+```sh
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/outline.gd -- "$out" --wide
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/outline.gd -- "$out" --references
+```
+
+In each BTBodies checkout use the same candidate `tools/hats.gd` alongside
+`tools/collar.gd`. Keep the previously accepted BTFaces with the previous
+body. The long study uses a crop where waves are unavailable.
+
+```sh
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/hats.gd -- "$out/hat"
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/hats.gd -- "$out/dressed" --long
+```
+
+Run the remaining studies on the candidate BTFaces. Set `after` to its
+capture directory. The [hair driver](../tools/review/hair.gd) cycles
+through each family's cuts over all 25 people. It keeps at least 6.5 cm
+of slack beyond each minimum and sets thinning to zero. Each saved
+record includes the unedited length. The camera fits the whole outline.
+The [attachment driver](../tools/review/fittings.gd) shows one person at
+6, 35 and 85. Add the findings, then build the offline review.
+
+```sh
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/hair.gd -- "$after/family"
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/hair.gd -- "$after/angles" --angles
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/hair.gd -- "$after/turn" --turn
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/fittings.gd -- "$after/fittings"
+python3 tools/review/lifetimes.py "$before" "$after" "$review" --title "Head fitting and hairstyles" --hair
+```
+
+Inspect every `portrait_crops` entry in the manifest with its wide
+counterpart. Verify the ordinary crop only cuts hair. A whole silhouette
+must fit within the wide frame. In the family sheets the insets show
+the reference cut in the two revisions. The larger tile shows the new
+variant, including a rear view for tied cuts. Check `lengths.csv` for
+the available, minimum and longest used lengths in meters. Short cuts
+without separate long guides report the cut allowance. Watch the
+field hat through the turn and the tall curls from every angle.

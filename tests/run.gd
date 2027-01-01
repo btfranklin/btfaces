@@ -191,6 +191,9 @@ func _test_traits(faces: BTFaces, person: Seedpath.Seed) -> void:
 			var expected := traits.duplicate()
 			expected[key] = clampf(value, bounds[0], bounds[1])
 			var actual := faces.get_traits(person, edits)
+			if key in ["hair_length", "thinning"]:
+				expected.hair_style = BTFaces.Hairstyles.choose(person.child("face", "hair"), expected)
+				check(BTFaces.Hairstyles.LENGTH[actual.hair_style] <= actual.hair_length, "Feasible automatic style")
 			if key == "age_years":
 				expected.gray_amount = actual.gray_amount
 				if expected.age_years <= 13.0:
@@ -426,9 +429,12 @@ func _test_hair(faces: BTFaces, people: Seedpath.Seed) -> void:
 		_check_hair_meshes(head)
 		head.free()
 	var beard := []
+	edits.hair_length = 1.2
+	var skin := faces.generate_vertices(person, edits)
 	for style in BTFaces.STYLES.hair_style:
 		edits.hair_style = style
 		var head := faces.generate_portrait(Seedpath.from_hash(person.hex), edits)
+		check(head._levels[0].points == skin, "Skin identity with " + style)
 		check(head.has_node("scalp") == (style != "bare"), "Hair selection " + style)
 		var chin: Array = head.get_node("beard").mesh.surface_get_arrays(0)
 		check(beard.is_empty() or beard == chin, "Hair changed beard")

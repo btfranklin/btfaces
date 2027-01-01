@@ -314,6 +314,15 @@ include the cost of drawing visible attachments.
 The [scalp](../addons/btfaces/internal/scalp.gd) and
 [beard](../addons/btfaces/internal/beard.gd) sample root triangles by
 reference area. The deformed positions supply each lock's starting point.
+[Style rules](../addons/btfaces/internal/hairstyles.gd) filter cuts by
+available length. [Guides](../addons/btfaces/internal/hair_guides.gd)
+bind rays to reference triangles in millimeters and interpolate the same
+three deformed vertices in meters. The scalp, tie, coil and braid paths
+share a neutral head frame. Gathered styles reserve the longest approach
+to the tie. The remaining arc length includes every winding. A braid
+uses three phase offsets with alternating depth at each crossing.
+The [lock builder](../addons/btfaces/internal/locks.gd) transports a
+cross section along each path and submits it with the scalp in one surface.
 The scalp combines a fitted foundation with tapered locks guided by the
 part, crown and skull surface. A filtered shader shades the fibers.
 Facial hair uses a close layer of stubble under longer strands. Both
@@ -366,8 +375,8 @@ The generator takes nested subsets of the same hair samples and fits
 their roots to the displayed surface. A projected point on a reference
 triangle supplies the weights for its deformed position. Fewer, wider
 strands and fitted scalp and beard surfaces retain coverage. At Low the
-individual lashes disappear. At Distant only the scalp foundation remains
-for head hair. Shaders reduce fine highlights and skin detail. Switching
+individual lashes disappear. At Distant the scalp foundation and reduced guide meshes
+carry the outline. Shaders reduce fine highlights and skin detail. Switching
 levels rebinds the current pose and layer visibility to the new surfaces.
 
 ## Loading and reuse

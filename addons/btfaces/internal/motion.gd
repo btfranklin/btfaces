@@ -29,7 +29,7 @@ func _bind(part: MeshInstance3D) -> void:
 			materials.append(material)
 
 
-func apply(values: Dictionary, rotation: Vector3, rise: float) -> void:
+func apply(values: Dictionary, rotation: Vector3, rise: float) -> Transform3D:
 	var eyes := Vector4(values.blink_left, values.blink_right, values.gaze_x, values.gaze_y)
 	var brows := Vector3(values.brow_lift, values.brow_pinch, values.cheek_lift)
 	var mouth := Vector3(values.smile, values.lip_press, values.jaw_open)
@@ -42,6 +42,7 @@ func apply(values: Dictionary, rotation: Vector3, rise: float) -> void:
 		material.set_shader_parameter("brow_pose", brows)
 		material.set_shader_parameter("mouth_pose", mouth)
 		material.set_shader_parameter("head_turn", turn)
+	return turn
 
 
 func reset() -> void:

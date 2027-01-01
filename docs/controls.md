@@ -170,7 +170,7 @@ identity's default. Read the resolved strings with `get_traits`.
 
 | Property | Choices |
 | --- | --- |
-| `hair_style` | `bare`, `crop`, `swept`, `parted`, `curly` |
+| `hair_style` | Choose a cut from the [hair studio](#hair-studio) |
 | `beard_style` | `clean`, `stubble`, `mustache`, `goatee`, `sideburns`, `full` |
 
 - `hair_color` ranges from dark to light. Brows use a darker range of
@@ -184,6 +184,48 @@ identity's default. Read the resolved strings with `get_traits`.
 All seven numeric controls range from 0 to 1. An uncovered scalp and
 a full beard can coexist. For example, set `controls.hair_style = "bare"`
 and `controls.beard_style = "full"` before calling `generate_portrait`.
+
+## Hair studio
+
+Open **Grooming** in the workshop. Choose a family, then a cut. Check the
+available and minimum lengths in centimeters. The length control uses
+meters. Increase it if the chosen cut needs more hair. The previous
+portrait stays onscreen until the selection works.
+
+| Family | Values of `hair_style` |
+| --- | --- |
+| Short | `buzz`, `crew`, `crop`, `curly`, `slick` |
+| Medium | `parted`, `center_part`, `swept`, `shag`, `bob` |
+| Long | `straight`, `wavy`, `layered` |
+| Gathered | `high_tail`, `low_tail`, `twin_tails`, `half_up` |
+| Braided | `braid`, `twin_braids`, `crown_braid`, `cornrows` |
+| Pinned | `high_bun`, `low_bun`, `chignon`, `updo` |
+| Voluminous | `afro`, `pompadour`, `bouffant`, `high_curls` |
+| Sculpted | `mohawk`, `undercut`, `shaved_sides`, `asymmetric` |
+| Textured | `locs`, `twists`, `coils`, `ringlets` |
+| Sparse | `receding`, `crown_loss`, `horseshoe`, `bare` |
+
+| Control | Range | What to look for |
+| --- | --- | --- |
+| `hair_length` | 0–1.3 m | Available before gathering, winding and cutting |
+| `hair_density`, `shaft_width` | 0–1, 25–135 µm | Fiber coverage and width. Density zero exposes the scalp. |
+| `hair_part`, `comb`, `whorl` | −1 to 1 | Part offset, sweep and rotation around the crown |
+| `fullness`, `hair_width`, `hair_rise`, `hair_drop` | 0–1 | Loft, span, height and free length where the style permits |
+
+**Regenerate** chooses a new identity and a feasible cut in the current
+family. **Lock identity** keeps the person. **Lock cut** carries the cut
+and available length to the next person. **Seed hair** clears scalp edits.
+Use **Reset all** for all controls. Scrub age, enable **Turntable** and
+**Full outline**, or drag to inspect the nape. **Compare** shows the
+generated and edited cuts with the same anatomy, pigment, age and light,
+plus native 160 × 174 and 80 × 87 crops. Copy the example to reproduce
+the edited portrait.
+
+Under **Head fit**, turn on glasses and earrings, marker axes or contact
+shapes. **Guides** traces representative paths. **Cap guides** draws
+the test envelope and proposed routing through its rear opening. This is
+a diagnostic overlay. The current BTBodies field hat can still intersect
+high-volume hair.
 
 ## Pose
 

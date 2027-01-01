@@ -2,7 +2,7 @@ extends Control
 
 const Studio := preload("studio.gd")
 const WORLD := 2857927792
-# Match the comparison framing, including the tallest hairstyles.
+# Ordinary portrait framing. Full outline mode fits the complete hairstyle.
 const PORTRAIT_HEIGHT := .48
 const EYE_SHIFT := .038
 const RIGID_HEIGHT := .34
@@ -37,7 +37,11 @@ const CREASES := {
 const GROOMING := {
 	"brow_density": "Brow density", "brow_arch": "Brow arch", "lash_length": "Lash length",
 	"hair_color": "Hair color", "gray_amount": "Gray", "thinning": "Thinning",
-	"hairline": "Hairline", "curl": "Curl", "beard_density": "Density", "beard_length": "Length",
+	"hairline": "Hairline", "curl": "Curl",
+	"hair_length": "Length (m)", "hair_density": "Hair density", "shaft_width": "Shaft (µm)",
+	"hair_part": "Part", "whorl": "Whorl", "comb": "Comb", "fullness": "Fullness",
+	"hair_width": "Width", "hair_rise": "Rise", "hair_drop": "Drop",
+	 "beard_density": "Density", "beard_length": "Length",
 }
 const SECTIONS := {
 	"width": "STRUCTURE", "spacing": "EYES", "nose_length": "NOSE", "mouth": "MOUTH",
@@ -47,6 +51,21 @@ const SECTIONS := {
 }
 var keys: Array[String] = []
 
+const Fittings := preload("fittings.gd")
+const HairPair := preload("hair_comparison.gd")
+var family := OptionButton.new()
+var keep_person := CheckBox.new()
+var keep_cut := CheckBox.new()
+var outline := CheckBox.new()
+var spin := CheckBox.new()
+var paths := CheckBox.new()
+var cap := CheckBox.new()
+var hair_age := HSlider.new()
+var hair_status := Label.new()
+var props := CheckBox.new()
+var axes := CheckBox.new()
+var colliders := CheckBox.new()
+var measurements := Label.new()
 var studio := Studio.new()
 var gallery := Studio.new(true)
 var faces := BTFaces.new()
@@ -88,6 +107,7 @@ var gallery_hint: Label
 var lighting := HSlider.new()
 var dialog := FileDialog.new()
 var dirty := false
+var portrait_valid := false
 
 
 func _ready() -> void:
@@ -306,7 +326,22 @@ func _grooming(list: VBoxContainer) -> void:
 		box.toggled.connect(_toggle_layer.bind(layer))
 		visibility.add_child(box)
 		layers[layer] = box
-	_label(list, "STYLE", 12, TEAL)
+	_label(list, "HEAD FIT", 12, TEAL)
+	for toggle in [props, axes, colliders]:
+		toggle.text = "Glasses and earrings" if toggle == props else ("Attachment axes" if toggle == axes else "Contact shapes")
+		list.add_child(toggle)
+		toggle.toggled.connect(_show_fit)
+	measurements.add_theme_font_size_override("font_size", 13)
+	list.add_child(measurements)
+	_label(list, "HAIR STUDIO", 12, TEAL)
+	var family_row := _row(list)
+	_label(family_row, "Family", 14).custom_minimum_size.x = 92
+	family.add_item("All")
+	for name in BTFaces.Hairstyles.FAMILIES:
+		family.add_item(name.capitalize())
+	family.size_flags_horizontal = SIZE_EXPAND_FILL
+	family.item_selected.connect(_filter)
+	family_row.add_child(family)
 	for key in BTFaces.STYLES:
 		var row := _row(list)
 		_label(row, "Scalp" if key == "hair_style" else "Facial hair", 14).custom_minimum_size.x = 92
@@ -321,6 +356,100 @@ func _grooming(list: VBoxContainer) -> void:
 		picker.item_selected.connect(_edit_style.bind(key))
 		row.add_child(picker)
 		styles[key] = picker
+	hair_status.add_theme_font_size_override("font_size", 13)
+	hair_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	list.add_child(hair_status)
+	var switches := GridContainer.new()
+	switches.columns = 2
+	list.add_child(switches)
+	for pair in [[keep_person, "Lock identity"], [keep_cut, "Lock cut"], [outline, "Full outline"],
+			[spin, "Turntable"], [paths, "Guides"], [cap, "Cap guides"]]:
+		pair[0].text = pair[1]
+		pair[0].add_theme_font_size_override("font_size", 14)
+		switches.add_child(pair[0])
+	outline.toggled.connect(_frame)
+	paths.toggled.connect(_show_fit)
+	cap.toggled.connect(_show_fit)
+	var buttons := _row(list)
+	_button(buttons, "Regenerate", _regenerate)
+	_button(buttons, "Seed hair", _seed_hair)
+	_button(buttons, "Compare", _compare_hair)
+	var age := _row(list)
+	_label(age, "Age", 14)
+	hair_age.min_value = 6.
+	hair_age.max_value = 85.
+	hair_age.step = .01
+	hair_age.size_flags_horizontal = SIZE_EXPAND_FILL
+	hair_age.value_changed.connect(_edit.bind(keys.find("age_years")))
+	age.add_child(hair_age)
+
+
+func _filter(index: int) -> void:
+	family.select(index)
+	var picker := styles.hair_style
+	picker.clear()
+	picker.add_item("Generated", 0)
+	var allowed: Array = BTFaces.STYLES.hair_style if index == 0 else BTFaces.Hairstyles.FAMILIES.values()[index - 1]
+	for cut in allowed:
+		picker.add_item(cut.capitalize(), BTFaces.STYLES.hair_style.find(cut) + 1)
+	if index and edits.hair_style not in allowed:
+		_edit_style(1, "hair_style")
+	else:
+		dirty = true
+
+
+func _regenerate() -> void:
+	var current := faces.get_traits(person, edits)
+	var next_world: int = world if keep_person.button_pressed else randi()
+	var next := Seedpath.create(next_world).child("person", identity)
+	if keep_cut.button_pressed:
+		edits.hair_style = current.hair_style
+		edits.hair_length = current.hair_length
+	else:
+		var group: String = "" if family.selected == 0 else BTFaces.Hairstyles.FAMILIES.keys()[family.selected - 1]
+		var choices := BTFaces.Hairstyles.feasible(faces.get_traits(next, edits).hair_length, group)
+		if choices.size() > 1:
+			choices.erase(current.hair_style)
+		if choices.is_empty():
+			hair_status.text = "Increase Length for this family."
+			return
+		edits.hair_style = choices.pick_random()
+	world = next_world
+	person = next
+	seed_box.text = str(world)
+	info.text = person.hex
+	_render()
+
+
+func _seed_hair() -> void:
+	for key in BTFaces.Hairstyles.OPTIONS + ["hair_style", "hairline", "thinning", "curl", "gray_amount", "hair_color"]:
+		edits.set(key, null)
+	_filter(0)
+	_render()
+
+
+func _frame(full: bool) -> void:
+	if studio.subject is BTFaces.Portrait:
+		if full:
+			HairPair.frame(studio, HairPair.bounds(studio.subject))
+		else:
+			studio.subject.position = Vector3.DOWN * Studio.CENTER_Y
+			studio.pivot.position = Vector3.UP * (Studio.CENTER_Y + EYE_SHIFT)
+			studio.camera.size = _height()
+			studio.refresh()
+
+
+func _can_compare() -> bool:
+	if dirty:
+		_render()
+	return portrait_valid
+
+
+func _compare_hair() -> void:
+	if _can_compare():
+		var pair := HairPair.new()
+		add_child(pair)
+		pair.show_pair(person, edits, lighting.value)
 
 
 func _controls(column: VBoxContainer) -> void:
@@ -380,6 +509,8 @@ func _aging(list: VBoxContainer) -> void:
 
 
 func _compare_ages() -> void:
+	if not _can_compare():
+		return
 	var pair := preload("age_comparison.gd").new()
 	add_child(pair)
 	pair.show_pair(person, edits, lighting.value, layers, uncovered.button_pressed, studio.mode == 1)
@@ -478,6 +609,10 @@ func _select(value: int, id: String) -> void:
 
 func _clear() -> void:
 	edits = BTFaces.Controls.new()
+	_filter(0)
+	for toggle in [keep_person, keep_cut, spin, paths, cap, axes, props, colliders]:
+		toggle.set_pressed_no_signal(false)
+	outline.button_pressed = false
 	pose.reset()
 	uncovered.set_pressed_no_signal(false)
 	for box in layers.values():
@@ -492,7 +627,9 @@ func _edit(value: float, i: int) -> void:
 
 
 func _edit_style(index: int, key: String) -> void:
-	edits.set(key, null if index == 0 else BTFaces.STYLES[key][index - 1])
+	var id := styles[key].get_item_id(index)
+	var value: Variant = null if id == 0 else BTFaces.STYLES[key][id - 1]
+	edits.set(key, value)
 	dirty = true
 
 
@@ -503,6 +640,7 @@ func _restore(i: int) -> void:
 
 func _render() -> void:
 	dirty = false
+	portrait_valid = false
 	var start := Time.get_ticks_usec()
 	if not _human():
 		var rigid := _articulated_head(person)
@@ -522,24 +660,36 @@ func _render() -> void:
 		level = _estimated_level(studio)
 	var head := faces.generate_portrait(person, edits, level)
 	if not head:
-		status.text = "Generation failed. Check model files."
+		status.text = "Check the hair studio."
+		hair_status.text = faces.last_error
+		code.text = faces.last_error
 		return
 	build_ms = (Time.get_ticks_usec() - start) / 1000.0
+	portrait_valid = true
 	for layer in layers:
 		head.set_layer(layer, layers[layer].button_pressed)
 	head.set_grooming(studio.mode == 0 and not uncovered.button_pressed)
 	motion.bind_head(null, false)
 	studio.replace_head(head)
+	if outline.button_pressed:
+		_frame(true)
+	_show_fit()
 	var positions := faces.get_control_values(person, edits)
 	positions.merge(faces.get_traits(person, edits))
 	age_plot.update_curves(positions)
 	age_slider.set_value_no_signal(positions.age_years)
 	age_label.text = "Age %.2f" % positions.age_years
-	var generated := faces.get_traits(person)
+	hair_age.set_value_no_signal(positions.age_years)
+	var hair: Dictionary = head.get_head_fit().hair
+	hair_status.text = "%s  ·  age %.2f\n%.1f cm available  ·  %.1f cm minimum\n%.1f cm longest guide" % [
+			hair.family.capitalize(), positions.age_years, hair.available_length * 100., hair.minimum_length * 100., hair.used_length * 100.]
 	for key in styles:
 		var picker := styles[key]
-		picker.set_item_text(0, "Generated · " + generated[key].capitalize())
-		picker.select(0 if edits.get(key) == null else BTFaces.STYLES[key].find(edits.get(key)) + 1)
+		picker.set_item_text(0, "Generated")
+		var id: int = 0 if edits.get(key) == null else BTFaces.STYLES[key].find(edits.get(key)) + 1
+		picker.select(picker.get_item_index(id))
+		if id == 0:
+			picker.set_item_text(0, "Generated · " + positions[key].capitalize())
 		picker.add_theme_color_override("font_color", TEAL if picker.selected else INK)
 	for i in keys.size():
 		var key: String = keys[i]
@@ -551,6 +701,15 @@ func _render() -> void:
 			slider_list[i].tooltip_text = "At current strength    %+.2f" % (positions[key] * positions.contour_strength)
 	_bind_pose()
 	_geometry_info()
+
+
+func _show_fit(_checked := false) -> void:
+	if studio.subject is BTFaces.Portrait:
+		var fit: Dictionary = studio.subject.get_head_fit()
+		measurements.text = "Band %.1f cm  ·  Crown %.1f cm\nEye spacing %.1f mm  ·  Bridge %.1f mm" % [
+				fit.band.circumference * 100, fit.crown.height * 100,
+				fit.eyewear.spacing * 1000, fit.eyewear.bridge_width * 1000]
+		Fittings.display(studio.subject, props.button_pressed, axes.button_pressed, colliders.button_pressed, paths.button_pressed, cap.button_pressed)
 
 
 func _geometry_info() -> void:
@@ -638,7 +797,11 @@ func _example() -> void:
 	snippet += "var controls := BTFaces.Controls.new()\n"
 	for key in keys:
 		if edits.get(key) != null:
-			snippet += "controls.%s = %.2f\n" % [key, edits.get(key)]
+			var value: float = edits.get(key)
+			var literal := "%.2f" % value
+			if literal.to_float() != value and key == "hair_length":
+				literal = var_to_str(value)
+			snippet += "controls.%s = %s\n" % [key, literal]
 	for key in styles:
 		if edits.get(key) != null:
 			snippet += "controls.%s = %s\n" % [key, JSON.stringify(edits.get(key))]
@@ -707,6 +870,8 @@ func _orient(index: int) -> void:
 
 
 func _reset() -> void:
+	spin.button_pressed = false
+	outline.button_pressed = false
 	studio.orient(1)
 	studio.camera.size = _height()
 	lighting.value = 32
@@ -741,7 +906,10 @@ func _pick(event: InputEvent) -> void:
 			_select(WORLD, "port/%02d" % i)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if spin.button_pressed and _human() and studio.is_visible_in_tree():
+		studio.pivot.rotation.y += delta * .76
+		studio.refresh()
 	if dirty:
 		_render()
 	if studio.subject is BTFaces.Portrait and studio.mode == 0 and studio.is_visible_in_tree():
@@ -767,7 +935,10 @@ func _process(_delta: float) -> void:
 			head.rotation.y = Studio.VIEWS[1]
 			gallery.pivot.add_child(head)
 			if head is BTFaces.Portrait:
-				head.position.y += EYE_SHIFT
+				var box := HairPair.bounds(head)
+				var scale_factor := minf(1., .93 * _height() / box.size.y)
+				head.scale = Vector3.ONE * scale_factor
+				head.position -= head.basis * box.get_center()
 				head.select_detail(head.projected_height(gallery.camera))
 			else:
 				head.position -= head.basis * head.mesh.get_aabb().get_center()

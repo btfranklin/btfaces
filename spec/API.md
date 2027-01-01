@@ -126,6 +126,58 @@ or null. Invalid styles follow the invalid-edit rules. Pass true to restore them
 layer reduces the skin shader's `drawn_brow` parameter. Every generated
 portrait owns its mutable materials. A supplied cache shares read-only geometry.
 
+## Head fittings
+
+Read `portrait.get_head_fit()` for a detached dictionary of neutral
+measurements. The human portrait has seven direct `Marker3D` children.
+Meters, +Y up and −Z forward apply throughout. Left means the wearer's
+left (−X here). Frames follow the portrait axes except at the ears and
+nape, where −Z points outward and +Y follows projected head up.
+
+| Marker | Neutral origin |
+| --- | --- |
+| `HatAnchor` | Band center. Metadata `hat_size` gives the positive inner X and Z radii as a Vector2 and `crown_height` gives the rise. |
+| `EyewearAnchor` | Bridge between the eyes |
+| `LeftEarAnchor`, `RightEarAnchor` | Individual lobes |
+| `HeadwrapAnchor` | Center front of the band |
+| `FaceCoverAnchor` | Lower face between mouth and nose tip |
+| `NapeAnchor` | Center back hairline |
+
+A local prop can follow a marker directly. For a separate scene node
+update its global transform on body pose and the portrait's
+`fittings_changed` signal. Use the marker's global transform once.
+
+```gdscript
+var fit := portrait.get_head_fit()
+var bridge := portrait.get_node("EyewearAnchor") as Marker3D
+bridge.add_child(glasses)
+glasses.position.z = fit.eyewear.lens_z - fit.landmarks.bridge.z
+```
+
+| Snapshot entry | Fields and interpretation |
+| --- | --- |
+| `anchors` | Marker names to neutral Transform3D frames. Check keys for optional third-party support. |
+| `band` | `center`, `radii`, `inner_radii`, `circumference`, `forehead_height`, unit `slope` and `path`. Paths have 32 samples from the front toward +X. Connect last to first. |
+| `crown`, `wrap` | Crown `top`, `height`, five `rings` and four `curvature` samples of radius change per height. Wrap has three paths. |
+| `landmarks` | `bridge`, `nose_tip`, `mouth`, `chin`, `hairline`, `nape` and two sides, `left` and `right`. Each has `eye`, `temple`, `cheek`, `jaw`, `ear`, `ear_support` and unit `ear_outward`. |
+| `eyewear` | `bridge_width`, `spacing`, `lens_z` and `arms` keyed by side, from hinge to ear. |
+| `colliders` | Ellipsoids for `skull`, `face`, `left_ear`, `right_ear` and `jaw`. Each has a `center`, `radii` and `contact` of band or protected. The jaw allows for mouth opening. |
+| `jaw_travel`, `nose_projection`, `neck_clearance`, `rear_exit` | Clearance distances and the rearward unit vector. |
+| `hair` | `family`, `style`, `regions` as local AABBs, estimated `volume` in m³, `shell`, `minimum_thickness`, `beard_clearance`, `ties`, `free_lengths`, `minimum_length`, `available_length`, `used_length`, `covered` region names, `bend_radius`, `exits` and `alternate` arrangement. |
+
+`get_head_colliders()` supplies current centers and a rigid basis for each
+ellipsoid. `get_hair_guides()` copies neutral path records, including ID,
+region, kind, path, radius and the source triangle and weights where
+rooted. `inspect_cap(gap, rear)` accepts an interior gap and rear opening
+radius, defaulting to 12 and 22 mm respectively. It returns diagnostic
+rings, centerlines, opening, radius and a routing flag, or an error.
+Zero radius closes the exit. The preview leaves the portrait unchanged.
+
+Choose a cut with `BTFaces.Hairstyles.feasible(length_m, family)`.
+Omit the family for all feasible cuts. A portrait request with
+insufficient length returns null. Inspect `faces.last_error` immediately
+for the required minimum. See [hair studio controls](../docs/controls.md#hair-studio).
+
 ## Attaching a portrait to a body
 
 Read `portrait.skin_color` for the base sRGB pigment. Use it for exposed
@@ -145,6 +197,12 @@ the current fit.
 Update the frame as the body moves. The lower neck extends up to 31 mm
 below the opening so a shirt collar can cover the edge. Call
 `portrait.clear_collar()` to release the neck.
+
+For long hair, also call `portrait.fit_back(chest, depth)` with the
+rigid chest frame at the base of the neck (+Z toward the back) and
+the positive distance to the clothed back. Supply both in portrait
+space. This approximates shoulder and shirt clearance for the free
+ends. Call `portrait.clear_back()` on removal.
 
 ## Pose and playback
 
