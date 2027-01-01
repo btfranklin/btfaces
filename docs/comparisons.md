@@ -430,3 +430,46 @@ variant, including a rear view for tied cuts. Check `lengths.csv` for
 the available, minimum and longest used lengths in meters. Short cuts
 without separate long guides report the cut allowance. Watch the
 field hat through the turn and the tall curls from every angle.
+
+## Hair detail and cost
+
+Complete the [lifetime comparison](#lifetime-comparison) through outlier
+inspection. In each checkout use identical copies of the candidate
+[distance driver](../tools/review/distance.gd), [cost probe](../tools/review/distance_cost.gd)
+and [outline driver](../tools/review/outline.gd). Set `out` to the absolute
+capture directory for that revision. Run the cost probe alone.
+
+```sh
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/distance_cost.gd -- "$out"
+godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/outline.gd -- "$out" --wide
+for view in levels zoom motion crowd
+do
+    godot --audio-driver Dummy --resolution 128x128 --disable-vsync --script tools/review/distance.gd -- "$out" "$view"
+done
+```
+
+The 25-person level study uses age 40. Read each pair left to right.
+Each column forces the named level except **Automatic**, which uses
+neutral projected height. Compare the outer edge, part and ties. The
+zoom reproduces the [automatic detail sweep](#automatic-detail-and-loading)
+with six additional jumps. The camera leaves room for the long hair on
+00. Check dark and light hair through the moving key light. The crowd
+shows 36 independent head turns. These clips use still air.
+
+The cost probe uses one generator and an empty cache for each row.
+It tests a parted cut, twists and high curls on the same person, then
+25 static portraits and 36 moving heads. It includes initialization in
+the first build. Each row reports build and first draw, then median
+and p95 across 12 draws after three warm-ups. Reuse includes constructing
+and freeing a second set from the cache. Times are in microseconds.
+Memory columns record Godot static bytes. The sampled peak and retained
+delta use the empty stage as baseline. The latter keeps the cache after
+the stage is freed. The process peak is cumulative. Measure GPU memory
+separately on the target device.
+
+After recording both revisions and the findings, run the
+[offline comparison](../tools/review/distance_bundle.py) from the candidate.
+
+```sh
+python3 tools/review/lifetimes.py "$before" "$after" "$review" --title "Hair at a distance" --distance
+```

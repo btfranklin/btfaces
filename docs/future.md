@@ -5,8 +5,9 @@
 [Individual aging, procedural hair and fitted headwear](aging-hair-headwear.md)
 sets out nine tranches with BTBodies. [Regional aging](controls.md#regional-aging),
 [facial volume](controls.md#facial-volume), [creases](controls.md#creases),
-[hairstyles](controls.md#hair-studio) and [attachment frames](../spec/API.md#head-fittings)
-are implemented. Tranches 5–9 cover hair detail and cost, headwear,
+[hairstyles](controls.md#hair-studio), [attachment frames](../spec/API.md#head-fittings)
+and [hair detail](controls.md#portrait-detail) are implemented.
+Tranches 6–9 cover headwear,
 movement, hair aging and history.
 The plan covers fitting, movement and review in both workshops.
 

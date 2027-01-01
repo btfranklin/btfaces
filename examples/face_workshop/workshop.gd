@@ -722,6 +722,9 @@ func _geometry_info() -> void:
 		indices += indexed if indexed > 0 else count
 	var label := studio.original.resource_name if layout_menu.visible else "Head mesh"
 	status.text = "%.1f ms   /   %s\n%d vertices   ·   %d triangles" % [build_ms, label, vertices, indices / 3]
+	if studio.subject is BTFaces.Portrait:
+		var cost: Dictionary = studio.subject.hair_cost()
+		status.text += "\nScalp   ·   %d triangles   ·   %d strands" % [cost.triangles, cost.strands]
 
 
 func _estimated_level(stage: Studio) -> int:
@@ -773,12 +776,14 @@ func _visibility() -> void:
 func _toggle_grooming(hidden: bool) -> void:
 	_visibility()
 	studio.subject.set_grooming(not hidden and studio.mode == 0)
+	_geometry_info()
 	studio.refresh()
 	_example()
 
 
 func _toggle_layer(enabled: bool, layer: String) -> void:
 	studio.subject.set_layer(layer, enabled)
+	_geometry_info()
 	studio.refresh()
 	_example()
 
@@ -855,6 +860,7 @@ func _mode(index: int) -> void:
 	studio.set_mode(index)
 	if studio.subject is BTFaces.Portrait:
 		studio.subject.set_grooming(index == 0 and not uncovered.button_pressed)
+		_geometry_info()
 		_bind_pose()
 	_visibility()
 	for i in 3:

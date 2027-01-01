@@ -74,6 +74,15 @@ func get_hair_guides() -> Array:
 	return _levels[_level].groom.locks.duplicate(true)
 
 
+## Geometry submitted by this portrait's visible scalp at the current level.
+func hair_cost() -> Dictionary:
+	var layer := _layers.get("scalp") as MeshInstance3D
+	if not layer or not layer.visible or not layer.mesh:
+		return {"triangles": 0, "strands": 0}
+	return {"triangles": layer.mesh.surface_get_array_index_len(0) / 3,
+			"strands": layer.mesh.get_meta("strands")}
+
+
 func inspect_cap(gap := .012, rear := .022) -> Dictionary:
 	return preload("internal/cap_fit.gd").solve(_fit, _levels[_level].groom.locks, gap, rear)
 
@@ -134,7 +143,9 @@ func _apply_back() -> void:
 	if shader:
 		shader.set_shader_parameter("back_depth", _depth)
 		shader.set_shader_parameter("chest", _back)
-	layer.extra_cull_margin = .22 if _depth > 0. else 0.
+	# Bound the shader turn separately from neutral head height.
+	var reach := layer.mesh.get_aabb().get_longest_axis_size()
+	layer.extra_cull_margin = .24 * reach + (.22 if _depth > 0. else 0.)
 
 
 ## Attach the lower neck to an ellipse in the portrait's coordinates (meters).

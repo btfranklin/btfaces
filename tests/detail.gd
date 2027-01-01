@@ -78,6 +78,7 @@ func run() -> void:
 		check(head.select_detail(boundary * 1.09) == i + 1, "Jitter raised level")
 		check(head.select_detail(boundary * 1.11) == i, "Failed to increase level")
 	await _cameras(head)
+	_hair(person)
 	_cache(person)
 	if failures == 0:
 		print("Detail and cache passed")
@@ -184,3 +185,51 @@ func _cache(person: Seedpath.Seed) -> void:
 	a.free()
 	b.free()
 	again.free()
+
+
+func _hair(person: Seedpath.Seed) -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(400, 400)
+	root.add_child(view)
+	var close := Camera3D.new()
+	close.position.z = 1.
+	close.projection = Camera3D.PROJECTION_ORTHOGONAL
+	close.size = .3
+	view.add_child(close)
+	var far := Camera3D.new()
+	far.position.z = 8.
+	view.add_child(far)
+	var cache := BTFaces.PortraitCache.new(2)
+	var edits := BTFaces.Controls.new()
+	edits.hair_length = 1.
+	edits.thinning = 0.
+	for style in ["twists", "high_curls", "mohawk", "twin_braids", "high_tail", "chignon", "cornrows"]:
+		edits.hair_style = style
+		var job := faces.prepare(cache, person, edits, 3, false)
+		while not job.advance():
+			pass
+		var a := faces.generate_portrait(person, edits, 3, cache)
+		var b := faces.generate_portrait(person, edits, 3, cache)
+		view.add_child(a)
+		view.add_child(b)
+		var remote: MeshInstance3D = b.get_node("scalp")
+		check(a.get_node("scalp").mesh == remote.mesh and remote.extra_cull_margin > 0., style)
+		a.set_auto_detail(close)
+		b.set_auto_detail(far)
+		check(a.detail_level == 0 and b.detail_level == 3, "Independent cameras")
+		var guides := a.get_hair_guides()
+		var last := a.hair_cost()
+		check(last.strands > 0 and last.triangles > 0, style)
+		for level in [1, 2, 3]:
+			a.set_detail(level)
+			var cost := a.hair_cost()
+			check(cost.triangles < last.triangles and cost.triangles > 0, style + " scalp triangles")
+			check(cost.strands < last.strands if level <= 2 else cost.strands == 0, style + " fiber batches")
+			check(a.get_hair_guides() == guides and b.get_hair_guides() == guides, style + " guides")
+			check(a.get_node("scalp").get_active_material(0).get_shader_parameter("detail") == level, style)
+			last = cost
+		cache.clear()
+		check(b.hair_cost() == last and b.detail_level == 3, "Live distant instance")
+		a.free()
+		b.free()
+	view.free()

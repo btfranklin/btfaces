@@ -258,6 +258,13 @@ A forced choice clears that history. The first automatic sample uses
 the nominal thresholds. Subsequent samples move to finer detail at 110%
 of a boundary and coarser detail below 90%. A large jump can skip levels.
 
+The four levels share scalp bindings, cut paths, part, ties and nominal
+length. Full and Medium draw fibers. Low and Distant draw solid sections
+without separate fibers or strand shading. A strand in `hair_cost()`
+is a rendered lock, scalp ribbon or wisp. Pins, ties and the foundation
+count toward triangles only. These are mesh counts before frustum culling.
+The scalp receives its own culling margin for head turns and back contact.
+
 Cache keys include the full identity hash, resolved coefficients, resolved
 traits including grooming and the selected level. Every entry includes
 all available layers. Visibility, clock, pose and camera settings are

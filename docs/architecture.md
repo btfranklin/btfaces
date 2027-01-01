@@ -371,13 +371,19 @@ its frame, and a call head about 40. The [default thresholds](controls.md#portra
 put those heads at Medium and Low respectively. A 10% margin on either
 side of each boundary prevents oscillation.
 
-The generator takes nested subsets of the same hair samples and fits
-their roots to the displayed surface. A projected point on a reference
-triangle supplies the weights for its deformed position. Fewer, wider
-strands and fitted scalp and beard surfaces retain coverage. At Low the
-individual lashes disappear. At Distant the scalp foundation and reduced guide meshes
-carry the outline. Shaders reduce fine highlights and skin detail. Switching
-levels rebinds the current pose and layer visibility to the new surfaces.
+Full and Medium sample the same reference scalp. Medium projects a
+subset of roots onto the displayed head and groups curls into wider
+ribbons. Full spends extra samples on the bend over the forehead, adds
+wisps and varies the normal across fibers using the direction of constant
+U. All scalp components share one opaque surface.
+
+At Low and Distant the [hair mass builder](../addons/btfaces/internal/hair_mass.gd)
+samples the same solved guides. It joins the two sides of a loose fall,
+takes directional extremes of the crest for the crown and measures
+sections around the center of each tail, roll or braid. The material
+uses interpolated color and normals at these distances. Individual
+lashes disappear at Low. Switching levels rebinds pose and layer
+visibility to the new surfaces.
 
 ## Loading and reuse
 

@@ -29,7 +29,8 @@ same seed reproduces.
 - [Model sources and reconstruction](model.md) covers provenance, notices,
   model compilation and detail maps.
 - [Compare generated faces](comparisons.md) covers native portrait sizes,
-  [measurements](comparisons.md#reading-the-measurements) the [lifetime comparison](comparisons.md#lifetime-comparison) and [hair studies](comparisons.md#hair-and-fittings).
+  [measurements](comparisons.md#reading-the-measurements), the [lifetime comparison](comparisons.md#lifetime-comparison),
+  [hair studies](comparisons.md#hair-and-fittings) and [hair detail and cost](comparisons.md#hair-detail-and-cost).
 - [Render all ten robot layouts](comparisons.md#robot-heads) or
   [inspect the mechanisms and jaw in motion](comparisons.md#head-motion).
 - [Quality checks and release procedure](quality.md) covers development,

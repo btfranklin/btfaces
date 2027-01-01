@@ -1,40 +1,103 @@
 extends RefCounted
-## Sweep one continuous, tapered cross section along each guide.
-## Parallel transport avoids a sudden roll as the path passes vertical.
+## Parallel transport keeps highlights continuous through vertical bends.
+const Mass := preload("hair_mass.gd")
+
+
 static func draw(batch, groom, level: int) -> void:
-	var sides: int = [10, 7, 5, 4][level]
-	for lock in groom.locks:
+	if level >= 2:
+		Mass.draw(batch, groom, level == 3)
+	for i in groom.locks.size():
+		var lock: Dictionary = groom.locks[i]
+		var hardware: bool = lock.kind in ["pin", "tie"]
+		if level >= 2 and not hardware:
+			continue
+		var lift: bool = lock.id.begins_with("lift/")
+		var plait: bool = lock.kind == "plait"
+		if level == 1 and lift and groom.style != "mohawk" and i % 2:
+			continue
 		var path: PackedVector3Array = lock.path
 		var last := path.size() - 1
-		var segments := maxi(1, ceili(last / float([1., 1.45, 2.2, 3.5][level])))
-		if lock.kind == "plait":
-			segments = last if level < 2 else maxi(2, last / 2)
-		var across := Vector3.RIGHT
-		var stride := sides + 1
-		for j in range(segments + 1):
-			var t := float(j) / segments
-			var i := roundi(t * last)
-			var axis := (path[mini(i+1,last)] - path[maxi(0,i-1)]).normalized()
-			if axis == Vector3.ZERO:
-				axis = Vector3.UP
-			across = across.slide(axis)
-			if across.length_squared() < .001:
-				across = axis.cross(Vector3.UP if absf(axis.y) < .9 else Vector3.BACK)
-			across = across.normalized()
-			var up := axis.cross(across)
-			var radius: float = lock.radius * (1. - lock.taper * t * t)
-			if lock.kind == "hair":
-				radius *= (.4 + .6 * smoothstep(0., .15, t)) * (1. + .07 * sin(t * 17. + lock.seed))
-			if j == segments and lock.taper > 0.:
-				radius *= .04
-			var start: int = batch.positions.size()
-			for k in stride:
-				var u := float(k) / sides
-				var a := TAU * u
-				var n := across * cos(a) + up * sin(a)
-				var color: Color = lock.color.darkened(.037 * (1. + cos(4. * a + lock.seed)))
-				batch.vertex((path[i] + n * radius) * 1000., n, color, Vector2(lock.seed + 4. * u, 2. + t))
-				if j and k:
-					var index := start + k
-					batch.indices.append_array(PackedInt32Array([index-stride-1, index-1, index,
-							index-stride-1, index, index-stride]))
+		var sides: int = [8, 4, 4, 3][level]
+		var segments := last
+		var width := 1.
+		if hardware:
+			segments = maxi(1, last / (1 + level))
+		elif level == 1:
+			# A folded, closed ribbon reads from either side. Group
+			# adjacent curls, but retain alternating braid crossings.
+			segments = mini(last, maxi(5, ceili(last * .32)))
+			if plait:
+				segments = ceili(last * .68)
+			width = 1.36 if lift else 1.12
+		elif not plait and last > 28:
+			segments = ceili(last * .74)
+		_sweep(batch, lock, sides, segments, width, level == 0 and not hardware and lock.seed % 3 == 0)
+
+
+static func _sweep(batch, lock: Dictionary, sides: int, segments: int, width: float, wisp: bool) -> void:
+	var path: PackedVector3Array = lock.path
+	var last := path.size() - 1
+	var across := Vector3.RIGHT
+	var stride := sides + 1
+	var fine := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var hair: bool = lock.kind == "hair"
+	if hair or lock.kind == "plait":
+		batch.strands += 1
+	var fall: bool = lock.id.begins_with("fall/") and last > 10
+	var rim := 18 if sides == 8 else 7
+	if fall:
+		segments = rim + maxi(2, ceili((last - 9) * float(segments) / last))
+	for j in range(segments + 1):
+		var t := float(j) / segments
+		# Spend more samples on the arc over the forehead than on straight falls.
+		var u := float(last) * t
+		if fall:
+			u = 9. * j / rim if j <= rim else 9. + float((last-9)*(j-rim))/(segments-rim)
+			t = u / last
+		var i := mini(floori(u), last - 1)
+		var pre := path[maxi(0, i-1)]
+		var post := path[mini(last, i+2)]
+		var center := path[i].cubic_interpolate(path[i+1], pre, post, u-i)
+		var axis := (path[i+1] - pre).lerp(post - path[i], u-i).normalized()
+		if axis == Vector3.ZERO:
+			axis = Vector3.UP
+		across = across.slide(axis)
+		if across.length_squared() < .001:
+			across = axis.cross(Vector3.UP if absf(axis.y) < .9 else Vector3.BACK)
+		across = across.normalized()
+		var up := axis.cross(across)
+		var radius: float = lock.radius * (1. - lock.taper * t * t) * width
+		if hair:
+			radius *= (.33 + .67 * smoothstep(0., minf(.16, 4./last), t)) * (1. + .072 * sin(t * 17. + lock.seed))
+		if j == segments and lock.taper > 0.:
+			radius *= .04
+		var start: int = batch.positions.size()
+		for k in stride:
+			var arc := float(k) / sides
+			var a: float = TAU * arc + lock.seed + (.55 * t if hair else 0.)
+			var n := across * cos(a) + up * sin(a)
+			var profile := 1.
+			if hair:
+				profile += .085 * cos(a*3. + lock.seed) - .11 * sin(a) * sin(a)
+			var color: Color = lock.color.darkened(.036 * (1. + cos(4. * a + lock.seed)))
+			batch.vertex((center + n * radius * profile) * 1000., n, color, Vector2(lock.seed + 4. * arc, 2. + t))
+			if j and k:
+				var index := start + k
+				batch.indices.append_array(PackedInt32Array([index-stride-1, index-1, index,
+						index-stride-1, index, index-stride]))
+		if wisp:
+			var a: float = lock.seed + 1.7 * t
+			var n := across * cos(a) + up * sin(a)
+			var split := .93 + .54 * sin(PI*t) + .21 * sin(t*14.)
+			var offset := axis.cross(n) * .00042 * (1. - t * .94)
+			fine.append(center + n * radius * split - offset)
+			fine.append(center + n * radius * split + offset)
+			normals.append(n)
+	if wisp:
+		batch.strands += 1
+		for i in fine.size():
+			batch.vertex(fine[i] * 1000., normals[i/2], lock.color, Vector2(i%2, 2. + float(i/2)/segments))
+			if i >= 3 and i % 2:
+				var end: int = batch.positions.size()-1
+				batch.indices.append_array(PackedInt32Array([end-3, end-2, end, end-3, end, end-1]))

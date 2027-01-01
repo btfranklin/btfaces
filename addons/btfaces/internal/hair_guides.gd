@@ -144,7 +144,7 @@ func _add(key: String, region: String, root: Dictionary, path: PackedVector3Arra
 	var bytes := seeds.child(key, "pigment").bytes
 	var tint := Pigment.sample(traits, bytes[1] / 256., bytes[2] / 256.)
 	var base := Pigment.sample(traits, .34, 1.).lerp(Color("a39a91"), traits.gray_amount)
-	tint = tint.lerp(base, .67).darkened(.025 + .13 * bytes[0] / 255.)
+	tint = tint.lerp(base, .83).darkened(.025 + .13 * bytes[0] / 255.)
 	if kind == "tie":
 		tint = Color("3b2420")
 	if kind == "pin":
@@ -178,7 +178,7 @@ func _curtain(lower_only := false) -> void:
 		var back := -cos(angle)
 		var outward := Vector3(sin(angle), 0., back)
 		var root := _root(key, Vector3(part * 10. + side * b[1] * .00035,
-				1. if not lower_only else .36, back * 1.16))
+				1. if not lower_only else .36, back * (2.14 if back < 0. and not lower_only else 1.16)))
 		var path := PackedVector3Array([root.point])
 		var start: Vector3 = ((root.point - origin) / size).normalized()
 		var length: float = traits.hair_length
@@ -201,7 +201,7 @@ func _curtain(lower_only := false) -> void:
 		for j in range(1, 10):
 			var t := j / 9.
 			var direction := start.slerp(outward, t)
-			var point := origin + direction * (size + Vector3.ONE * (loft + .003 + width * t * t))
+			var point := origin + direction * (size + Vector3.ONE * ((loft + .003) * (1. - pow(1. - t, 6.)) + width * t * t))
 			point += Vector3(flow * .035, .012 * traits.hair_rise, 0.) * sin(PI * t)
 			point = point.lerp(rim, pow(t, 6.))
 			path.append(point)
@@ -219,10 +219,11 @@ func _curtain(lower_only := false) -> void:
 				point.x -= side * .013 * t * t
 			point.x += (.015 * sin(phi) + flow * .10) * t
 			if style in ["ringlets", "coils"]:
-				var a := phi + y * (135. if style == "ringlets" else 248.)
+				var pitch := .89 + .22 * b[7] / 255.
+				var a := phi + y * pitch * (135. if style == "ringlets" else 248.)
 				point += Vector3(cos(a), 0., sin(a)) * (.010 if style == "ringlets" else .006) * smoothstep(0., .023, y)
 			path.append(point)
-		_blend(path, 2, 12 if textured else path.size() - 1)
+		_blend(path, 1, 12 if textured else path.size() - 1)
 		var radius := (.009 if textured else .012) * (.85 + b[4] / 710.)
 		if style == "twists":
 			_twist(key, _region(angle), root, path, radius)

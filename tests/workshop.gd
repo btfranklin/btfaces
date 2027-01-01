@@ -55,6 +55,7 @@ func _check_detail(workshop: Control) -> void:
 	for level in [1, 2, 3]:
 		workshop.detail.item_selected.emit(level)
 		assert(head.detail_level == level and studio.original == head.mesh)
+		assert(workshop.status.text.contains("Scalp   ·   %d triangles" % head.hair_cost().triangles))
 		assert(head.get_pose().blink_left == .75)
 		assert(workshop.code.text.contains("generate_portrait(person, controls, %d)" % level))
 		_check_example(workshop)

@@ -209,6 +209,13 @@ for automatic changes based on the projected crown-to-chin height. Use
 `head.set_detail(0)` to return to full. Read `head.detail_level` for the
 current selection. Levels 0, 1, 2 and 3 mean Full, Medium, Low and Distant.
 
+Call `head.hair_cost()` to inspect the active scalp layer. The result has
+`triangles` and `strands`. A strand is one lock, scalp ribbon or wisp.
+Both counts are zero when hair is hidden. Full and Medium keep individual
+fibers. Low and Distant use solid sections with zero individual strands.
+A tall hairstyle does not increase the height used to choose detail.
+For two cameras, give each its own portrait and share the cache.
+
 For a menu, create a bounded cache and prepare the cast during loading.
 This example builds Low directly. Keep the cache alive while the menu uses it.
 

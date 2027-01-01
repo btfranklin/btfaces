@@ -26,9 +26,10 @@ def inspect(folder, names, size, hashes):
         raise ValueError(f"Missing or unexpected images in {folder}")
     for path in files:
         with Image.open(path) as image:
+            expected = size(path) if callable(size) else size
             rgb = image.convert("RGB")
-            background = Image.new("RGB", size, rgb.getpixel((0, 0)))
-            if image.size != size:
+            background = Image.new("RGB", expected, rgb.getpixel((0, 0)))
+            if image.size != expected:
                 raise ValueError(f"Incorrect viewport at {path}")
             mask = ImageChops.difference(rgb, background)
             # The body turn frames the head and hat. The shoulders and chest

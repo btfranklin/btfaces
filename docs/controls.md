@@ -260,6 +260,14 @@ chooses automatically. Clay, wire and OBJ always use full geometry.
 | 2 Low | 32 to less than 72 px | 3,950 |
 | 3 Distant | Below 32 px | 985 |
 
+The studio reports visible scalp triangles and strand counts separately.
+Try **Twists** with 0.92 m of hair. Switch levels in the shaded preview.
+Full draws tapered locks, fine ribbons and selected loose hairs. Medium
+groups curls and reduces the number of bends and sides. Low uses solid
+sections for the crown, loose lengths and ties. Distant simplifies the
+outline again. Both solid levels report zero separate strands. Use
+[the distance review](comparisons.md#hair-detail-and-cost) for paired views.
+
 Hair and other attachments are counted separately. The 160 × 174
 directory and 80 × 87 call put a typical head near 80 and 40 pixels
 respectively. At first selection those heads use Medium and Low.

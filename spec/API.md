@@ -255,6 +255,7 @@ changes the controls. Live animation and visibility belong to the node.
 
 | Member | Behavior |
 | --- | --- |
+| `hair_cost()` | Dictionary with integer `triangles` and `strands` for the enabled scalp mesh. Hidden or absent hair returns zeros. Counts exclude brows, lashes and beard. |
 | `detail_level` | Current level, an integer from 0 to 3 |
 | `set_detail(level)` | Force a level and clear automatic selection history. Invalid input returns false. |
 | `set_auto_detail(camera)` | Track this camera while visible. Pass null to stop tracking. |
