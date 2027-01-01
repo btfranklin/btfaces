@@ -182,7 +182,7 @@ def film(sources, output, title):
         raise RuntimeError("Video encoding failed")
 
 
-def index(title, volume=False, creases=False, hair=False, distance=False, headwear=False):
+def index(title, volume=False, creases=False, hair=False, distance=False, headwear=False, wind=False):
     studies = ""
     if volume:
         studies = """
@@ -196,6 +196,9 @@ def index(title, volume=False, creases=False, hair=False, distance=False, headwe
     if hair:
         from hair_bundle import links as hair_links
         studies += hair_links()
+    if wind:
+        from wind_bundle import links as wind_links
+        studies += wind_links()
     if headwear:
         from headwear_bundle import links as headwear_links
         studies += headwear_links()
@@ -257,9 +260,10 @@ def main():
     parser.add_argument("--hair", action="store_true", help="Include fitted props, wide views, family sheets and turns")
     parser.add_argument("--distance", action="store_true", help="Include level, zoom, motion and cost comparisons")
     parser.add_argument("--headwear", action="store_true", help="Add wardrobe, removal, clearance and orbit captures")
+    parser.add_argument("--wind", action="store_true", help="Compare motion, drape and wind at fixed action times")
     args = parser.parse_args()
     sources = [args.before, args.after]
-    manifest = {name: validate(src, args.hair or args.distance or args.headwear) for name, src in zip(SIDES, sources)}
+    manifest = {name: validate(src, args.hair or args.distance or args.headwear or args.wind) for name, src in zip(SIDES, sources)}
     if manifest["Before"]["identities"] != manifest["After"]["identities"]:
         raise ValueError("Identity mismatch between revisions")
     out = args.output
@@ -284,6 +288,9 @@ def main():
     if args.hair:
         from hair_bundle import include as include_hair
         include_hair(sources, out, manifest)
+    if args.wind:
+        from wind_bundle import include as include_wind
+        include_wind(sources, out, manifest)
     if args.headwear:
         from headwear_bundle import include as include_headwear
         include_headwear(sources, out, manifest)
@@ -291,7 +298,7 @@ def main():
         from distance_bundle import include as include_distance
         include_distance(sources, out, manifest)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    (out / "index.html").write_text(index(args.title, args.volume, args.creases, args.hair, args.distance, args.headwear))
+    (out / "index.html").write_text(index(args.title, args.volume, args.creases, args.hair, args.distance, args.headwear, args.wind))
     shutil.copyfile(args.after / "findings.txt", out / "findings.txt")
     for age in AGES:
         for view in VIEWS:

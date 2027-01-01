@@ -5,18 +5,34 @@ render_mode cull_disabled;
 uniform int detail = 0;
 uniform float back_depth = 0.;
 uniform mat4 chest;
+uniform float pack_depth = 0.;
+uniform bool loose = false;
+uniform vec3 bend[42];
 
 // A single opaque surface supports both the fitted foundation and tapered
 // locks. Filter the fine highlights across a strand as it shrinks.
 void vertex() {
 	float trailing = smoothstep(.043, .154, -VERTEX.y);
+	bool guided = loose && UV2.x > .5;
+	if (guided) {
+		float u = 6.0 * UV2.y;
+		int j = min(5, int(u));
+		int base = (int(UV2.x) - 1) * 7 + j;
+		VERTEX += mix(bend[base], bend[base+1], u - float(j));
+	}
 	if (moving) turn_head(VERTEX, NORMAL);
-	if (back_depth > 0. && UV.y > 1.5 && trailing > 0.) {
+	if (back_depth > 0. && UV.y > 1.5 && (guided || trailing > 0.)) {
 		// Keep the free lengths behind the shoulders. Preserve depth between
 		// layers, including the wave, as the hair approaches the shirt.
 		vec3 offset = transpose(mat3(chest)) * (VERTEX - chest[3].xyz);
 		float weight = trailing * smoothstep(-.144, .002, -offset.y);
 		float back = back_depth + .042 + offset.z * .27;
+		if (guided) {
+			// Keep the outer strands of a bundle clear of the rolled blanket.
+			float pack = pack_depth * (1. - smoothstep(.132, .205, abs(offset.x)));
+			back = back_depth + .012 + pack;
+			weight = smoothstep(0., .35, UV2.y) * (1. - smoothstep(.02, .12, offset.y));
+		}
 		float push = max(0., back - offset.z);
 		VERTEX += chest[2].xyz * weight * push;
 	}

@@ -18,6 +18,7 @@ same seed reproduces.
 | Cut, gather and pin hair | [Hair studio](controls.md#hair-studio) | [Guide construction](architecture.md#scalp-and-facial-hair) |
 | Fit a cap or supply a garment | [Headwear](../spec/API.md#headwear) | [Try a cap](controls.md#trying-a-cap) |
 | Fit a hat, glasses or earrings | [Head fittings](../spec/API.md#head-fittings) | [Attachment frames](../spec/BEHAVIOR.md#head-fittings) |
+| Move hair in wind | [Wind preview](controls.md#wind-preview) and [input](../spec/API.md#hair-motion) | [Motion](../spec/BEHAVIOR.md#hair-motion) and [wind comparisons](comparisons.md#wind-comparisons) |
 | Animate a portrait | [Pose controls](controls.md#pose) | [Timing and overrides](../spec/BEHAVIOR.md#motion) |
 | Open a jaw or drive robot optics | [Head motion](../spec/API.md#head-motion) | [Skull and ten robot mechanisms](../spec/BEHAVIOR.md#articulated-heads) |
 | Attach a head to a character | [Using BTBodies](architecture.md#using-btbodies) | [Fit a custom collar](../spec/API.md#attaching-a-portrait-to-a-body) |

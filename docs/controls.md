@@ -288,3 +288,14 @@ respectively. At first selection those heads use Medium and Low.
 After that, projected height must reach 110% of a boundary to select
 finer detail or fall below 90% to select coarser detail. See the
 [selection rules](../spec/BEHAVIOR.md#detail-selection) for forced levels.
+
+## Wind preview
+
+In Hair Studio, choose a long cut and switch **Motion off** to a left,
+right or front wind. **Still air** enables the guides without wind.
+**Gusts** varies the speed. Use Pose playback and the timeline to revisit
+a gust. Try an open cap and inspect the fixed opening during a turn.
+Copying the example takes one sample at the preview time. See the
+[hair motion input](../spec/API.md#hair-motion) for your own clock.
+For a moving coat, a pack or a case use the
+[BTBodies wind controls](https://github.com/btfranklin/btbodies/blob/main/docs/workshop.md#wind).

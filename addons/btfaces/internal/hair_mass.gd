@@ -1,6 +1,7 @@
 extends RefCounted
 ## Turn ordered families of locks into opaque surfaces. Sample the actual
 ## bent paths, keeping both sides of a part and each tie independent.
+const Flow := preload("hair_motion.gd")
 const UP := Vector3.UP
 
 
@@ -20,10 +21,12 @@ static func draw(batch, groom, far: bool) -> void:
 				bundles[group] = []
 			bundles[group].append(lock)
 	if fall:
-		_curtain(batch, fall, far)
+		_curtain(batch, fall, far, groom.style)
+	batch.binding = Vector2.ZERO
 	if lift:
 		_crown(batch, lift, far)
 	for key in bundles:
+		batch.binding = Flow.binding(bundles[key][0], groom.style, groom is Dictionary)
 		_bundle(batch, bundles[key], key, far)
 
 
@@ -43,7 +46,7 @@ static func _join(batch, start: int, stride: int) -> void:
 
 # Closed cross section along the outside of the hair, then back on
 # the inside. Keep the rim sample even for waist-length hair.
-static func _curtain(batch, locks: Array, far: bool) -> void:
+static func _curtain(batch, locks: Array, far: bool, style: String) -> void:
 	var width := 10 if far else 21
 	var steps := 6 if far else 11
 	var rim := 2 if far else 4
@@ -53,6 +56,7 @@ static func _curtain(batch, locks: Array, far: bool) -> void:
 			var side := 1. if i < width else -1.
 			var u := float(mini(i, 2*width-1-i)) / (width - 1)
 			var lock: Dictionary = locks[roundi(u * (locks.size()-1))]
+			batch.binding = Flow.binding(lock, style, false)
 			var corner := minf(.75, 9. / (lock.path.size()-1))
 			var t := corner * j / rim if j < rim else lerpf(corner, 1., float(j-rim)/(steps-rim))
 			var p := _point(lock, t)

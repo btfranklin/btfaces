@@ -497,3 +497,21 @@ the candidate with the feature off and after removal. The fixed cuts,
 rotations, watch the rear binding, exposed lengths, brim, pins, straps
 and jaw. Gold traces in section views describe the measured head and
 estimated hidden hair volume. Aqua traces mark the inside of the panel.
+
+## Wind comparisons
+
+Capture the [common views](#compare-two-revisions) and the wide
+silhouettes from [headwear comparisons](#headwear-comparisons) on both
+sides. Add the [BTBodies motion captures](https://github.com/btfranklin/btbodies/blob/main/docs/development.md#wind-review).
+Build the archive from BTFaces with the same two directories.
+
+```sh
+python3 tools/review/lifetimes.py "$before" "$after" "$bundle" --wind --title "Motion and wind"
+```
+
+Each action sheet and film runs from the previous pair through motion
+off, still air and gusts. Motion off preserves ordinary coat and scarf
+inertia. Read the clock as sampled time, since the short turn studies
+play in slow motion. Check the tie, shoulder, roll and wrap at the
+extremes and through reversal. Compare the recorded guide spans with
+the visible tips. Contact samples do not certify every rendered strand.

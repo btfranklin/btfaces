@@ -1,5 +1,6 @@
 extends RefCounted
 ## Parallel transport keeps highlights continuous through vertical bends.
+const Flow := preload("hair_motion.gd")
 const Mass := preload("hair_mass.gd")
 
 
@@ -8,6 +9,7 @@ static func draw(batch, groom, level: int) -> void:
 		Mass.draw(batch, groom, level == 3)
 	for i in groom.locks.size():
 		var lock: Dictionary = groom.locks[i]
+		batch.binding = Flow.binding(lock, groom.style, groom is Dictionary)
 		var hardware: bool = lock.kind in ["pin", "tie"]
 		if level >= 2 and lock.id.begins_with("edge/"):
 			if i % (4 if level == 3 else 2) == 0:
@@ -45,6 +47,7 @@ static func _sweep(batch, lock: Dictionary, sides: int, segments: int, width: fl
 	var stride := sides + 1
 	var fine := PackedVector3Array()
 	var normals := PackedVector3Array()
+	var fractions := PackedFloat32Array()
 	var hair: bool = lock.kind == "hair"
 	if hair or lock.kind == "plait":
 		batch.strands += 1
@@ -98,10 +101,11 @@ static func _sweep(batch, lock: Dictionary, sides: int, segments: int, width: fl
 			fine.append(center + n * radius * split - offset)
 			fine.append(center + n * radius * split + offset)
 			normals.append(n)
+			fractions.append(t)
 	if wisp:
 		batch.strands += 1
 		for i in fine.size():
-			batch.vertex(fine[i] * 1000., normals[i/2], lock.color, Vector2(i%2, 2. + float(i/2)/segments))
+			batch.vertex(fine[i] * 1000., normals[i/2], lock.color, Vector2(i%2, 2. + float(i/2)/segments), fractions[i/2])
 			if i >= 3 and i % 2:
 				var end: int = batch.positions.size()-1
 				batch.indices.append_array(PackedInt32Array([end-3, end-2, end, end-3, end, end-1]))

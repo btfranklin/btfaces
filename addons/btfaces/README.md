@@ -259,3 +259,25 @@ during loading and draw it once in your viewport before interaction.
 First draws can still compile shaders. Call `job.cancel()` when an edit
 supersedes a pending job. `cache.clear()` releases the cache's references.
 Live nodes retain their displayed meshes. Treat cached meshes as read-only.
+
+### Moving hair
+
+The portrait stays still until you supply a sample. Give it seconds and
+vectors in the portrait's local frame, before any animated head turn.
+Positive Y points up. Wind blows toward the given direction in m/s.
+A hair sample never advances the face clock.
+
+```gdscript
+portrait.sample_hair_motion({"time": 0.75, "wind": Vector3.RIGHT * 8.0})
+var guides := portrait.get_hair_motion()
+portrait.sample_hair_motion({})  # Restore the fitted rest shape.
+```
+
+Optional fields are gravity and inertial acceleration in m/s², turn
+lag in radians/s, up to 32 contact balls in local metres as
+`Vector4(x, y, z, radius)` and `extra_depth` in metres for a pack over
+a fitted back. Gravity defaults to 9.81 downward. Each sample replaces
+all fields. Keep the same time to freeze a pose. The renderer bends
+only exposed lengths. Map guide points into the animated portrait
+with `portrait.scalp_frame()`. Both `get_air_sample()` and
+`get_hair_motion()` return copies.

@@ -78,12 +78,20 @@ class Batch:
 	var colors := PackedColorArray()
 	var uv := PackedVector2Array()
 	var indices := PackedInt32Array()
+	var bindings := PackedVector2Array()
+	var binding := Vector2.ZERO
 
-	func vertex(p: Vector3, n: Vector3, color: Color, tex: Vector2) -> void:
+	func vertex(p: Vector3, n: Vector3, color: Color, tex: Vector2, fraction := -1.) -> void:
 		positions.append(p * .001)
 		normals.append(n)
 		colors.append(color)
 		uv.append(tex)
+		if not bindings.is_empty() or binding.x:
+			if bindings.is_empty():
+				bindings.resize(uv.size()-1)
+			var t := fraction if fraction >= 0. else tex.y - 2.
+			var u := 1. if binding.y < 0. else clampf(inverse_lerp(binding.y, 1., t), 0., 1.)
+			bindings.append(Vector2(binding.x, u))
 
 	func mesh(level: int) -> ArrayMesh:
 		if indices.is_empty():
@@ -95,6 +103,8 @@ class Batch:
 		arrays[Mesh.ARRAY_COLOR] = colors
 		arrays[Mesh.ARRAY_TEX_UV] = uv
 		arrays[Mesh.ARRAY_INDEX] = indices
+		if not bindings.is_empty():
+			arrays[Mesh.ARRAY_TEX_UV2] = bindings
 		var result := ArrayMesh.new()
 		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var mat := ShaderMaterial.new()

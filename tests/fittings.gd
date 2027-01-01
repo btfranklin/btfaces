@@ -22,6 +22,7 @@ func _initialize() -> void:
 		var cache := BTFaces.PortraitCache.new(2)
 		var a := faces.generate_portrait(person, controls, 2, cache)
 		var b := faces.generate_portrait(person, controls, 2, cache)
+		check_wind(a, b)
 		var fit := a.get_head_fit()
 		assert(fit.anchors.size() == 7 and fit.band.path.size() == 32 and fit.band.circumference > .38)
 		assert(fit.band.center == fit.anchors.HatAnchor.origin)
@@ -135,3 +136,31 @@ func _check_arrangement(a: BTFaces.Portrait, b: BTFaces.Portrait, free: Array):
 	assert(is_equal_approx(inset.items[0].expansion, centered.items[0].expansion + .005))
 	jaw.anchor = "EyewearAnchor"
 	assert(a.inspect_headwear([jaw]).section == "item")
+
+
+func check_wind(a: BTFaces.Portrait, b: BTFaces.Portrait):
+	var sample := {"time":.83, "wind":Vector3.RIGHT * 11., "turn":Vector3.UP * .73}
+	var before := a.get_hair_guides()
+	assert(a.sample_hair_motion(sample))
+	var motion := a.get_hair_motion()
+	assert(motion.size() == 1 and motion[0].kind == "tail")
+	assert(b.get_hair_motion().is_empty())
+	assert(b.sample_hair_motion({"wind":Vector3.LEFT * 8.}))
+	assert(b.get_hair_motion()[0].points[-1].x < motion[0].points[-1].x)
+	for level in [3, 2]:
+		assert(a.set_detail(level))
+		var guide: Dictionary = a.get_hair_motion()[0]
+		assert(guide.points[0] == guide.rest[0])
+		for k in range(1,guide.points.size()):
+			var length: float = guide.rest[k].distance_to(guide.rest[k-1])
+			assert(absf(guide.points[k].distance_to(guide.points[k-1]) - length) < .000001)
+		assert(guide.points[-1].x > guide.rest[-1].x)
+	var p: Vector3 = motion[0].points[-1] + Vector3.LEFT*.012
+	var contact := sample.duplicate()
+	contact.contacts = [Vector4(p.x,p.y,p.z,.006)]
+	assert(a.sample_hair_motion(contact))
+	assert(a.get_hair_motion()[0].points[-1].distance_to(p) >= .03199)
+	assert(a.sample_hair_motion(sample))
+	assert(a.get_hair_motion() == motion and a.get_hair_guides() == before)
+	assert(a.sample_hair_motion({}) and b.sample_hair_motion({}))
+	assert(a.get_hair_motion().is_empty())

@@ -288,3 +288,22 @@ all available layers. Visibility, clock, pose and camera settings are
 per-instance and never change a cached entry. A level change reapplies
 the current pose and layer choices. The neutral geometry, plain generation
 calls and OBJ stay at full resolution.
+
+## Hair motion
+
+The [sample](API.md#hair-motion) is a complete description at one time.
+There is no simulation debt after a seek or a detail switch. The neutral
+groom and fitted meshes stay reusable. A portrait owns its shader
+parameters and transient guide data. Cloning the same cached identity
+does not couple wind, age, pose or dress.
+
+[Guide bindings](../addons/btfaces/internal/hair_motion.gd) keep the cap
+exit and the first nine samples of a loose fall fixed. Up to four loose
+groups and two gathered groups each contribute six spans. Each free
+vertex stores the group and fraction in UV2. The end binding follows
+the last control. A bend changes direction while retaining span length.
+The lowest standalone detail can solve three spans and rotate the
+intermediate points with each chord. Fitted contact uses the finer
+solve. The shader interpolates the offsets before applying the head
+turn and the final clothing clearance. Contact samples describe
+representative paths. Individual fibers can still brush a seam.

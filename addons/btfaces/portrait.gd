@@ -4,6 +4,9 @@ extends MeshInstance3D
 ## Independent portrait motion can move mounted equipment between body poses.
 signal fittings_changed
 
+const Flow := preload("internal/hair_motion.gd")
+var _flow: Flow
+var _air := {}
 const Motion := preload("internal/motion.gd")
 const Schedule := preload("internal/schedule.gd")
 const CHANNELS := {
@@ -96,6 +99,7 @@ func fit_headwear(items: Array, restyle := false) -> Dictionary:
 	if result.decision == "incompatible":
 		return result
 	_worn = result.duplicate(true) if items else {}
+	_flow = null
 	_dressed.clear()
 	_show_level(_level, true)
 	return result
@@ -159,7 +163,54 @@ func _turn_fittings(frame: Transform3D) -> void:
 	_turn = frame
 	for key in _markers:
 		_markers[key].transform = frame * _fit.anchors[key]
+	if _air:
+		_apply_air()
 	fittings_changed.emit()
+
+
+## Input vectors and sphere centers are in portrait coordinates, in meters.
+## The supplied sample is complete, so a seek never needs the previous draw.
+func sample_hair_motion(sample: Dictionary) -> bool:
+	if not Flow.valid(sample):
+		return false
+	_air = sample.duplicate(true)
+	_apply_air()
+	return true
+
+
+## Maps diagnostic guides from the neutral scalp into the posed portrait.
+func scalp_frame() -> Transform3D:
+	return _turn
+
+
+func get_air_sample() -> Dictionary:
+	return _air.duplicate(true)
+
+
+func get_hair_motion() -> Array:
+	return _flow.guides.values().duplicate(true) if _flow and _air else []
+
+
+func _apply_air():
+	var layer := _layers.get("scalp") as MeshInstance3D
+	if not layer or not layer.mesh:
+		return
+	var shader := layer.get_active_material(0) as ShaderMaterial
+	if not shader:
+		return
+	if not _air:
+		shader.set_shader_parameter("loose", false)
+		return
+	if not _flow:
+		var groom = _levels[_level].groom
+		_flow = Flow.new(_worn.locks if _worn else groom.locks, groom.style,
+				_worn.has("floor_y"), groom.traits.curl)
+	shader.set_shader_parameter("loose", not _flow.guides.is_empty())
+	if _flow.guides:
+		_flow.sample(_air, _turn, _worn.has("floor_y"), _level == 3, _back, _depth)
+		shader.set_shader_parameter("pack_depth", _air.get("extra_depth", 0.))
+		shader.set_shader_parameter("bend", _flow.offsets)
+		layer.extra_cull_margin = maxf(.55, layer.extra_cull_margin)
 
 
 ## Optional body contact. Express the chest in portrait space with +Z toward the back.
@@ -334,6 +385,7 @@ func _show_level(level: int, refresh := false) -> void:
 	_apply_back()
 	_motion = null
 	_evaluate()
+	_apply_air()
 
 
 ## Restore each layer's own setting after inspecting the bare head.

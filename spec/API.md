@@ -325,3 +325,28 @@ portrait retains its own references until freed.
   waits for an active vertex calculation and discards the result.
 
 See the [cast loading example](../addons/btfaces/README.md#detail-and-loading).
+
+## Hair motion
+
+`Portrait.sample_hair_motion(sample: Dictionary) -> bool` replaces the
+entire input. See the [standalone example](../addons/btfaces/README.md#moving-hair).
+An empty dictionary switches motion off. Other samples use these fields.
+
+| Field | Value in portrait coordinates |
+| --- | --- |
+| `time` | Finite seconds, default zero |
+| `wind` | Velocity toward the destination in m/s, default zero |
+| `gravity` | Acceleration in m/s², default 9.81 down |
+| `inertia` | Apparent acceleration opposite the carrier's acceleration in m/s² |
+| `turn` | Lagging angular velocity in radians/s, right-handed |
+| `contacts` | Array of up to 32 spheres, each a finite Vector4 with center XYZ and radius W in (0, 2] metres |
+| `extra_depth` | Additional rear clearance over a fitted back, zero to 0.5 m |
+
+Omitted lag terms and depth are zero. All four vector inputs are finite
+Vector3 values. Validate before changing state. Unknown fields fail.
+`get_air_sample()` copies the supplied input. `get_hair_motion()` returns
+an array of exposed groups with `kind`, `index`, `rest`, `points`,
+`length` and `radius`. Each line has seven points in neutral head
+coordinates. Transform each point by `scalp_frame()` for the current
+portrait-space location. Multiply by the portrait transform only when
+drawing in the parent's space. The results are independent copies.

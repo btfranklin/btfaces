@@ -156,6 +156,14 @@ func _check_grooming(workshop: Control) -> void:
 	workshop._filter(4)
 	workshop._render()
 	assert(workshop.edits.hair_style == "high_tail")
+	workshop.breeze.select(4)
+	workshop.breeze.item_selected.emit(4)
+	workshop.gusts.button_pressed = true
+	assert(workshop.studio.subject.get_air_sample().wind.x < 0.)
+	assert("sample_hair_motion" in workshop.code.text)
+	_check_example(workshop)
+	workshop.breeze.select(0)
+	workshop.breeze.item_selected.emit(0)
 	workshop.keep_cut.button_pressed = true
 	workshop._regenerate()
 	assert(workshop.edits.hair_style == "high_tail" and workshop.edits.hair_length == 1.2)

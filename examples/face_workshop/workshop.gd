@@ -61,6 +61,9 @@ var outline := CheckBox.new()
 var spin := CheckBox.new()
 var paths := CheckBox.new()
 var cap := CheckBox.new()
+var breeze := OptionButton.new()
+var gusts := CheckBox.new()
+var wind_time := -1.
 var prop := OptionButton.new()
 var restyle := CheckBox.new()
 var fit_message := Label.new()
@@ -376,6 +379,15 @@ func _grooming(list: VBoxContainer) -> void:
 	fit_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	fit_message.add_theme_font_size_override("font_size", 13)
 	list.add_child(fit_message)
+	var wind := _row(list)
+	for title in ["Motion off", "Still air", "Left 5 m/s", "Right 5 m/s", "Left 12 m/s", "Right 12 m/s", "From front 10 m/s"]:
+		breeze.add_item(title)
+	wind.add_child(breeze)
+	gusts.text = "Gusts"
+	wind.add_child(gusts)
+	breeze.item_selected.connect(func(_i): _air())
+	gusts.toggled.connect(func(_v): _air())
+	breeze.tooltip_text = "Use Pose playback or seek to sample moving air."
 	var switches := GridContainer.new()
 	switches.columns = 2
 	list.add_child(switches)
@@ -650,6 +662,8 @@ func _fit_prop(head: BTFaces.Portrait, index: int) -> bool:
 
 func _clear() -> void:
 	fitted = 0
+	breeze.select(0)
+	gusts.set_pressed_no_signal(false)
 	prop.select(0)
 	fit_message.text = ""
 	restyle.set_pressed_no_signal(false)
@@ -750,6 +764,22 @@ func _render() -> void:
 			slider_list[i].tooltip_text = "At current strength    %+.2f" % (positions[key] * positions.contour_strength)
 	_bind_pose()
 	_geometry_info()
+
+
+func _wind() -> Vector3:
+	var speed: float = [0.,0.,-5.,5.,-12.,12.,0.][breeze.selected]
+	return Vector3(speed, 0., 10. if breeze.selected == 6 else 0.)
+
+
+func _air() -> void:
+	if studio.subject is BTFaces.Portrait:
+		wind_time = studio.subject.elapsed
+		var gust := .66*sin(3.1*wind_time) + .34*sin(7.4*wind_time)
+		var wind := _wind() * (1. + .75 * gust if gusts.button_pressed else 1.)
+		studio.subject.sample_hair_motion({"time":wind_time, "wind":wind} if breeze.selected else {})
+		studio.refresh()
+		if not pose.playing:
+			_example()
 
 
 func _show_fit(_checked := false) -> void:
@@ -874,6 +904,10 @@ func _example() -> void:
 		snippet += "# Mount your prop under HatAnchor using fit.items[0].panel.\n"
 	if uncovered.button_pressed:
 		snippet += "portrait.set_grooming(false)\n"
+	if breeze.selected:
+		var sample: Dictionary = studio.subject.get_air_sample()
+		if sample:
+			snippet += 'portrait.sample_hair_motion({"time": %s, "wind": Vector3%s})\n' % [sample.time, sample.wind]
 	code.text = snippet + pose.example() + "add_child(portrait)"
 	if detail.selected == AUTOMATIC:
 		code.text += "\nportrait.set_auto_detail(get_viewport().get_camera_3d())"
@@ -973,6 +1007,8 @@ func _process(delta: float) -> void:
 	if dirty:
 		_render()
 	if studio.subject is BTFaces.Portrait and studio.mode == 0 and studio.is_visible_in_tree():
+		if breeze.selected and (wind_time != studio.subject.elapsed or studio.subject.get_air_sample().is_empty()):
+			_air()
 		_sync_detail()
 	if gallery_layer.visible:
 		var span := 5.0 * _height() * maxf(1.0, Studio.GALLERY_RATIO * gallery_layer.size.y / maxf(1.0, gallery_layer.size.x))
