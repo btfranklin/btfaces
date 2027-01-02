@@ -18,7 +18,7 @@ const ANATOMY := {
 	"spacing": "Eye spacing", "opening": "Opening", "tilt": "Tilt", "brow": "Brow ridge",
 	"nose_length": "Nose length", "nose_width": "Nose width", "nose_tip": "Nose tip",
 	"mouth": "Mouth width", "lips": "Lip height", "lip_gap": "Lip gap",
-	"age_years": "Age (years)", "asymmetry": "Asymmetry", "skin_tone": "Skin tone",
+	"age_years": "Age (years)", "facial_profile": "Facial profile", "asymmetry": "Asymmetry", "skin_tone": "Skin tone",
 }
 const CONTOURS := {
 	"contour_strength": "Strength", "skull_depth": "Skull depth", "forehead_slope": "Forehead slope",
@@ -606,6 +606,8 @@ func _sliders(list: VBoxContainer, labels: Dictionary) -> void:
 		slider.min_value = bounds[0]
 		slider.max_value = bounds[1]
 		slider.step = 0.01
+		if key == "facial_profile":
+			slider.tooltip_text = "−1 masculine   ·   0 original   ·   +1 feminine\nBlends in from age 13 to 18."
 		slider.size_flags_horizontal = SIZE_EXPAND_FILL
 		slider.size_flags_vertical = SIZE_SHRINK_CENTER
 		slider.value_changed.connect(_edit.bind(i))

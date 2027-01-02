@@ -207,6 +207,7 @@ func _complexion(seed_node: Seedpath.Seed, traits: Dictionary) -> ShaderMaterial
 	var skin := ShaderMaterial.new()
 	skin.shader = SkinShader
 	skin.set_shader_parameter("pigment", pigment)
+	skin.set_shader_parameter("facial_profile", preload("facial_profile.gd").strength(traits))
 	if traits.has("history"):
 		skin.set_shader_parameter("sun", traits.history.sun)
 		skin.set_shader_parameter("strain", traits.history.strain)

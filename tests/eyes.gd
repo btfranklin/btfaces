@@ -28,6 +28,14 @@ func _initialize() -> void:
 		var reference := BTFaces.Controls.new()
 		reference.age_years = 35
 		check_folds(id, points, faces.generate_vertices(person, reference))
+		if i < 25:
+			for profile in [-1., 1.]:
+				var shape := BTFaces.Controls.new()
+				shape.facial_profile = profile
+				var variant := faces.generate_vertices(person, shape)
+				var label := "%s profile %d" % [id, profile]
+				inspect(faces, label, variant, neutral)
+				check_closure(faces, label, variant)
 		if i < 25 or "--lifetimes" in OS.get_cmdline_user_args():
 			check_growth(faces, person, id, neutral)
 			check_seniors(faces, person, id, neutral)

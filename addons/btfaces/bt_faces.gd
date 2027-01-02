@@ -13,6 +13,7 @@ const Surfaces := preload("internal/surfaces.gd")
 const Model := preload("internal/model.gd")
 const Asymmetry := preload("internal/asymmetry.gd")
 const Contours := preload("internal/contours.gd")
+const FacialProfile := preload("internal/facial_profile.gd")
 const Aging := preload("internal/aging.gd")
 const Groom := preload("internal/groom.gd")
 const Headwear := preload("internal/headwear.gd")
@@ -35,6 +36,7 @@ const VOLUME_REGIONS := ["temple_volume", "under_eye_volume", "cheek_pad_volume"
 const CREASE_REGIONS := ["forehead_lines", "brow_furrows", "crow_feet", "under_eye_lines",
 		"smile_folds", "corner_folds", "lip_lines"]
 const TRAITS := {
+	"facial_profile": [-1., 1.],
 	"pigment_age": [6., 85.],
 	"density_age": [6., 85.],
 	"scalp_gray": [0., 1.],
@@ -127,6 +129,8 @@ class Controls extends RefCounted:
 	var lips: Variant = null
 	var lip_gap: Variant = null
 	var age_years: Variant = null
+	## Human face morph. −1 masculine, 0 original, +1 feminine.
+	var facial_profile: Variant = null
 	var forehead_lines: Variant = null
 	var brow_furrows: Variant = null
 	var crow_feet: Variant = null
@@ -363,6 +367,7 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 	var count := STYLES.beard_style.size() - 1
 	var beard_index := maxi(0, beard.child("style").random().below(count * 2) - count + 1)
 	var traits := {
+			"facial_profile": 0.,
 			"beard_style": STYLES.beard_style[beard_index],
 			"hair_color": hair.child("pigment").random().random(),
 			"thinning": pow(_unit(hair, "thinning"), 3),
@@ -454,20 +459,42 @@ func get_weights(person: Seedpath.Seed, controls: Controls = null) -> PackedFloa
 			value = -.64 + value * .67
 		if key == "lip_gap":
 			value = -.24 + value * .48
-		w[i] = clampf(edits.get(key, value), -2.1, 2.1)
-		if LIMITS.has(key):
-			var row: Array = _model.responses[key]
-			var current: float = row[0]
-			for j in FIELD_COUNT:
-				current += row[j + 1] * w[j]
-			var target := clampf(current, LIMITS[key][0], LIMITS[key][1])
-			if key == "lip_gap":
-				# The last landmark inherits movement from every earlier field.
-				# Center its remaining range before the mouth hits either limit.
-				target = .1055 + .0595 * tanh((current - .1055) / .067)
-			if edits.has(key):
-				target = lerpf(LIMITS[key][0], LIMITS[key][1], (w[i] + 2.1) / 4.2)
-			w[i] += (target - current) / row[i + 1]
+		_set_weight(w, i, edits.get(key, value), edits.has(key))
+	return w
+
+
+func _set_weight(w: PackedFloat32Array, i: int, value: float, measured: bool) -> void:
+	var key: String = CONTROLS[i]
+	w[i] = clampf(value, -2.1, 2.1)
+	if LIMITS.has(key):
+		var row: Array = _model.responses[key]
+		var current: float = row[0]
+		for j in FIELD_COUNT:
+			current += row[j + 1] * w[j]
+		var target := clampf(current, LIMITS[key][0], LIMITS[key][1])
+		if key == "lip_gap":
+			# The last landmark inherits movement from every earlier field.
+			# Center its remaining range before the mouth hits either limit.
+			target = .1055 + .0595 * tanh((current - .1055) / .067)
+		if measured:
+			target = lerpf(LIMITS[key][0], LIMITS[key][1], (w[i] + 2.1) / 4.2)
+		w[i] += (target - current) / row[i + 1]
+
+
+# Keep the editable base and the twenty independent detail channels intact.
+# Re-solve in measurement order so a change to the jaw cannot move the eyes.
+func _shape_weights(person: Seedpath.Seed, controls: Controls, traits: Dictionary) -> PackedFloat32Array:
+	var w := get_weights(person, controls)
+	var amount := FacialProfile.strength(traits)
+	if amount == 0. or w.is_empty():
+		return w
+	var values := _values(w)
+	for i in CONTROLS.size():
+		var key: String = CONTROLS[i]
+		var value: float = values[key]
+		if FacialProfile.SHAPE.has(key):
+			value = FacialProfile.shift(value, FacialProfile.SHAPE[key], amount, 2.1)
+		_set_weight(w, i, value, true)
 	return w
 
 
@@ -502,7 +529,7 @@ func generate_vertices(person: Seedpath.Seed, controls: Controls = null) -> Pack
 func _vertices(person: Seedpath.Seed, controls: Controls, traits: Dictionary) -> PackedVector3Array:
 	if traits.is_empty():
 		return PackedVector3Array()
-	var weights := get_weights(person, controls)
+	var weights := _shape_weights(person, controls, traits)
 	if weights.is_empty():
 		return PackedVector3Array()
 	_initialize_tables()
@@ -520,7 +547,7 @@ func _initialize_tables() -> void:
 func _fit(points: PackedVector3Array, person: Seedpath.Seed, weights: PackedFloat32Array,
 		traits: Dictionary) -> PackedVector3Array:
 	var values := _values(weights)
-	_contours.apply(points, traits, values)
+	_contours.apply(points, FacialProfile.outline(traits), values)
 	_aging.apply(points, person.child("face", "age"), traits, values)
 	_asymmetry.apply(points, person.child("face", "asymmetry"), traits.asymmetry, traits.age_years, values)
 	_lids.fit(_model, points)
@@ -600,7 +627,7 @@ func _request(person: Seedpath.Seed, controls: Controls, level: int, cache: Port
 		traits = get_traits(person, controls)
 	if traits.is_empty() or not _valid_length(traits):
 		return {}
-	var weights := get_weights(person, controls)
+	var weights := _shape_weights(person, controls, traits)
 	if weights.is_empty():
 		return {}
 	var key := ""

@@ -103,6 +103,13 @@ func _ready() -> void:
         add_child(head)
 ```
 
+Set `controls.facial_profile` anywhere from −1 (masculine) through 0
+(original shape) to +1 (feminine). Omit it for the original shape.
+The profile changes only human heads. It fades in from age 13 to 18.
+Each face keeps its own features, age, hair style and beard selection.
+Store the value with the other controls and resolve once to share it
+between a portrait and a body.
+
 Omit age to generate an adult. Set `controls.age_years` to any value
 from 6 to 85, including fractional years. Read the effective age with
 `BTFaces.new().get_traits(person, controls).age_years`. A child's face has

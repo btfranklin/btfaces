@@ -5,6 +5,7 @@ uniform int detail_level = 0;
 // The same program shades every person. All distances use reference millimeters.
 uniform vec3 pigment : source_color;
 uniform float maturity;
+uniform float facial_profile;
 uniform vec4 seniority; // eyes, midface, lower face, skin
 uniform float drawn_brow = 1.0;
 uniform float undertone;
@@ -96,8 +97,8 @@ void fragment() {
 	float ear = smoothstep(65.0, 77.0, q.x) * bell(vec2(q.y/35.0, (p.z-78.0)/27.0));
 	float socket = bell((q - vec2(31,0))/vec2(18,12)) * front;
 	float under = bell((q - vec2(30,-9))/vec2(16,6)) * front;
-	float arch = 17.0 - 0.017 * pow(abs(q.x-34.0), 2.0);
-	float brow = bell(vec2((q.x-31.0)/19.0, (q.y-arch)/4.8)) * front;
+	float arch = 17.0 + 2.6 * facial_profile - 0.017 * pow(abs(q.x-34.0), 2.0);
+	float brow = bell(vec2((q.x-31.0)/19.0, (q.y-arch)/(4.8 - facial_profile))) * front;
 	float lip_y = (q.y + 68.0 - 1.5 * exp(-pow(abs(q.x-6.0)/4.0, 2.0))) / 9.8;
 	float lip = (1.0 - smoothstep(0.75, 1.14, length(vec2(q.x/25.0, lip_y)))) * (1.0 - smoothstep(-27.0,-19.0,p.z));
 	// A coarse triangle can span both the waterline and the cheek.
@@ -129,6 +130,11 @@ void fragment() {
 		lip *= 1. - seniority.z * (.18 + .58*smoothstep(.32, 1., abs(lip_y)));
 	}
 	vec3 vermilion = pigment * vec3(0.87,0.67,0.76) + vec3(0.024,0.006,0.012);
+	// Keep contrast around the upper eyelids when individual lashes
+	// fall below pixel size. Use the same reference space as the socket.
+	float upper_lid = bell((q - vec2(31., 4.)) / vec2(16., 4.)) * front;
+	skin *= 1. - .15 * facial_profile * upper_lid;
+	vermilion *= vec3(1.) + vec3(.045, -.105, -.055) * facial_profile;
 	skin = mix(skin, vermilion * (0.97 + 0.07*mottling + 0.015*sin(q.x*3.0+5.0*broad+3.0*mottling)*fine), lip);
 	skin = mix(skin, vec3(0.56,0.215,0.18), UV2.y * 0.68 * moisture);
 

@@ -4,6 +4,7 @@ extends SceneTree
 func _initialize():
 	var faces := BTFaces.new()
 	var seed := Seedpath.create(2857927792).child("person", "port/14")
+	_profiles(faces, seed)
 	var edits := BTFaces.Controls.new()
 	edits.age_years = 12.5
 	edits.history = {"sun": .4}
@@ -43,3 +44,39 @@ func _initialize():
 		direct.free()
 	print("Resolved identities passed")
 	quit()
+
+
+func _profiles(faces: BTFaces, seed: Seedpath.Seed) -> void:
+	var edits := BTFaces.Controls.new()
+	edits.hair_style = "crop"
+	edits.hair_length = .10
+	edits.beard_style = "clean"
+	edits.width = .3
+	var previous := 0.
+	for age in [6., 13., 15.5, 18., 75.]:
+		edits.age_years = age
+		edits.facial_profile = -1.
+		var first := faces.generate_vertices(seed, edits)
+		edits.facial_profile = 1.
+		var second := faces.generate_vertices(seed, edits)
+		var jaw := absf(first[746].x - first[2987].x) - absf(second[746].x - second[2987].x)
+		if age <= 13.:
+			assert(first == second)
+		elif age <= 18.:
+			assert(jaw > previous)
+		else:
+			assert(jaw > 0.)
+		previous = jaw
+
+	var cache := BTFaces.PortraitCache.new(2)
+	var identity := faces.resolve(seed, edits)
+	assert(identity.traits.facial_profile == 1.)
+	assert(faces.prewarm_resolved(cache, identity, 1))
+	edits.facial_profile = -1.
+	var other := faces.generate_portrait(seed, edits, 1, cache)
+	var portrait := faces.generate_resolved(identity, 1, cache) as BTFaces.Portrait
+	assert(cache.hits == 1 and cache.misses == 2)
+	assert(portrait.skin_color == other.skin_color)
+	assert(portrait.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] != other.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+	portrait.free()
+	other.free()

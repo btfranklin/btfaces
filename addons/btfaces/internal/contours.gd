@@ -61,7 +61,10 @@ class Field:
 			points[indices[j]] += offsets[j] * amount
 
 
+const Profile := preload("facial_profile.gd")
 var fields := {}
+var profile := Field.new()
+var chin_support := Field.new()
 
 
 static func _bell(x: float, y: float) -> float:
@@ -79,6 +82,10 @@ func _init(rest: PackedVector3Array, faces: String) -> void:
 		var z := p.z
 		if y < -129:
 			continue
+		profile.bind(i, Profile.displacement(p))
+		var support := smoothstep(76., 101., -y) * (1. - smoothstep(106., 128., -y))
+		support *= (1. - smoothstep(8., 46., x)) * (1. - smoothstep(-16., 14., z))
+		chin_support.bind(i, Vector3.FORWARD * 5. * support)
 		# Occiput behind the ears. Pivot the forehead above the brow ridge.
 		var skull := smoothstep(92, 169, z) * smoothstep(-89, -16, y)
 		var forehead := smoothstep(20, 65, y) * (1 - smoothstep(8, 90, z))
@@ -135,6 +142,13 @@ func _init(rest: PackedVector3Array, faces: String) -> void:
 
 
 func apply(points: PackedVector3Array, traits: Dictionary, values: Dictionary) -> void:
+	var blend := Profile.strength(traits)
+	profile.apply(points, blend if blend > 0. else blend * .46)
+	# Narrowing the jaw can pull the chin farther back than the lip.
+	# Compensate only on profiles with a pronounced existing setback.
+	if blend > 0.:
+		var setback := points[964].z - points[5945].z
+		chin_support.apply(points, blend * smoothstep(.005, .017, setback))
 	if traits.contour_strength == 0:
 		return
 	# Leave less room for a second push towards an anatomical extreme.

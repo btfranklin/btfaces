@@ -141,6 +141,12 @@ and their common strength. They affect all geometry entry points, including
 `export_obj`. Neither the 35 coefficients nor the 15 slider readings include
 these independent displacements. Use `generate_vertices` for final positions.
 
+For humans, `controls.facial_profile` accepts a number in [−1, 1].
+Read the clamped direction and strength in `identity.traits.facial_profile`.
+The [profile](../docs/controls.md#facial-profile) acts on the edited base.
+`get_weights` and `get_control_values` describe that base so a workshop
+can adjust the profile without changing other slider positions.
+
 ## Portrait layers
 
 The portrait is the head node. Add it to a scene or free it with its children.

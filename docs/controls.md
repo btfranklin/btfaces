@@ -37,6 +37,27 @@ clear that edit or use **Reset all**. A new identity clears the edits. **Previou
 and **Next** cycle through the 25 port IDs at the current seed. **Random**
 changes the seed. The reference gallery always uses the original world.
 
+## Facial profile
+
+Move **Facial profile** in **Traits** or set `controls.facial_profile`.
+The two ends are −1 (masculine) and +1 (feminine). Zero keeps the
+original face. The setting blends continuously. Try the same person
+at both ends, then move back toward zero to keep more of the base
+proportions. Adjust individual measurements underneath the profile.
+
+The feminine end brings the upper forehead forward relative to the brow,
+softens the cheek transition and tapers the jaw. The masculine end
+emphasizes the brow ridge, chin projection and jaw breadth. Both adjust
+the eyelid opening, nasal shape, lips, brow hairs and hairline. Neither
+selects a haircut, adds a beard or assigns a gender. Through age 13 the
+profile has no visible effect. It reaches full strength at 18.
+
+The settings are art direction. The patterns in [3D adult facial
+surfaces](https://pmc.ncbi.nlm.nih.gov/articles/PMC10335371/) and
+[changes with age](https://pmc.ncbi.nlm.nih.gov/articles/PMC4841054/)
+informed the design. The offsets and age curve are choices for this
+generator. Individual faces can overlap across profiles.
+
 ## Traits
 
 The **Traits** section follows the 15 anatomy sliders. Use

@@ -1,4 +1,5 @@
 extends RefCounted
+const Profile := preload("facial_profile.gd")
 const HairAge := preload("hair_age.gd")
 ## Tapered strips in millimeters. The root mesh follows the same source
 ## triangles as Skin. Reuse the reference index across all generated heads.
@@ -123,6 +124,10 @@ func _brows(batch: Strips, points: PackedVector3Array, seed_node: Seedpath.Seed,
 	var rise: float = -1.0 + 8.0 * traits.brow_arch
 	var peak := lerpf(.54, .74, shape.random())
 	var depth := lerpf(3.6, 8.8, shape.random())
+	var profile := Profile.strength(traits)
+	y += 1.25 * profile
+	rise += 1.75 * profile
+	depth *= 1. - .32 * profile
 	var fall := lerpf(1.0, 5.0, shape.random())
 	var width := lerpf(.29, .44, shape.random()) * float([1, 1.85, 5.5, 11.0][level])
 	var unruly := lerpf(.3, 1.6, shape.random())
@@ -220,7 +225,10 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 	if audit.has("inspect"):
 		audit.merge({"root_mm": 0.0, "weight_error": 0.0, "min_weight": 1.0, "lash_mm": INF}, true)
 	_brows(brows, points, face.child("brows"), traits, pigment, gray, audit, level)
-	_lashes(lashes, points, face.child("lashes"), traits.lash_length, pigment.darkened(.55), audit, level)
+	var lash: float = traits.lash_length
+	if lash > 0.:
+		lash = Profile.shift(lash, Vector2(-.09, .48), Profile.strength(traits), 1.)
+	_lashes(lashes, points, face.child("lashes"), lash, pigment.darkened(.55), audit, level)
 	brows.commit(result, "brows")
 	lashes.commit(result, "lashes")
 	return result

@@ -577,3 +577,18 @@ The builder checks both revision chains and the cast hashes, includes
 all ten native portrait sets, and pairs the original and final annual
 captures. Open `index.html` locally. Use the studies for optional inputs
 that stay off in the common cast.
+
+## Facial profiles
+
+Use an absolute path for `out`. Render all 25 reference identities
+in the workshop light with a short crop and clean jaw.
+
+```sh
+godot --audio-driver Dummy --disable-vsync --resolution 128x128 --script tools/review/profiles.gd -- "$out"
+```
+
+Compare `front`, `quarter` and `side` at each [profile](controls.md#facial-profile).
+Each directory uses the view and setting, for example `quarter-feminine`.
+The same filename identifies the same seed and age. Check the forehead
+and brow from the side, cheek and jaw transitions at three quarters,
+and individual variation across the front views.

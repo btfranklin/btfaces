@@ -53,11 +53,13 @@ static func _axis(p: Vector3) -> Vector3:
 
 
 # Forehead, widow's peak, temples, sideburn, upper ear and nape.
-static func _edge(p: Vector3, hairline: float, temples: float, crown: float, diffuse: float, whorl := 0.) -> float:
+static func _edge(p: Vector3, hairline: float, temples: float, crown: float, diffuse: float, whorl := 0., profile := 0.) -> float:
 	var x := absf(p.x)
 	var temple := smoothstep(12, 46, x)
 	var border := 49.0 + 14.0 * hairline + (2.5 + hairline * 10.0) * temple
 	border -= (8.0 + 14.0 * hairline) * smoothstep(45, 65, x)
+	# Round the front corners without changing the loss clock or cut.
+	border -= profile * (1.8 + 6.2 * temple)
 	var retreat := 12.0 * hairline
 	border = lerpf(border, -21.0, smoothstep(3 + retreat, 42 + retreat, p.z))
 	border = lerpf(border, 7.0, smoothstep(51, 70, p.z))
@@ -72,8 +74,8 @@ static func _edge(p: Vector3, hairline: float, temples: float, crown: float, dif
 	return minf(front,top) - sparse * (13. + 6.*noise)
 
 
-static func _coverage(p: Vector3, t: Dictionary) -> float:
-	return _edge(p,t.hairline,t.temple_loss,t.crown_loss,t.diffuse_loss,t.whorl)
+static func _coverage(p: Vector3, t: Dictionary, profile: float) -> float:
+	return _edge(p,t.hairline,t.temple_loss,t.crown_loss,t.diffuse_loss,t.whorl,profile)
 
 
 class Batch:
@@ -257,9 +259,10 @@ func _lock(batch: Batch, root: Vector3, normal: Vector3, guide: Vector3, height:
 # reduced lock set supplies the flow. Derive it directly from this level.
 func _shell(batch: Batch, points: PackedVector3Array, traits: Dictionary, style: Style, level: int) -> void:
 	var distances := PackedFloat32Array()
+	var profile := preload("facial_profile.gd").strength(traits)
 	for i in scalp.size():
 		var p := rest[i]
-		var d := style.boundary(p, _coverage(p,traits))
+		var d := style.boundary(p, _coverage(p, traits, profile))
 		# A coarse triangle can straddle both edges of a thin temple
 		# fringe. Cover half a cell so the strip survives interpolation.
 		if style.cut in ["horseshoe", "crown_loss"] and level >= 2:
@@ -302,9 +305,10 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 	var skin := preload("surfaces.gd").skin_color(traits)
 	var exposure := maxf(smoothstep(.12,.5,traits.crown_loss),smoothstep(.32,.78,traits.diffuse_loss))
 	var low_part := 1. - smoothstep(.35, .60, traits.hairline) if style.parted and style.foundation else 0.
+	var profile := preload("facial_profile.gd").strength(traits)
 	for i in scalp.size():
 		var p := rest[i]
-		var d := style.boundary(p, _coverage(p,traits))
+		var d := style.boundary(p, _coverage(p, traits, profile))
 		var h := style.height(p, d)
 		var root := points[scalp[i]] * 1000.0
 		roots.append(root)

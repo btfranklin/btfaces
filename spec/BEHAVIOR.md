@@ -145,6 +145,15 @@ base shape, before age, asymmetry and lid fitting. Setting
 `contour_strength = 0` skips the contour displacement. Coefficients and
 source indices remain the same at every contour strength.
 
+The optional human [facial profile](../docs/controls.md#facial-profile)
+defaults to zero. Its strength is the clamped setting multiplied by
+`smoothstep(13, 18, age_years)`. The generator solves the adjusted
+measurements in order, retaining all 20 independent detail coefficients.
+It applies the local brow, cheek and jaw offsets before age and eyelid
+fitting. Grooming uses the same strength at every detail level. A
+resolved identity retains the profile across preparation and cache hits.
+Skull and robot generation follow their independent streams.
+
 The generated iris tint uses `person.child("face", "eyes", "iris")`.
 The final lid fit changes nearby skin depth while keeping the globes fixed.
 The same correction reaches OBJ, raw positions and the indexed mesh.
