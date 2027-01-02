@@ -17,8 +17,8 @@ class Strips:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
-	var offsets := PackedFloat32Array()
-	var binding := PackedFloat32Array()
+	var offsets := PackedVector3Array()
+	var binding := PackedVector4Array()
 	var roots := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var indices := PackedInt32Array()
@@ -27,24 +27,29 @@ class Strips:
 			anchor: Vector3, lid: float = 0.0) -> void:
 		var start := vertices.size()
 		var offset := normal.cross(tip - root).normalized() * width * .0005
-		for row in [[root, 1.0, .88], [mid, .88, .84], [tip, .34, .08]]:
-			for side in [-1, 1]:
-				var d: Vector3 = offset * (row[1] * side)
-				vertices.append(row[0] * .001 + d)
-				normals.append(normal)
-				colors.append(color)
-				binding.append(anchor.x)
-				binding.append(anchor.y)
-				binding.append(anchor.z)
-				binding.append(lid)
-				if lid:
-					roots.append(root * .001)
-				offsets.append(d.x)
-				offsets.append(d.y)
-				offsets.append(d.z)
-				uv.append(Vector2(side, row[2]))
-		for j in [0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5]:
+		var data := Vector4(anchor.x, anchor.y, anchor.z, lid)
+		_pair(root, offset, .88)
+		_pair(mid, offset * .88, .84)
+		_pair(tip, offset * .34, .08)
+		for i in 6:
+			normals.append(normal)
+			colors.append(color)
+			binding.append(data)
+			if lid:
+				roots.append(root * .001)
+		for j in STRIP:
 			indices.append(start + j)
+
+	const STRIP := [0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5]
+
+	func _pair(point: Vector3, offset: Vector3, alpha: float) -> void:
+		var center := point * .001
+		vertices.append(center - offset)
+		vertices.append(center + offset)
+		offsets.append(-offset)
+		offsets.append(offset)
+		uv.append(Vector2(-1, alpha))
+		uv.append(Vector2(1, alpha))
 
 	func commit(result: Dictionary, key: String) -> void:
 		if vertices.is_empty():
@@ -56,8 +61,8 @@ class Strips:
 		arrays[Mesh.ARRAY_COLOR] = colors
 		arrays[Mesh.ARRAY_INDEX] = indices
 		arrays[Mesh.ARRAY_TEX_UV] = uv
-		arrays[Mesh.ARRAY_CUSTOM0] = offsets
-		arrays[Mesh.ARRAY_CUSTOM1] = binding
+		arrays[Mesh.ARRAY_CUSTOM0] = offsets.to_byte_array().to_float32_array()
+		arrays[Mesh.ARRAY_CUSTOM1] = binding.to_byte_array().to_float32_array()
 		var material := ShaderMaterial.new()
 		material.shader = preload("strand.gdshader")
 		var mesh := ArrayMesh.new()
@@ -215,13 +220,17 @@ func _lashes(batch: Strips, points: PackedVector3Array, seed_node: Seedpath.Seed
 
 func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary,
 		audit: Dictionary = {}, level: int = 0) -> Dictionary:
+	return commit(geometry(points, person, traits, audit, level))
+
+
+func geometry(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary,
+		audit: Dictionary, level: int) -> Dictionary:
 	var face := person.child("face")
 	var color: float = traits.hair_color
 	var gray: float = traits.brow_gray
 	var pigment := Color("1d1310").lerp(Color("60381e"), color * color)
 	var brows := Strips.new()
 	var lashes := Strips.new()
-	var result := {}
 	if audit.has("inspect"):
 		audit.merge({"root_mm": 0.0, "weight_error": 0.0, "min_weight": 1.0, "lash_mm": INF}, true)
 	_brows(brows, points, face.child("brows"), traits, pigment, gray, audit, level)
@@ -229,6 +238,11 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 	if lash > 0.:
 		lash = Profile.shift(lash, Vector2(-.09, .48), Profile.strength(traits), 1.)
 	_lashes(lashes, points, face.child("lashes"), lash, pigment.darkened(.55), audit, level)
-	brows.commit(result, "brows")
-	lashes.commit(result, "lashes")
+	return {"brows": brows, "lashes": lashes}
+
+
+static func commit(strips: Dictionary) -> Dictionary:
+	var result := {}
+	strips.brows.commit(result, "brows")
+	strips.lashes.commit(result, "lashes")
 	return result

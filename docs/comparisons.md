@@ -240,10 +240,18 @@ images, fixtures, model, pose, detail and grooming. If full-detail
 appearance intentionally changes, review expressions with `--motion` on
 both sides. Make a separate pair with `--detail` alone for the zoom review.
 
-Run the performance probes separately in each checkout.
+Run the performance probes separately in each checkout. Use the same
+loading driver on both sides. With `--levels` it reports twelve cuts per
+level after warming that level. Compare elapsed time with time spent on
+the calling thread, including the initial request and polling. The longest
+call includes the larger of preparation and any upload step. The last
+column measures a synchronous change to Distant, or Low from Distant,
+with the earlier level still cached. Pose and wind columns give mean
+microseconds per sample over 300 samples. They exclude drawing.
 
 ```sh
 godot --headless --script tools/review/loading.gd
+godot --headless --script tools/review/loading.gd -- --levels
 godot --audio-driver Dummy --disable-vsync --resolution 96x96 --script tools/review/frames.gd -- --sweeps
 ```
 

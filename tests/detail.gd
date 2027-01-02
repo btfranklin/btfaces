@@ -81,6 +81,7 @@ func run() -> void:
 	_hair(person)
 	_cache(person)
 	_loading_lifetime(person)
+	_parallel_levels(person)
 	if failures == 0:
 		print("Detail and cache passed")
 	quit(int(failures > 0))
@@ -264,3 +265,52 @@ func _hair(person: Seedpath.Seed) -> void:
 		a.free()
 		b.free()
 	view.free()
+
+
+# Publish out of order. The reduced head must survive eviction while another
+# view of the same person builds a finer level from its fit and guide paths.
+func _parallel_levels(person: Seedpath.Seed) -> void:
+	var edits := BTFaces.Controls.new()
+	edits.beard_style = "full"
+	edits.beard_density = .82
+	edits.hair_style = "wavy"
+	edits.hair_length = .62
+	var identity := faces.resolve(person, edits)
+	var cache := BTFaces.PortraitCache.new(2)
+	var near := faces.prepare_resolved(cache, identity, 1)
+	var far := faces.prepare_resolved(cache, identity, 3)
+	var other := faces.prepare(cache, people.child("port/01"), edits, 2)
+	while not far.advance():
+		OS.delay_msec(1)
+	var small := faces.generate_resolved(identity, 3, cache) as Portrait
+	var middle := faces.prepare_resolved(cache, identity, 2)
+	other.cancel()
+	while not middle.advance():
+		OS.delay_msec(1)
+	var medium := faces.generate_resolved(identity, 2, cache) as Portrait
+	check(medium.get_head_fit() == small.get_head_fit(), "Shared anatomical fit across levels")
+	check(medium.get_hair_guides() == small.get_hair_guides(), "Shared neutral hair across levels")
+	while not near.advance():
+		OS.delay_msec(1)
+	var large := faces.generate_resolved(identity, 1, cache) as Portrait
+	var direct := faces.generate_portrait(person, edits, 1)
+	check(cache.hits == 3 and cache.misses == 4 and cache.size() == 2, "Concurrent cache accounting")
+	for key in ["scalp", "brows", "beard"]:
+		var layer: ArrayMesh = large.get_node(key).mesh
+		var expected: ArrayMesh = direct.get_node(key).mesh
+		check(layer.get_surface_count() == expected.get_surface_count(), key + " layer count")
+		for i in expected.get_surface_count():
+			check(layer.surface_get_arrays(i) == expected.surface_get_arrays(i), key + " worker geometry")
+	large.set_pose("smile", {"gaze_x": .45, "blink_right": .8})
+	large.sample_at(.9)
+	var iris := large.get_active_material(4) as ShaderMaterial
+	var scalp := large.get_node("scalp").get_active_material(0) as ShaderMaterial
+	var beard := large.get_node("beard").get_active_material(0) as ShaderMaterial
+	check(iris.get_shader_parameter("eye_pose") == large._skin.get_shader_parameter("eye_pose"),
+			"Eyes follow the skin's blink and gaze")
+	check(scalp.get_shader_parameter("head_turn") == large.scalp_frame(), "Hair follows the head")
+	check(beard.get_shader_parameter("mouth_pose") == large._skin.get_shader_parameter("mouth_pose"),
+			"Beard follows the lips")
+	check(small.get_head_fit() == large.get_head_fit() and small.mesh != large.mesh, "Live evicted level")
+	for head in [small, medium, large, direct]:
+		head.free()

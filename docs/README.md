@@ -26,7 +26,7 @@ same seed reproduces.
 | Animate a portrait | [Pose controls](controls.md#pose) | [Timing and overrides](../spec/BEHAVIOR.md#motion) |
 | Open a jaw or drive robot optics | [Head motion](../spec/API.md#head-motion) | [Skull and ten robot mechanisms](../spec/BEHAVIOR.md#articulated-heads) |
 | Attach a head to a character | [Using BTHumanoids](architecture.md#using-bthumanoids) | [Fit a custom collar](../spec/API.md#attaching-a-portrait-to-a-body) |
-| Prepare a cast from seeds or snapshots, or zoom the camera | [Detail and loading](../spec/API.md#detail-and-loading) | [Pixel thresholds](controls.md#portrait-detail) and [reuse](architecture.md#loading-and-reuse) |
+| Prepare a cast from seeds or snapshots, or zoom the camera | [Detail and loading](../spec/API.md#detail-and-loading) | [Pixel thresholds](controls.md#portrait-detail) and [reuse](architecture.md#loading-and-reuse) and [loading measurements](comparisons.md#automatic-detail-and-loading) |
 
 ## Inspect and maintain the library
 

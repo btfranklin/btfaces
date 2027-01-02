@@ -480,7 +480,7 @@ func _evaluate() -> void:
 			_motion.reset()
 		return
 	if not _motion:
-		_motion = Motion.new(self)
+		_motion = Motion.new(self, _levels[_level].centers)
 	_turn_fittings(_motion.apply(_pose, _schedule.rotation if _idle else Vector3.ZERO,
 			_schedule.rise if _idle else 0.0))
 

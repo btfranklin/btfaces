@@ -51,11 +51,21 @@ func decode(data: Resource) -> bool:
 
 func vertices(weights: PackedFloat32Array) -> PackedVector3Array:
 	var points := reference.duplicate()
-	for i in FIELDS:
-		var field := fields[i]
-		var scale := weights[i]
+	# Keep summation order exact but read and write each point once per
+	# five fields. All 35 fields are dense and share the same topology.
+	for i in range(0, FIELDS, 5):
+		var a := fields[i]
+		var b := fields[i+1]
+		var c := fields[i+2]
+		var d := fields[i+3]
+		var e := fields[i+4]
+		var wa := weights[i]
+		var wb := weights[i+1]
+		var wc := weights[i+2]
+		var wd := weights[i+3]
+		var we := weights[i+4]
 		for j in COUNT:
-			points[j] += field[j] * scale
+			points[j] = points[j] + a[j]*wa + b[j]*wb + c[j]*wc + d[j]*wd + e[j]*we
 	return _center(points)
 
 

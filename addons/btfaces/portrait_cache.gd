@@ -38,6 +38,16 @@ func _find(key: String) -> Dictionary:
 	return entry
 
 
+# A different resolution can still supply the fitted points, measurements
+# and hair guides. Borrowing them does not count as a mesh hit or touch LRU.
+func _anatomy(key: String) -> Dictionary:
+	for level in 4:
+		var entry: Dictionary = _entries.get(key + str(level), {})
+		if entry:
+			return entry
+	return {}
+
+
 func _store(key: String, entry: Dictionary) -> void:
 	_entries.erase(key)
 	if size() == _capacity:

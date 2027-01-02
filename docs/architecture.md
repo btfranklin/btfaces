@@ -398,16 +398,30 @@ portraits can follow separate cameras and share the same cache. Evicting
 an entry releases the cache's reference. Live portraits retain the levels
 they have used, so budget for those meshes separately.
 
-[Preparation](../addons/btfaces/bt_faces.gd) snapshots the edits. A worker
-can evaluate vertices into a private buffer using the initialized model.
-The main thread builds the mesh, brows and lashes, scalp and beard in
-separate steps, then publishes the result. Cancellation joins the worker
-and drops the result. In a Godot 4.8 Linux loading trial with four Low
-portraits the worker reduced the longest main-thread step from 73 ms
-to 39 ms. A Medium cache hit took about 2.5 ms against 214 ms for a miss.
-These measurements vary with the machine. Prepare levels and draw them
-during loading to cover mesh creation and shader compilation before use.
-See the [cast example](../addons/btfaces/README.md#detail-and-loading).
+A resolved human identity remembers its weights and key on first use.
+When a second level needs the same head, any resident level can supply
+its fitted points, measurements and hair guides. Each level still builds
+its own topology, eyelid bindings and groom surfaces. The cache charges
+one entry per level. It holds no extra list of evicted people.
+
+[Preparation](../addons/btfaces/bt_faces.gd) initializes shared model and
+projection tables on the caller. The optional worker computes the weighted
+shape, fits the face, measures the head and builds the mesh arrays for the
+skin, eyes, mouth and grooming. Jobs share read-only topology. The first
+beard builds its own reference tables under a lock. Each job owns its
+output buffers. Cancellation signals the worker between stages and within
+dense follicle loops, then waits for it to stop.
+
+The main thread creates materials and uploads complete surfaces. After
+about one millisecond of uploads a background job yields between layers.
+A large layer can take longer. A cache entry becomes visible only after
+all layers are ready. Each level keeps the eye centers from its vertex
+arrays so the first expression needs no readback. Later samples send
+only changed pose channels to the materials that use them.
+
+Prepare levels and draw them once during loading to cover initialization
+and shader compilation. Use the [loading probes](comparisons.md#automatic-detail-and-loading)
+to measure the first build, later views and animation on your target hardware.
 
 ## Fitted hair
 

@@ -28,13 +28,17 @@ class Surface:
 		var w: Vector3 = hit.weights
 		return (points[ids.x] * w.x + points[ids.y] * w.y + points[ids.z] * w.z) * 1000.0
 
+	func prepare_projector(reference: PackedVector3Array) -> void:
+		if projector:
+			return
+		var faces := PackedVector3Array()
+		for index in indices:
+			faces.append(reference[source[index]] * 1000.0)
+		projector = TriangleMesh.new()
+		projector.create_from_faces(faces)
+
 	func binding(start: Vector3, end: Vector3, reference: PackedVector3Array) -> Dictionary:
-		if not projector:
-			var faces := PackedVector3Array()
-			for index in indices:
-				faces.append(reference[source[index]] * 1000.0)
-			projector = TriangleMesh.new()
-			projector.create_from_faces(faces)
+		prepare_projector(reference)
 		var hit := projector.intersect_segment(start, end)
 		if hit.is_empty():
 			return {}
@@ -99,13 +103,13 @@ var surfaces: Array[Surface] = []
 var model_data: Model
 var lid_data
 var lip_loops := PackedInt32Array()
-var levels := {}
+var levels := [null, null, null, null]
 
 
 func at_level(level: int) -> Array[Surface]:
 	if level == 0:
 		return surfaces
-	if not levels.has(level):
+	if levels[level] == null:
 		var maps: Array = load("res://addons/btfaces/data/detail.res").get_meta("level_%d" % level)
 		var selected: Array[Surface] = []
 		for i in surfaces.size():
@@ -234,20 +238,31 @@ func _material(i: int, iris: Color, seed_node: Seedpath.Seed, traits: Dictionary
 	return mat
 
 
-func build(points: PackedVector3Array, iris: Color, seed_node: Seedpath.Seed, traits: Dictionary, animated := false, level: int = 0) -> ArrayMesh:
-	var mesh := ArrayMesh.new()
+func prepare(level: int) -> void:
+	if lip_loops.is_empty():
+		_bind_lips()
+	surfaces[0].prepare_projector(model_data.rest)
+	at_level(level)[0].prepare_projector(model_data.rest)
+
+
+func geometry(points: PackedVector3Array, animated: bool, level: int) -> Array:
 	var bindings: PackedVector3Array = lid_data.bind_closure(model_data, points) if animated else PackedVector3Array()
 	if animated:
-		if lip_loops.is_empty():
-			_bind_lips()
 		for i in lip_loops:
 			bindings[absi(i)] = Vector3(1 if i > 0 else 0, 0, -1)
-	var selected := at_level(level)
-	for i in selected.size():
+	var arrays := []
+	for surface in at_level(level):
+		arrays.append(surface.arrays(points, bindings))
+	return arrays
+
+
+func build(arrays: Array, iris: Color, seed_node: Seedpath.Seed, traits: Dictionary, animated: bool, level: int) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	for i in arrays.size():
 		var flags := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT if i == 0 else 0
 		if i == 0 and animated:
 			flags |= Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, selected[i].arrays(points, bindings), [], {}, flags)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays[i], [], {}, flags)
 		mesh.surface_set_name(i, NAMES[i])
 		var material := _material(i, iris, seed_node, traits)
 		if level > 0 and (i == 0 or i >= 3):

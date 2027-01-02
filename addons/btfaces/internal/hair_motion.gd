@@ -108,6 +108,12 @@ func sample(input: Dictionary, turn: Transform3D, covered: bool, distant: bool, 
 	var rotation: Vector3 = inverse.basis * input.get("turn", Vector3.ZERO)
 	var seconds := float(input.get("time", 0.))
 	var support := chest.inverse() * turn
+	var stride := 2 if distant and not input.get("contacts", []) and depth == 0. else 1
+	var ambient := (gravity * .102 + UP) * .72
+	var extra_depth := float(input.get("extra_depth", 0.))
+	var support_inverse := support.basis.transposed()
+	wind = wind.limit_length(18.)
+	lag = lag.limit_length(14.)
 	var contacts: Array[Vector4] = []
 	for ball: Vector4 in input.get("contacts", []):
 		var center := inverse * Vector3(ball.x, ball.y, ball.z)
@@ -117,9 +123,8 @@ func sample(input: Dictionary, turn: Transform3D, covered: bool, distant: bool, 
 		var points := rest.duplicate()
 		var plait: bool = group.kind == "braid"
 		var spring := (.52 if plait else (.87 if group.kind == "tail" else 1.)) / (1. + .33*curl)
-		var drag := wind.limit_length(18.) * (.048 * spring * minf(1., group.length * 4.))
-		var base := (gravity * .102 + UP) * .72 + lag.limit_length(14.) * (.09 if plait else .068)
-		var stride := 2 if distant and not contacts and depth == 0. else 1
+		var drag := wind * (.048 * spring * minf(1., group.length * 4.))
+		var base := ambient + lag * (.09 if plait else .068)
 		# Loose sides can hang beside the neck. Only route a section over
 		# the back when it actually reaches the collar. Short bobs still
 		# respond to gravity, wind and the individual contact spheres.
@@ -141,7 +146,7 @@ func sample(input: Dictionary, turn: Transform3D, covered: bool, distant: bool, 
 				# Aim over the shoulder before the first link reaches the collar.
 				# A purely radial collision can trap a lock inside a backpack.
 				var a := support * p
-				var extra := float(input.get("extra_depth", 0.)) * smoothstep(.22, .135, absf(a.x))
+				var extra := extra_depth * smoothstep(.22, .135, absf(a.x))
 				var gap: float = depth + extra + group.radius - a.z
 				var slope := clampf(gap / maxf(.044, a.y-.038), 0., 2.6)
 				if loose:
@@ -151,9 +156,9 @@ func sample(input: Dictionary, turn: Transform3D, covered: bool, distant: bool, 
 					var reach := Vector2(local.y,local.z).length()
 					local.y = -reach / sqrt(1. + slope*slope)
 					local.z = -local.y * slope
-				aim = support.basis.transposed() * local
+				aim = support_inverse * local
 			var q := p + aim * v.length()
-			for pass_id in 7:
+			for pass_id in (7 if contacts else 0):
 				var start := q
 				for ball in contacts:
 					q = clear_link(p, q, ball, group.radius)

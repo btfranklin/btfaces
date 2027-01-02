@@ -14,7 +14,7 @@ var axes := PackedVector3Array()
 var counts := PackedInt32Array()
 var model
 var layouts
-var shells := {}
+var shells := [null, null, null, null]
 
 
 func _init(data, surfaces, level := 0) -> void:
@@ -256,13 +256,17 @@ func _lock(batch: Batch, root: Vector3, normal: Vector3, guide: Vector3, height:
 		var axis := (normal + guide * (along / 84.0)).normalized()
 		var half_width := width * (1.0 - .94 * t * t) * (.30 if j == 0 else 1.0)
 		var start := batch.positions.size()
-		for sign_x in [-1, 1]:
-			var direction: Vector3 = (axis + across * (sign_x * .38)).normalized()
-			batch.vertex(center + across * (sign_x * half_width), direction, color,
-					Vector2(seed_u + sign_x * .48, t))
+		var spread := across * half_width
+		var side := across * .38
+		batch.vertex(center - spread, (axis - side).normalized(), color, Vector2(seed_u - .48, t))
+		batch.vertex(center + spread, (axis + side).normalized(), color, Vector2(seed_u + .48, t))
 		if j > 0:
-			for k in [-2, -1, 0, 0, -1, 1]:
-				batch.indices.append(start + k)
+			batch.indices.append(start - 2)
+			batch.indices.append(start - 1)
+			batch.indices.append(start)
+			batch.indices.append(start)
+			batch.indices.append(start - 1)
+			batch.indices.append(start + 1)
 
 
 # At smaller sizes the fitted foundation carries the silhouette and the
@@ -301,6 +305,17 @@ func _shell(batch: Batch, points: PackedVector3Array, traits: Dictionary, style:
 
 
 func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary, level: int, groom: Guides, worn := {}) -> ArrayMesh:
+	var batch := geometry(points, person, traits, level, groom, worn)
+	return batch.mesh(level) if batch else null
+
+
+func prepare(level: int) -> void:
+	if level and not shells[level]:
+		shells[level] = get_script().new(model, layouts, level)
+
+
+func geometry(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary,
+		level: int, groom: Guides, worn: Dictionary, stop: Semaphore = null) -> Batch:
 	if not groom.covered:
 		return null
 	var seed_node := person.child("face", "hair", "scalp")
@@ -311,8 +326,6 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 	var roots := PackedVector3Array()
 	var grays := PackedFloat32Array()
 	if level:
-		if not shells.has(level):
-			shells[level] = get_script().new(model, layouts, level)
 		shells[level]._shell(batch, points, traits, style, level)
 		if level >= 2:
 			return _finish(batch, groom, level, worn)
@@ -337,7 +350,13 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 			var amount := veil * (1.-smoothstep(10.,34.,edge)) * (.85 + .14*sin(.34*p.x)*cos(.45*p.z))
 			var pigment := Pigment.sample(traits,.34,grays[i]).darkened(.32).lerp(skin,amount)
 			batch.vertex(root + axes[i] * (.26 + h * .12), axes[i], pigment, Vector2(-edge, -2))
+	var density: float = (.46 + .54*traits.hair_density)*(1.-.78*traits.diffuse_loss)
+	var retreat := maxf(traits.part_loss, maxf(traits.temple_loss, traits.crown_loss))
+	var surface = layouts.at_level(level)[0]
 	for i in counts.size():
+		if stop and i % 128 == 0 and stop.try_wait():
+			stop.post()
+			return null
 		var a := triangles[3 * i]
 		var b := triangles[3 * i + 1]
 		var c := triangles[3 * i + 2]
@@ -355,7 +374,6 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 				continue
 			var r := seed_node.child(i * 1024 + k).bytes
 			var threshold := r[13] / 256.
-			var density: float = (.46 + .54*traits.hair_density)*(1.-.78*traits.diffuse_loss)
 			var vigor := smoothstep(threshold,threshold+.095,density)
 			if k >= counts[i]:
 				vigor *= 1.-smoothstep(4.,16.,distances[a])
@@ -372,7 +390,7 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 			# Map the same follicle to its retreat threshold on every cut.
 			var interior := smoothstep(38.,77.,rest[a].y)
 			var fringe := -2.8 + r[9]/58. - exposure * interior * (r[9]/255.*13.)
-			var recession := maxf(traits.part_loss,maxf(traits.temple_loss,traits.crown_loss))*interior*(1.-.44*exposure)
+			var recession := retreat*interior*(1.-.44*exposure)
 			fringe += recession * (r[15] / 255. * 22. - 16.)
 			vigor *= smoothstep(fringe,fringe+3.5+12.*recession,distance)
 			vigor *= lerpf(1.,.23+.77*smoothstep(-6.,24.,distance),recession)
@@ -382,7 +400,7 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 			var root := roots[a] * u + roots[b] * v + roots[c] * w
 			var normal := (axes[a] * u + axes[b] * v + axes[c] * w).normalized()
 			if level:
-				root = layouts.at_level(level)[0].project(p, normal, points, model.rest)
+				root = surface.project(p, normal, points, model.rest)
 				if root == Vector3.ZERO:
 					continue
 			var guide := style.direction(p, normal)
@@ -407,7 +425,7 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 
 # Foundations and sideburns stay on the skin. Clip the covered portion
 # before adding exposed lengths, which can legitimately cross the band.
-func _finish(batch: Batch, groom: Guides, level: int, worn: Dictionary) -> ArrayMesh:
+func _finish(batch: Batch, groom: Guides, level: int, worn: Dictionary) -> Batch:
 	if worn:
 		var limit: float = worn.floor_y + .002
 		var heights := PackedFloat32Array()
@@ -454,4 +472,4 @@ func _finish(batch: Batch, groom: Guides, level: int, worn: Dictionary) -> Array
 		Locks.draw(batch, worn, level)
 	else:
 		Locks.draw(batch, groom, level)
-	return batch.mesh(level)
+	return batch

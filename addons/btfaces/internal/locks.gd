@@ -49,6 +49,9 @@ static func _sweep(batch, lock: Dictionary, sides: int, segments: int, width: fl
 	var normals := PackedVector3Array()
 	var fractions := PackedFloat32Array()
 	var hair: bool = lock.kind == "hair"
+	var seed_value: float = lock.seed
+	var pigment: Color = lock.color
+	var outer := lock.has("outer")
 	if hair or lock.kind == "plait":
 		batch.strands += 1
 	var fall: bool = lock.id.begins_with("fall/") and last > 10
@@ -82,17 +85,18 @@ static func _sweep(batch, lock: Dictionary, sides: int, segments: int, width: fl
 		# Flatten loose locks against the head. Transform the surface
 		# normal by the inverse scale to avoid cylindrical highlights.
 		var radial := Vector3.ZERO
-		if lock.has("outer"):
+		if outer:
 			radial = (center - Vector3(0., .019, .074)).slide(axis).normalized()
 		var start: int = batch.positions.size()
 		for k in stride:
 			var arc := float(k) / sides
-			var a: float = TAU * arc + lock.seed + (.55 * t if hair else 0.)
-			var n := across * cos(a) + up * sin(a)
+			var a: float = TAU * arc + seed_value + (.55 * t if hair else 0.)
+			var sine := sin(a)
+			var n := across * cos(a) + up * sine
 			var profile := 1.
 			if hair:
-				profile += .085 * cos(a*3. + lock.seed) - .11 * sin(a) * sin(a)
-			var color: Color = lock.color.darkened(.036 * (1. + cos(4. * a + lock.seed)))
+				profile += .085 * cos(a*3. + seed_value) - .11 * sine * sine
+			var color: Color = pigment.darkened(.036 * (1. + cos(4. * a + seed_value)))
 			var section := n
 			if radial != Vector3.ZERO:
 				var depth := radial * n.dot(radial)
@@ -100,11 +104,10 @@ static func _sweep(batch, lock: Dictionary, sides: int, segments: int, width: fl
 				# Comb the normals across adjacent locks at grazing angles.
 				n = (n + 1.24 * depth).normalized()
 				n = (n + .55 * radial).normalized()
-			batch.vertex((center + section * radius * profile) * 1000., n, color, Vector2(lock.seed + 4. * arc, 2. + t))
+			batch.vertex((center + section * radius * profile) * 1000., n, color, Vector2(seed_value + 4. * arc, 2. + t))
 			if j and k:
 				var index := start + k
-				batch.indices.append_array(PackedInt32Array([index-stride-1, index-1, index,
-						index-stride-1, index, index-stride]))
+				_quad(batch.indices, index, stride)
 		if wisp:
 			var a: float = lock.seed + 1.7 * t
 			var n := across * cos(a) + up * sin(a)
@@ -121,3 +124,12 @@ static func _sweep(batch, lock: Dictionary, sides: int, segments: int, width: fl
 			if i >= 3 and i % 2:
 				var end: int = batch.positions.size()-1
 				batch.indices.append_array(PackedInt32Array([end-3, end-2, end, end-3, end, end-1]))
+
+
+static func _quad(indices: PackedInt32Array, end: int, stride: int) -> void:
+	indices.append(end-stride-1)
+	indices.append(end-1)
+	indices.append(end)
+	indices.append(end-stride-1)
+	indices.append(end)
+	indices.append(end-stride)

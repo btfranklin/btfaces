@@ -29,13 +29,30 @@ static func _angle(p: Vector3, center: Vector3) -> float:
 
 # Intersect a horizontal plane with the skin, then resample its perimeter
 # radially from the front toward +X. The last point closes onto the first.
-func _section(points: PackedVector3Array, height: float) -> Dictionary:
-	var cuts: Array[Vector3] = []
+func _sections(points: PackedVector3Array, top: float) -> Array[Dictionary]:
+	# Cut all six rings in one traversal. Most edges miss every plane.
+	var heights: Array[float] = [top*.21, top*.39, top*.56, top*.73, top*.87, top*.95]
+	var rings := [[], [], [], [], [], []]
 	for i in range(0, _edges.size(), 2):
 		var a := points[_edges[i]]
 		var b := points[_edges[i+1]]
-		if (a.y <= height) != (b.y <= height):
-			cuts.append(a.lerp(b, (height - a.y) / (b.y - a.y)))
+		var low := minf(a.y, b.y)
+		var high := maxf(a.y, b.y)
+		if high <= heights[0] or low > heights[-1]:
+			continue
+		for j in heights.size():
+			var height := heights[j]
+			if height >= high:
+				break
+			if height >= low:
+				rings[j].append(a.lerp(b, (height - a.y) / (b.y - a.y)))
+	var sections: Array[Dictionary] = []
+	for ring in rings:
+		sections.append(_section(ring))
+	return sections
+
+
+func _section(cuts: Array) -> Dictionary:
 	var box := AABB(cuts[0], Vector3.ZERO)
 	for v in cuts:
 		box = box.expand(v)
@@ -49,8 +66,8 @@ func _section(points: PackedVector3Array, height: float) -> Dictionary:
 		var angle := TAU * j / SAMPLES - PI
 		while index < cuts.size() and _angle(cuts[index], center) < angle:
 			index += 1
-		var a := cuts[index - 1]
-		var b := cuts[index % cuts.size()]
+		var a: Vector3 = cuts[index - 1]
+		var b: Vector3 = cuts[index % cuts.size()]
 		var tangent := Vector3(cos(angle), 0., sin(angle))
 		var span := tangent.dot(b - a)
 		var fraction := clampf(tangent.dot(center - a) / span, 0., 1.) if absf(span) > 1e-8 else 0.
@@ -68,14 +85,14 @@ static func _collider(center: Vector3, radii: Vector3, patch: String) -> Diction
 
 func measure(points: PackedVector3Array, model) -> Dictionary:
 	var high := points[10527]
-	var band := _section(points, high.y * .39)
+	var sections := _sections(points, high.y)
+	var band := sections[1]
 	var center: Vector3 = band.center
 	var radii: Vector2 = band.radii
 	var rings := [band.path]
 	var curvature := PackedVector2Array()
 	var allowance := 1.
-	for height in [.56, .73, .87, .95]:
-		var section := _section(points, height * high.y)
+	for section in sections.slice(2):
 		rings.append(section.path)
 		curvature.append((radii - section.radii) / (section.center.y - center.y))
 	for ring in rings:
@@ -135,4 +152,4 @@ func measure(points: PackedVector3Array, model) -> Dictionary:
 	return {"anchors": anchors, "band": band, "crown": crown, "landmarks": marks,
 			"eyewear": eyewear, "colliders": colliders, "jaw_travel": travel,
 			"nose_projection": cover.z - tip.z, "neck_clearance": nape.z - center.z,
-			"rear_exit": Vector3.BACK, "wrap": [_section(points, high.y * .21).path, band.path, rings[1]]}
+			"rear_exit": Vector3.BACK, "wrap": [sections[0].path, band.path, rings[1]]}

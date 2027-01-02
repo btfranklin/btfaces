@@ -262,7 +262,11 @@ For two cameras, give each its own portrait and share the cache.
 For a resolved human identity, use `faces.prepare_resolved(cache, identity, 2)`
 to stage Low detail or `faces.prewarm_resolved(cache, identity, 2)` to load
 it synchronously. Create the head with `faces.generate_resolved(identity, 2, cache)`.
-A job retains its generator until completion or cancellation.
+A job retains its generator until completion or cancellation. The first
+request initializes shared model and projection tables. A worker fits the
+face and builds hair, beard and surface buffers. Call `advance()` on the
+main thread to upload the result. Use the same identity and cache for
+different views to reuse the fitted head and its hair guides across levels.
 
 For a menu, create a bounded cache and prepare the cast during loading.
 This example builds Low directly. Keep the cache alive while the menu uses it.

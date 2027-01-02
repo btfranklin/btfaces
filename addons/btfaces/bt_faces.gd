@@ -110,6 +110,7 @@ static var _groom: Groom
 static var _fittings: HeadFit
 static var _scalp: Scalp
 static var _beard: Beard
+static var _beard_lock := Mutex.new()
 
 
 ## Leave a value null for its seeded default. Zero is an explicit edit.
@@ -216,6 +217,8 @@ class Identity extends RefCounted:
 	var _layout: RobotLayout
 	var _traits: Dictionary
 	var _controls: Controls
+	var _weights := PackedFloat32Array()
+	var _key := ""
 
 	var person: Seedpath.Seed:
 		get: return _person
@@ -283,7 +286,7 @@ func generate_resolved(identity: Identity, level := 0, cache: PortraitCache = nu
 	last_error = ""
 	match identity.type:
 		HeadType.HUMAN:
-			var request := _request(identity.person, identity._controls, level, cache, identity.traits)
+			var request := _request(identity.person, identity._controls, level, cache, identity)
 			return _portrait(identity.person, level, cache, request)
 		HeadType.ROBOT:
 			return generate_robot(identity.person, identity.layout)
@@ -569,12 +572,16 @@ func generate_mesh(person: Seedpath.Seed, controls: Controls = null) -> ArrayMes
 	return _mesh(points, person, traits)
 
 
-func _mesh(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary, animated := false, level := 0) -> ArrayMesh:
+func _mesh(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary) -> ArrayMesh:
 	if _surfaces == null:
 		_surfaces = Surfaces.new(_model, _lids)
+	return _upload(_surfaces.geometry(points, false, 0), person, traits)
+
+
+func _upload(arrays: Array, person: Seedpath.Seed, traits: Dictionary, animated := false, level := 0) -> ArrayMesh:
 	var pigments := ["513323", "76462c", "936538", "635335", "546245", "4c646d", "597c90"]
 	var index := person.child("face", "eyes", "iris").random().below(pigments.size())
-	return _surfaces.build(points, Color(pigments[index]), person.child("face", "skin"), traits, animated, level)
+	return _surfaces.build(arrays, Color(pigments[index]), person.child("face", "skin"), traits, animated, level)
 
 
 ## The caller owns the returned node and must add it to a tree or free it.
@@ -614,8 +621,6 @@ func prewarm(cache: PortraitCache, person: Seedpath.Seed, controls: Controls = n
 	return true
 
 
-# Resolve controls now. Editing the caller's object later cannot change an
-# already displayed head when the camera crosses a boundary.
 func _valid_length(traits: Dictionary) -> bool:
 	var required: float = Hairstyles.LENGTH[traits.hair_style]
 	if traits.hair_length < required:
@@ -624,30 +629,39 @@ func _valid_length(traits: Dictionary) -> bool:
 	return true
 
 
+# Resolve now, but keep resolve() itself model-free. An immutable identity
+# can retain its small shape vector and key without keeping any meshes alive.
 func _request(person: Seedpath.Seed, controls: Controls, level: int, cache: PortraitCache,
-		traits := {}) -> Dictionary:
+		identity: Identity = null) -> Dictionary:
 	if level < 0 or level > 3:
 		last_error = "Choose a portrait detail level from 0 to 3."
 		return {}
-	if traits.is_empty():
-		traits = get_traits(person, controls)
+	last_error = ""
+	var traits := identity.traits if identity else get_traits(person, controls)
 	if traits.is_empty() or not _valid_length(traits):
 		return {}
-	var weights := _shape_weights(person, controls, traits)
+	var weights := identity._weights if identity else PackedFloat32Array()
 	if weights.is_empty():
-		return {}
-	var key := ""
-	if cache:
+		weights = _shape_weights(person, controls, traits)
+		if weights.is_empty():
+			return {}
+		if identity:
+			identity._weights = weights
+	var key := identity._key if identity else ""
+	if cache and key.is_empty():
 		key = person.hex + var_to_bytes([weights, traits]).hex_encode()
+		if identity:
+			identity._key = key
 	return {"cache": cache, "key": key, "person": person, "weights": weights,
 			"traits": traits, "points": PackedVector3Array()}
 
 
-## A loading job belongs to its caller. Advance on the main thread. Only
-## the weighted vertex sum can run off-thread, using a private point buffer.
+## A job owns its private geometry buffers. Only advance() creates render
+## resources and publishes the finished level into the caller's cache.
 class Preparation extends RefCounted:
 	var _advance: Callable
 	var _worker: Thread
+	var _stop: Semaphore
 	var _stage := 0
 	var _entry := {}
 	var _cancelled := false
@@ -666,18 +680,18 @@ class Preparation extends RefCounted:
 
 	func cancel() -> void:
 		_cancelled = true
-		_join()
+		_stop_worker(_worker, _stop)
 		_advance = Callable()
 		_entry = {}
 
-	func _join() -> PackedVector3Array:
-		if _worker and _worker.is_started():
-			return _worker.wait_to_finish()
-		return PackedVector3Array()
+	static func _stop_worker(worker: Thread, stop: Semaphore) -> void:
+		if worker and worker.is_started():
+			stop.post()
+			worker.wait_to_finish()
 
 	func _notification(what: int) -> void:
-		if what == NOTIFICATION_PREDELETE and _worker and _worker.is_started():
-			_worker.wait_to_finish()
+		if what == NOTIFICATION_PREDELETE:
+			_stop_worker(_worker, _stop)
 
 
 ## Stage one level into a caller-owned cache during loading. Controls are
@@ -698,7 +712,7 @@ func prepare_resolved(cache: PortraitCache, identity: Identity, level := 0,
 	if not cache or not identity or not identity.person or identity.type != HeadType.HUMAN:
 		last_error = "Supply a portrait cache and a resolved human identity."
 		return null
-	var request := _request(identity.person, identity._controls, level, cache, identity.traits)
+	var request := _request(identity.person, identity._controls, level, cache, identity)
 	if request.is_empty():
 		return null
 	return _start(level, request, background)
@@ -722,63 +736,126 @@ func _start(level: int, request: Dictionary, background: bool) -> Preparation:
 	var key: String = request.key + str(level)
 	if cache:
 		job._entry = cache._find(key)
-		if not job._entry.is_empty():
-			request.points = job._entry.points
-			request.fit = job._entry.fit
-			request.groom = job._entry.groom
+		var source := job._entry
+		if source.is_empty() and request.points.is_empty():
+			source = cache._anatomy(request.key)
+		if source:
+			request.points = source.points
+			request.fit = source.fit
+			request.groom = source.groom
+		if job._entry:
 			return job
-	_initialize_tables()
-	if request.points.is_empty() and background:
+	var beard: bool = request.traits.beard_style != "clean" and request.traits.beard_density > 0
+	_prepare_tables(level)
+	if background:
 		job._worker = Thread.new()
-		job._worker.start(_model.vertices.bind(request.weights), Thread.PRIORITY_LOW)
-	# A bound method alone would lose a temporary generator between advances.
+		job._stop = Semaphore.new()
+		if job._worker.start(_bake.bind(request, level, beard, job._stop), Thread.PRIORITY_LOW) != OK:
+			job._worker = null
+	# The worker never holds the job. Dropping it joins even an abandoned bake.
 	var generator := self
-	job._advance = func(pending: Preparation) -> void: generator._advance(pending, level, request, key)
+	job._advance = func(pending: Preparation) -> void: generator._advance(pending, request, level, beard, key)
 	return job
 
 
-func _advance(job: Preparation, level: int, request: Dictionary, key: String) -> void:
+# Resolve lazy topology and projection tables on the calling thread. Workers
+# only read the initialized slots, even when different levels load together.
+func _prepare_tables(level: int) -> void:
+	_initialize_tables()
+	if not _surfaces:
+		_surfaces = Surfaces.new(_model, _lids)
+	_surfaces.prepare(level)
+	if not _fittings:
+		_fittings = HeadFit.new(_model, _surfaces)
+		_groom = Groom.new(_model, _lids, _surfaces)
+		_scalp = Scalp.new(_model, _surfaces)
+	_scalp.prepare(level)
+
+
+# The first bearded subject may appear long after opening the game.
+# Only the fixed reference tables are shared, never individual strands.
+func _beard_geometry(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary,
+		level: int, stop: Semaphore) -> Dictionary:
+	_beard_lock.lock()
+	if not _beard:
+		_beard = Beard.new(_model, _surfaces)
+	_beard.prepare(level)
+	_beard_lock.unlock()
+	return _beard.geometry(points, person, traits, level, stop)
+
+
+func _bake(request: Dictionary, level: int, beard: bool, stop: Semaphore) -> void:
+	for stage in 5:
+		if stop.try_wait():
+			return
+		_geometry(request, level, beard, stage, stop)
+
+
+func _geometry(request: Dictionary, level: int, beard: bool, stage: int, stop: Semaphore) -> void:
 	var person: Seedpath.Seed = request.person
 	var traits: Dictionary = request.traits
 	var points: PackedVector3Array = request.points
-	match job._stage:
+	match stage:
 		0:
-			if job._worker and job._worker.is_alive():
-				return
 			if points.is_empty():
-				points = job._join()
-				if points.is_empty():
-					points = _model.vertices(request.weights)
-				request.points = _fit(points, person, request.weights, traits)
+				request.points = _fit(_model.vertices(request.weights), person, request.weights, traits)
 		1:
-			request.mesh = _mesh(points, person, traits, true, level)
+			request.arrays = _surfaces.geometry(points, true, level)
+			request.centers = Portrait.Motion.eye_centers(request.arrays[3][Mesh.ARRAY_VERTEX])
 			if not request.has("fit"):
-				if _fittings == null:
-					_fittings = HeadFit.new(_model, _surfaces)
 				request.fit = _fittings.measure(points, _model)
 		2:
-			if _groom == null:
-				_groom = Groom.new(_model, _lids, _surfaces)
-			request.layers = _groom.build(points, person, traits, {}, level)
-			if _scalp == null:
-				_scalp = Scalp.new(_model, _surfaces)
+			request.strips = _groom.geometry(points, person, traits, {}, level)
 			if not request.has("groom"):
 				request.groom = _scalp.plan(points, person, traits, request.fit)
 				request.fit.hair = request.groom.profile()
 		3:
-			if request.groom.covered:
-				var scalp := _scalp.build(points, person, traits, level, request.groom)
+			request.hair = _scalp.geometry(points, person, traits, level, request.groom, {}, stop)
+		4:
+			if beard:
+				request.beard = _beard_geometry(points, person, traits, level, stop)
+
+
+func _advance(job: Preparation, request: Dictionary, level: int, beard: bool, key: String) -> void:
+	if job._worker:
+		if job._worker.is_alive():
+			return
+		if job._worker.is_started():
+			job._worker.wait_to_finish()
+			job._stage = 1
+		# Tiny levels often fit in one frame. Yield between large uploads.
+		var deadline := Time.get_ticks_usec() + 1000
+		while job._entry.is_empty():
+			_publish(job, request, level, beard, key)
+			if Time.get_ticks_usec() >= deadline:
+				break
+	else:
+		_geometry(request, level, beard, job._stage, null)
+		_publish(job, request, level, beard, key)
+
+
+func _publish(job: Preparation, request: Dictionary, level: int, beard: bool, key: String) -> void:
+	match job._stage:
+		1:
+			request.mesh = _upload(request.arrays, request.person, request.traits, true, level)
+			request.erase("arrays")
+		2:
+			request.layers = Groom.commit(request.strips)
+			request.erase("strips")
+		3:
+			if request.hair:
+				var scalp: ArrayMesh = request.hair.mesh(level)
 				if scalp:
 					request.layers.scalp = scalp
+			request.erase("hair")
 		4:
-			if traits.beard_style != "clean" and traits.beard_density > 0:
-				if _beard == null:
-					_beard = Beard.new(_model, _surfaces)
-				var beard := _beard.build(points, person, traits, level)
-				if beard:
-					request.layers.beard = beard
-			job._entry = {"mesh": request.mesh, "layers": request.layers, "points": points, "fit": request.fit,
-					"groom": request.groom, "scalp": _scalp}
+			if beard:
+				var facial := Beard.commit(request.beard)
+				if facial:
+					request.layers.beard = facial
+				request.erase("beard")
+			job._entry = {"mesh": request.mesh, "layers": request.layers, "points": request.points,
+					"fit": request.fit, "groom": request.groom, "scalp": _scalp, "centers": request.centers}
 			if request.cache:
 				request.cache._store(key, job._entry)
 	job._stage += 1

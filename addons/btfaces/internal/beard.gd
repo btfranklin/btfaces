@@ -12,7 +12,9 @@ var normals := PackedVector3Array()
 var areas := PackedFloat32Array()
 var model
 var layouts
-var coats := {}
+var coats := [null, null, null, null]
+var _masks := {}
+var _mask_lock := Mutex.new()
 
 
 # Coordinates are millimeters on the neutral face, with y increasing downward.
@@ -75,18 +77,36 @@ func _init(data, surfaces, level := 0) -> void:
 		normals[i] = normals[i].normalized()
 
 
-func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary, level: int = 0) -> ArrayMesh:
+func prepare(level: int) -> void:
+	if level and not coats[level]:
+		coats[level] = get_script().new(model, layouts, level)
+
+
+# Sparse beard levels still select follicles on the original topology.
+# Their coverage depends only on the named cut, never on the person.
+func _mask(style: String) -> PackedFloat32Array:
+	_mask_lock.lock()
+	if not _masks.has(style):
+		var values := PackedFloat32Array()
+		for p in rest:
+			values.append(_coverage(p, style))
+		_masks[style] = values
+	var mask: PackedFloat32Array = _masks[style]
+	_mask_lock.unlock()
+	return mask
+
+
+func geometry(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary, level: int,
+		stop: Semaphore = null) -> Dictionary:
 	var style: String = traits.beard_style
 	var density: float = traits.beard_density
 	if style == "clean" or density <= 0:
-		return null
+		return {}
 	var beard := person.child("face", "beard")
 	var length: float = 0 if style == "stubble" else traits.beard_length
 	var shadow := .64 if style == "stubble" else .36
 	if level and length > 0:
 		shadow = .20 if level == 1 else .12
-	if level and not coats.has(level):
-		coats[level] = get_script().new(model, layouts, level)
 	var coat = coats[level] if level else self
 	var mask := PackedFloat32Array()
 	var coords := PackedVector2Array()
@@ -116,12 +136,15 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 			indices.append(b)
 			indices.append(c)
 	if level and length > 0:
-		mask.clear()
-		for p in rest:
-			mask.append(_coverage(p, style))
+		mask = _mask(style)
 	var batch := Strips.new()
 	var seeds := beard.child("follicles")
+	var surface = layouts.at_level(level)[0]
+	var stride: int = [1, 3, 9, 27][level]
+	var width_factor := pow(stride, .68)
 	for i in (areas.size() if length > 0 else 0):
+		if stop and i % 128 == 0 and stop.try_wait():
+			return {}
 		var a := triangles[i * 3]
 		var b := triangles[i * 3 + 1]
 		var c := triangles[i * 3 + 2]
@@ -131,7 +154,6 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 		# Area weighting prevents dense topology near the lips from
 		# overpowering the cheek. Retain each candidate as density rises.
 		var amount := areas[i] * (1.35 if upper else .28)
-		var stride: int = [1, 3, 9, 27][level]
 		for j in range(i % stride, ceili(amount), stride):
 			var r := seeds.child(i + j * areas.size()).bytes
 			if j + r[0] / 256.0 >= amount:
@@ -146,7 +168,7 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 			var root := (points[source[a]] * w.x + points[source[b]] * w.y + points[source[c]] * w.z) * 1000.0
 			var n := (normals[a] * w.x + normals[b] * w.y + normals[c] * w.z).normalized()
 			if level:
-				root = layouts.at_level(level)[0].project(p, n, points, model.rest)
+				root = surface.project(p, n, points, model.rest)
 				if root == Vector3.ZERO:
 					continue
 			var silver := Hair.Age.beard(traits,p)
@@ -166,12 +188,7 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 				var flow := Vector3(-p.x * .004 + curl * .32 + wave, -1, -.15)
 				mid = root + (flow * .47 + n * .29 + Vector3.RIGHT * (.64 * wave + .11 * curl)) * size
 				tip = root + (flow + n * .21) * size
-			batch.strand(root, mid, tip, n, (.72 + r[8] / 510.0) * (.51 if upper else 1.0) * pow(stride, .68), pigment, p)
-	var layers := {}
-	batch.commit(layers, "beard")
-	var mesh: ArrayMesh = layers.beard if layers.has("beard") else ArrayMesh.new()
-	if indices.is_empty():
-		return mesh if mesh.get_surface_count() else null
+			batch.strand(root, mid, tip, n, (.72 + r[8] / 510.0) * (.51 if upper else 1.0) * width_factor, pigment, p)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = shell
@@ -180,13 +197,23 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_TEX_UV] = coords
 	arrays[Mesh.ARRAY_INDEX] = indices
+	return {"batch": batch, "arrays": arrays, "growth": traits.beard_length if style == "stubble" else 1.0,
+			"coat": length * (1.4 if level else 1.0)}
+
+
+static func commit(data: Dictionary) -> ArrayMesh:
+	var layers := {}
+	data.batch.commit(layers, "beard")
+	var mesh: ArrayMesh = layers.beard if layers.has("beard") else ArrayMesh.new()
+	if data.arrays[Mesh.ARRAY_INDEX].is_empty():
+		return mesh if mesh.get_surface_count() else null
 	var material := ShaderMaterial.new()
 	material.shader = Stubble
-	material.set_shader_parameter("growth", traits.beard_length if style == "stubble" else 1.0)
-	material.set_shader_parameter("coat", length * (1.4 if level else 1.0))
+	material.set_shader_parameter("growth", data.growth)
+	material.set_shader_parameter("coat", data.coat)
 	material.render_priority = -1
 	var index := mesh.get_surface_count()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data.arrays, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	mesh.surface_set_material(index, material)
 	mesh.surface_set_name(index, "stubble")
 	return mesh

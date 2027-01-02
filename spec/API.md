@@ -355,7 +355,11 @@ portrait retains its own references until freed.
   the main thread until it returns true. Only a finished job publishes
   its entry. Set `background` to false to stage everything on the main
   thread. Use `job.cancel()` before replacing a pending job. Cancellation
-  waits for an active vertex calculation and discards the result.
+  signals the worker, waits for it to stop and discards unpublished work.
+  The model and projection tables initialize on the calling thread. The
+  worker fits the head and builds geometry in private buffers. Advance
+  on the main thread to upload the meshes and materials. A single upload
+  can exceed a frame budget. Warm the levels you expect during loading.
   A pending job keeps its generator alive through completion or cancellation.
 - `faces.prepare_resolved(cache, identity, level = 0, background = true)`
   returns a job for a resolved human identity. Use

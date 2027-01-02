@@ -321,7 +321,11 @@ calls and OBJ stay at full resolution.
 A [loading job](API.md#detail-and-loading) keeps its generator alive
 until it finishes or is cancelled. Only completed jobs publish entries.
 Preparing a resolved human and generating from the same snapshot, level
-and cache reuse that entry until eviction.
+and cache reuse that entry until eviction. A miss at a different level
+may reuse the fitted points, measurements and guide paths of another
+resident level with the same complete key. It still counts as a miss
+and occupies its own entry. Concurrent builds may finish out of order.
+Their layers and attachments must match synchronous generation.
 
 ## Hair motion
 
