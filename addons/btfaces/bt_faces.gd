@@ -667,22 +667,36 @@ class Preparation extends RefCounted:
 	var _cancelled := false
 
 	func advance() -> bool:
-		if not _cancelled and _entry.is_empty():
+		if _cancelled:
+			if _worker and _worker.is_alive():
+				return false
+			cancel()
+			return true
+		if _entry.is_empty():
 			_advance.call(self)
 			if not _entry.is_empty():
 				_advance = Callable()
-		return _cancelled or not _entry.is_empty()
+		return not _entry.is_empty()
 
 	func _finish() -> Dictionary:
 		while not advance():
 			pass
 		return _entry
 
-	func cancel() -> void:
+	func request_cancel() -> void:
+		if _cancelled:
+			return
 		_cancelled = true
-		_stop_worker(_worker, _stop)
-		_advance = Callable()
+		if _worker and _worker.is_started():
+			_stop.post()
 		_entry = {}
+
+	func cancel() -> void:
+		request_cancel()
+		if _worker and _worker.is_started():
+			_worker.wait_to_finish()
+		# The callback owns the generator until its worker has stopped.
+		_advance = Callable()
 
 	static func _stop_worker(worker: Thread, stop: Semaphore) -> void:
 		if worker and worker.is_started():

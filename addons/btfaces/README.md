@@ -230,6 +230,15 @@ Close the last point to the first. The rear opening is already cut.
 The garment owner supplies the trim and the top. Remove the mesh and
 call `head.fit_headwear([])` to restore the original groom.
 
+To prepare hair under a cap, call
+`head.prepare_headwear([{"items": [block]}])`. Poll `job.advance()` on
+the main thread until it returns true, then call
+`head.fit_headwear([block])`. Before changing detail, prepare the bare
+level first and then poll `head.prepare_worn_level(level)` the same way.
+Skip null jobs. To retire either kind of job without blocking, call
+`job.request_cancel()` and keep polling until it finishes. Use
+`job.cancel()` to wait for shutdown.
+
 ### Geometry
 
 Coordinates are meters, with +Y up and the nose toward -Z. Call `generate_mesh` to cache an ArrayMesh, or

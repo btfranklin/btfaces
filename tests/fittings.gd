@@ -45,6 +45,8 @@ func _initialize() -> void:
 		assert(arranged.routed and not a.inspect_cap(.012, 0.).routed)
 		assert("Crown" in a.inspect_cap(.001).error)
 		assert(free == a.get_hair_guides() and fit == a.get_head_fit())
+		if years == 35.:
+			_check_staged(a, b)
 		_check_arrangement(a, b, free)
 		var points := faces.generate_vertices(person, controls)
 		for i in free.size():
@@ -89,6 +91,46 @@ func _initialize() -> void:
 	assert(worst <= 1.)
 	print("Head fittings passed, %d marker samples, maximum drift %.6f mm" % [samples, worst])
 	quit()
+
+
+func _finish(job: BTFaces.Portrait.Fitting) -> void:
+	assert(job != null)
+	while not job.advance():
+		OS.delay_msec(1)
+
+
+func _check_staged(a: BTFaces.Portrait, b: BTFaces.Portrait) -> void:
+	var prop := preload("res://examples/face_workshop/prop.gd")
+	var open := prop.cap(a)
+	var closed := prop.cap(a, 0.)
+	var bare := a.get_node("scalp").mesh as ArrayMesh
+	var options := [{"items": [closed]}, {"items": [open]}]
+	var staged := a.prepare_headwear(options)
+	options[1].items.clear()
+	_finish(staged)
+	assert(a.get_node("scalp").mesh == bare and a.get_headwear().is_empty())
+	assert(a.inspect_headwear([closed]).section == "rear")
+	var answer := a.inspect_headwear([open])
+	answer.locks.clear()
+	assert(a.fit_headwear([open]) == b.fit_headwear([open]))
+	var worn := a.get_headwear()
+	assert(worn.locks == b.get_hair_guides() and not worn.locks.is_empty())
+	var fitted := a.get_node("scalp").mesh as ArrayMesh
+	assert(fitted.surface_get_arrays(0) == b.get_node("scalp").mesh.surface_get_arrays(0))
+	_finish(a.prepare_worn_level(3))
+	assert(a.detail_level == 2 and a.get_node("scalp").mesh == fitted)
+	assert(a.set_detail(3) and b.set_detail(3))
+	assert(a.get_node("scalp").mesh.surface_get_arrays(0) == b.get_node("scalp").mesh.surface_get_arrays(0))
+	assert(a.set_detail(2) and b.set_detail(2))
+	var removed := a.prepare_worn_level(1)
+	a.fit_headwear([])
+	_finish(removed)
+	assert(a.get_headwear().is_empty() and a.get_node("scalp").mesh == bare)
+	var cancelled := a.prepare_headwear([{"items": [closed], "restyle": true}])
+	cancelled.request_cancel()
+	_finish(cancelled)
+	assert(a.get_headwear().is_empty() and a.get_node("scalp").mesh == bare)
+	b.fit_headwear([])
 
 
 func _check_arrangement(a: BTFaces.Portrait, b: BTFaces.Portrait, free: Array):

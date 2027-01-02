@@ -129,6 +129,12 @@ func _cameras(head: BTFaces.Portrait) -> void:
 
 func _loading_lifetime(person: Seedpath.Seed) -> void:
 	var identity := faces.resolve(person)
+	var spare := BTFaces.PortraitCache.new(1)
+	var retired := faces.prepare_resolved(spare, identity, 2)
+	retired.request_cancel()
+	while not retired.advance():
+		OS.delay_msec(1)
+	check(spare.size() == 0, "Retiring a job must leave its cache available for the next request")
 	for background in [false, true]:
 		var cache := BTFaces.PortraitCache.new(1)
 		var generator := BTFaces.new()

@@ -254,6 +254,37 @@ The response also reports `sections`, `covered`, `exposed`, exposed `locks`,
 `ties` and `exits` in neutral head space. Mount the prop separately and
 remove it with its constraints. See [the studio](../docs/controls.md#trying-a-cap).
 
+### Prepare fitted hair
+
+Call `portrait.prepare_headwear(options, level = -1)` to try an ordered
+array of stacks. Each dictionary supplies an `items` array and an optional
+`restyle` boolean that defaults to false. The portrait copies the options
+and stops at the first compatible stack. The default level is the current
+one. An empty list, malformed option, invalid level or worker startup failure
+returns null. The ordinary synchronous fit remains available.
+
+```gdscript
+var job := portrait.prepare_headwear([{"items": [cap]}, {"items": [cap], "restyle": true}])
+while job and not job.advance():
+    await get_tree().process_frame
+var restyle := portrait.inspect_headwear([cap]).decision == "incompatible"
+var fitted := portrait.fit_headwear([cap], restyle)
+```
+
+The solver and hair geometry run on a worker. Advance the job on the
+main thread to upload the scalp. Inspect and fit the same stack with
+the same restyle choice on the same portrait. Fit at the requested level
+to use the staged scalp immediately. Applying another stack supersedes
+the prepared one. The garment owner still builds the shell and trim.
+
+For an existing outfit, `portrait.prepare_worn_level(level)` stages its
+scalp for a later `set_detail(level)`. It returns null for an undressed
+head, an already fitted level, an invalid level or worker startup failure.
+Both methods return a `BTFaces.Portrait.Fitting` job with the same
+`advance`, `request_cancel` and `cancel` behavior as a
+[loading job](#detail-and-loading). Prepare the bare level with that job
+first. A missing bare level otherwise loads synchronously.
+
 ## Attaching a portrait to a body
 
 Read `portrait.skin_color` for the base sRGB pigment. Use it for exposed
@@ -356,6 +387,9 @@ portrait retains its own references until freed.
   its entry. Set `background` to false to stage everything on the main
   thread. Use `job.cancel()` before replacing a pending job. Cancellation
   signals the worker, waits for it to stop and discards unpublished work.
+  To cancel without waiting, call `job.request_cancel()` and keep calling
+  `job.advance()` until it returns true. Dropping a pending job waits
+  for the worker to stop.
   The model and projection tables initialize on the calling thread. The
   worker fits the head and builds geometry in private buffers. Advance
   on the main thread to upload the meshes and materials. A single upload

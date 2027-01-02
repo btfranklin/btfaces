@@ -84,8 +84,119 @@ func headwear_block(id: String, options := {}) -> Dictionary:
 	return Headwear.block(_fit, id, options)
 
 
+## Solve candidate stacks in order and prepare the first compatible scalp.
+## The worker reads neutral anatomy only. Mesh upload happens in advance().
+class Fitting extends RefCounted:
+	var _worker := Thread.new()
+	var _stop := Semaphore.new()
+	var _publish: Callable
+
+	static func _bake(entry: Dictionary, person: Seedpath.Seed, level: int,
+			options: Array, worn: Dictionary, stop: Semaphore) -> Dictionary:
+		var checks := []
+		for option: Dictionary in options:
+			if stop.try_wait():
+				return {}
+			worn = Headwear.solve(entry.fit, entry.groom, option.items, option.get("restyle", false))
+			checks.append({"items": option.items, "restyle": option.get("restyle", false), "result": worn})
+			if worn.decision != "incompatible":
+				break
+		var result := {"checks": checks, "level": level}
+		if worn.has("floor_y") and not stop.try_wait():
+			result.hair = entry.scalp.geometry(entry.points, person, entry.groom.traits,
+					level, entry.groom, worn, stop)
+		return result
+
+	func advance() -> bool:
+		if not _worker:
+			return true
+		if _worker.is_alive():
+			return false
+		var result: Dictionary = _worker.wait_to_finish()
+		_worker = null
+		if _publish.is_valid() and result:
+			_publish.call(result)
+		_publish = Callable()
+		return true
+
+	func request_cancel() -> void:
+		if _worker and not _publish.is_null():
+			_publish = Callable()
+			_stop.post()
+
+	func cancel() -> void:
+		if _worker:
+			request_cancel()
+			_worker.wait_to_finish()
+			_worker = null
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_PREDELETE and _worker:
+			_stop.post()
+			_worker.wait_to_finish()
+
+
+var _prepared := {}
+var _pending_fit: WeakRef
+
+
+## Supply an ordered list of {items: Array, restyle: bool} choices. As for
+## set_detail(), prepare the bare level first to avoid a synchronous miss.
+func prepare_headwear(options: Array, level := -1) -> Fitting:
+	if options.is_empty():
+		return null
+	for option in options:
+		if option is not Dictionary or option.get("items") is not Array or option.get("restyle", false) is not bool:
+			return null
+	return _start_fitting(options, _level if level == -1 else level)
+
+
+func prepare_worn_level(level: int) -> Fitting:
+	if not _worn or _dressed.has(level):
+		return null
+	return _start_fitting([], level)
+
+
+func _start_fitting(options: Array, level: int) -> Fitting:
+	if level < 0 or level > THRESHOLDS.size():
+		return null
+	if not _levels.has(level):
+		_levels[level] = _build.call(level)
+	var job := Fitting.new()
+	var handle := weakref(job)
+	job._publish = _receive_fit.bind(handle)
+	var task := Fitting._bake.bind(_levels[level], _person, level,
+			options.duplicate(true), _worn, job._stop)
+	if job._worker.start(task, Thread.PRIORITY_LOW) != OK:
+		job._worker = null
+		return null
+	_pending_fit = handle
+	return job
+
+
+func _receive_fit(result: Dictionary, handle: WeakRef) -> void:
+	if handle != _pending_fit:
+		return
+	_pending_fit = null
+	if result.has("hair"):
+		result.scalp = result.hair.mesh(result.level) if result.hair else null
+		result.erase("hair")
+	if result.checks.is_empty():
+		_dressed[result.level] = _layers_for(result.level, result)
+	else:
+		_prepared = result
+
+
+func _check_fit(items: Array, restyle: bool) -> Dictionary:
+	for check in _prepared.get("checks", []):
+		if check.restyle == restyle and check.items == items:
+			return check.result
+	return {}
+
+
 func inspect_headwear(items: Array, restyle := false) -> Dictionary:
-	return Headwear.solve(_fit, _levels[_level].groom, items, restyle)
+	var ready := _check_fit(items, restyle)
+	return ready.duplicate(true) if ready else Headwear.solve(_fit, _levels[_level].groom, items, restyle)
 
 
 func get_headwear() -> Dictionary:
@@ -95,30 +206,41 @@ func get_headwear() -> Dictionary:
 ## Commit the arrangement only after the entire stack fits. An empty array
 ## restores the original cache entry, including its exact mesh objects.
 func fit_headwear(items: Array, restyle := false) -> Dictionary:
-	var result := inspect_headwear(items, restyle)
+	var ready := _check_fit(items, restyle)
+	var result := ready.duplicate(true) if ready else Headwear.solve(_fit, _levels[_level].groom, items, restyle)
 	if result.decision == "incompatible":
 		return result
+	_pending_fit = null
 	_worn = result.duplicate(true) if items else {}
 	_flow = null
 	_dressed.clear()
+	if ready and items:
+		_dressed[_prepared.level] = _layers_for(_prepared.level, _prepared)
+	_prepared = {}
 	_show_level(_level, true)
 	return result
+
+
+func _layers_for(level: int, prepared := {}) -> Dictionary:
+	var entry: Dictionary = _levels[level]
+	var layers: Dictionary = entry.layers.duplicate()
+	if _worn.conceal_beard:
+		layers.erase("beard")
+	if _worn.has("floor_y"):
+		var scalp: ArrayMesh = prepared.scalp if prepared.has("scalp") else entry.scalp.build(
+				entry.points, _person, entry.groom.traits, level, entry.groom, _worn)
+		if scalp:
+			layers.scalp = scalp
+		else:
+			layers.erase("scalp")
+	return layers
 
 
 func _garment_layers(entry: Dictionary) -> Dictionary:
 	if not _worn:
 		return entry.layers
 	if not _dressed.has(_level):
-		var layers: Dictionary = entry.layers.duplicate()
-		if _worn.conceal_beard:
-			layers.erase("beard")
-		if _worn.has("floor_y"):
-			var scalp: ArrayMesh = entry.scalp.build(entry.points, _person, entry.groom.traits, _level, entry.groom, _worn)
-			if scalp:
-				layers.scalp = scalp
-			else:
-				layers.erase("scalp")
-		_dressed[_level] = layers
+		_dressed[_level] = _layers_for(_level)
 	return _dressed[_level]
 
 

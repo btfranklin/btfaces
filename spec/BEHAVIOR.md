@@ -264,6 +264,12 @@ no free locks. Covered roots retain their source bindings for removal.
 A refusal keeps the previous fitted mesh, markers, controls and clock.
 Sharing a cached portrait never shares its applied outfit.
 
+[Staging a fit](API.md#prepare-fitted-hair) leaves the current appearance
+in place. Only the latest active request can prepare a new arrangement.
+A change of outfit invalidates any pending fit for the previous one.
+Prepared and synchronous fits must produce identical guides and scalp
+geometry at the same level.
+
 ## Motion
 
 The portrait clock uses named children of `face/motion`. The keys
