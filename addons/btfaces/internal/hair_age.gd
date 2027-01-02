@@ -4,7 +4,7 @@ extends RefCounted
 const PATTERNS := ["temples", "scattered", "streak", "patches"]
 const COLOR := ["scalp_gray", "beard_gray", "mustache_gray", "brow_gray"]
 const LOSS := ["temple_loss", "crown_loss", "diffuse_loss"]
-const FIELDS := ["pigment_age", "density_age", "gray_pattern"] + COLOR + LOSS
+const FIELDS := ["pigment_age", "density_age", "gray_pattern", "loss_pattern", "part_loss"] + COLOR + LOSS
 
 
 static func _unit(channel: Seedpath.Seed, key: String) -> float:
@@ -46,22 +46,53 @@ static func resolve(hair: Seedpath.Seed, traits: Dictionary, edits) -> void:
 	# again here, even if the current loss crosses a style boundary.
 	var loss := hair.child("loss")
 	var fixed: bool = edits != null and edits.thinning != null
-	var keep := _unit(loss,"retention") < .19
-	var susceptibility: float = traits.thinning
-	for key in LOSS:
-		if traits.has(key):
-			continue
-		if fixed:
-			traits[key] = susceptibility
-			continue
-		var site := loss.child(key)
-		var start := maxf(18.,30. + 26.*_unit(site,"onset") - 15.*susceptibility)
-		var course := smoothstep(start,start+21.+27.*_unit(site,"span"),density)
-		var severity := minf(.98,.68*susceptibility + .82*pow(_unit(site,"amount"),2.))
-		traits[key] = course * severity * (.07 if keep else 1.)
+	_resolve_loss(loss, traits, fixed)
 	if edits == null or edits.brow_density == null:
 		var change := lerpf(-.56,.48,_unit(loss,"brows"))
 		traits.brow_density = clampf(traits.brow_density * (1.+change*smoothstep(40.,84.,density)),0.,1.)
+
+
+# Mix the three advancing clocks, never the current haircut. Regional
+# overrides are applied last so a single edit cannot affect another site.
+static func _resolve_loss(loss: Seedpath.Seed, traits: Dictionary, fixed: bool) -> void:
+	var profile := preload("facial_profile.gd").strength(traits)
+	var keep := _unit(loss, "retention") < .19
+	var susceptibility: float = traits.thinning
+	var values := {}
+	for key in LOSS:
+		var site := loss.child(key)
+		if fixed:
+			# A game can supply today's severity with its own age curve.
+			var response := lerpf(.56, 1., _unit(site, "amount"))
+			values[key] = susceptibility * lerpf(1., response, absf(profile))
+			continue
+		var start := maxf(18., 30. + 26. * _unit(site, "onset") - 15. * susceptibility)
+		var course := smoothstep(start, start + 21. + 27. * _unit(site, "span"), traits.density_age)
+		var severity := minf(.98, .68 * susceptibility + .82 * pow(_unit(site, "amount"), 2.))
+		values[key] = course * severity * (.07 if keep else 1.)
+	var temples: float = values.temple_loss
+	var crown: float = values.crown_loss
+	var diffuse: float = values.diffuse_loss
+	values.part_loss = 0.
+	if traits.loss_pattern == "uniform":
+		var amount := susceptibility if fixed else (temples + crown + diffuse) / 3.
+		for key in LOSS:
+			values[key] = amount
+	else:
+		# Most people favor the profile direction. The tails overlap.
+		var bias := _unit(loss, "distribution") * 2. - 1.
+		var blend := clampf(profile * .88 + absf(profile) * bias*bias*bias * 1.22, -1., 1.)
+		if blend > 0.:
+			var top := .52 * crown + .32 * temples + .16 * diffuse
+			values.part_loss = minf(.98, blend * top * 1.32)
+			values.temple_loss *= 1. - .925 * blend
+			values.crown_loss *= 1. - .81 * blend
+			values.diffuse_loss = lerpf(diffuse, .58 * top + .32 * diffuse, blend)
+		elif blend < 0.:
+			values.temple_loss = lerpf(temples, minf(.98, temples * 1.24), -blend)
+			values.crown_loss = lerpf(crown, minf(.98, crown * 1.12), -blend)
+			values.diffuse_loss *= 1. + .69 * blend
+	traits.merge(values)
 
 
 # Modulate the middle of the curve. Both endpoints remain exact and
@@ -105,4 +136,4 @@ static func volume(traits: Dictionary) -> float:
 
 
 static func viable(traits: Dictionary) -> bool:
-	return traits.hair_density > 0. and traits.thinning < 1. and traits.diffuse_loss < 1.
+	return traits.hair_density > 0. and traits.diffuse_loss < 1. and (traits.loss_pattern == "profile" or traits.thinning < 1.)

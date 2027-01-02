@@ -27,6 +27,7 @@ const History := preload("internal/history.gd")
 const HairAge := preload("internal/hair_age.gd")
 const STYLES := {
 	"gray_pattern": HairAge.PATTERNS,
+	"loss_pattern": ["profile", "uniform"],
 	"hair_style": Hairstyles.NAMES,
 	"beard_style": ["clean", "stubble", "mustache", "goatee", "sideburns", "full"],
 }
@@ -46,6 +47,7 @@ const TRAITS := {
 	"temple_loss": [0., 1.],
 	"crown_loss": [0., 1.],
 	"diffuse_loss": [0., 1.],
+	"part_loss": [0., 1.],
 	"hair_length": [0.0, 1.3],
 	"hair_density": [0.0, 1.0],
 	"shaft_width": [25.0, 135.0],
@@ -186,6 +188,8 @@ class Controls extends RefCounted:
 	var temple_loss: Variant = null
 	var crown_loss: Variant = null
 	var diffuse_loss: Variant = null
+	var part_loss: Variant = null
+	var loss_pattern: Variant = null
 	var gray_amount: Variant = null
 	var thinning: Variant = null
 	var hairline: Variant = null
@@ -409,6 +413,8 @@ func get_traits(person: Seedpath.Seed, controls: Controls = null) -> Dictionary:
 		for key in TRAITS:
 			if controls.get(key) != null:
 				traits[key] = clampf(controls.get(key), TRAITS[key][0], TRAITS[key][1])
+	if not traits.has("loss_pattern"):
+		traits.loss_pattern = "uniform" if controls and controls.thinning != null else "profile"
 	if not traits.has("hair_style"):
 		traits.hair_style = Hairstyles.choose(hair, traits)
 	if traits.age_years < 18.0:

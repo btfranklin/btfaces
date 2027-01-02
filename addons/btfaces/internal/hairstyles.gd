@@ -63,9 +63,17 @@ static func parameters(hair: Seedpath.Seed, traits: Dictionary) -> void:
 
 static func choose(hair: Seedpath.Seed, traits: Dictionary) -> String:
 	var options := feasible(traits.hair_length)
-	if traits.thinning > .75:
+	# Profiled hair ages on the scalp. A permanent horseshoe or bald
+	# haircut would otherwise override those clocks even in childhood.
+	var profiled: bool = traits.facial_profile != 0. and traits.loss_pattern == "profile"
+	if traits.thinning > .75 and not profiled:
 		options = feasible(traits.hair_length, "sparse")
-	return options[hair.child("style").random().below(options.size())]
+	var choice: String = options[hair.child("style").random().below(options.size())]
+	if profiled and choice in FAMILIES.sparse and traits.hair_length >= LENGTH.buzz:
+		for cut in FAMILIES.sparse:
+			options.erase(cut)
+		choice = options[hair.child("covered_style").random().below(options.size())]
+	return choice
 
 
 static func treatment(style: String) -> Dictionary:

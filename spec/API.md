@@ -401,14 +401,23 @@ on `Controls`. Numeric values follow the usual clamping and validation.
 | `pigment_age`, `density_age` | 6–85 years. Each defaults to `age_years`. |
 | `gray_pattern` | `temples`, `scattered`, `streak` or `patches`. |
 | `scalp_gray`, `beard_gray`, `mustache_gray`, `brow_gray` | 0–1. Explicit fraction, then explicit `gray_amount`, then regional clock. |
-| `temple_loss`, `crown_loss`, `diffuse_loss` | 0–1. Explicit region, then explicit `thinning`, then density clock. |
+| `loss_pattern` | `profile` distributes loss by profile and seed. `uniform` sets common loss at temples, crown and across the scalp. |
+| `temple_loss`, `crown_loss`, `diffuse_loss`, `part_loss` | 0–1. An explicit region overrides the pattern at that site. |
+
+Automatic aging uses `profile`. Supplying `thinning` alone selects
+`uniform`. To supply the current severity from a game, set both
+`controls.thinning` and `controls.loss_pattern = "profile"`.
+For example, .6 then describes a patterned loss at the current age.
+The library does not apply the density clock twice. Without a severity
+override, `uniform` averages the three natural clocks. It keeps the part
+closed unless you edit `part_loss` directly.
 
 `get_traits` returns the resolved ages and fractions. `gray_amount` reports
 the shared tendency. Use `scalp_gray` for scalp progression. Fractions
 describe a field before local variation and strand filtering.
 `get_head_fit().hair.style` retains the selected style. Read
 `worn_style` and `limitation` for the bare fallback at zero density,
-complete thinning or complete diffuse loss. Length constraints still apply.
+complete uniform thinning or complete diffuse loss. Length constraints still apply.
 Regenerate at the new age and request the same outfit on the new head.
 
 ## Life history

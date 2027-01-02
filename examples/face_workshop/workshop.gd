@@ -43,7 +43,7 @@ const GROOMING := {
 	"hair_width": "Width", "hair_rise": "Rise", "hair_drop": "Drop",
 	"pigment_age": "Color age", "density_age": "Loss age", "scalp_gray": "Scalp gray",
 	"beard_gray": "Beard gray", "mustache_gray": "Stache gray", "brow_gray": "Brow gray",
-	"temple_loss": "Temples", "crown_loss": "Crown loss", "diffuse_loss": "Diffuse loss",
+	"temple_loss": "Temples", "crown_loss": "Crown loss", "diffuse_loss": "Diffuse loss", "part_loss": "Part width",
 	"beard_density": "Density", "beard_length": "Length",
 }
 const SECTIONS := {
@@ -358,7 +358,7 @@ func _grooming(list: VBoxContainer) -> void:
 	family_row.add_child(family)
 	for key in BTFaces.STYLES:
 		var row := _row(list)
-		_label(row, {"hair_style":"Scalp","beard_style":"Facial hair","gray_pattern":"Graying"}[key], 14).custom_minimum_size.x = 92
+		_label(row, {"hair_style":"Scalp","beard_style":"Facial hair","gray_pattern":"Graying","loss_pattern":"Hair loss"}[key], 14).custom_minimum_size.x = 92
 		var picker := OptionButton.new()
 		picker.size_flags_horizontal = SIZE_EXPAND_FILL
 		picker.fit_to_longest_item = false

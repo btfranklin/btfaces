@@ -234,9 +234,18 @@ the band fixed. Only the mounted portrait receives its body contacts.
 
 The [style catalog](../docs/controls.md#hair-studio) draws each parameter
 from its own child of `face/hair`. Automatic style uses the ordered
-feasible options, restricted to sparse cuts above .75 innate thinning.
+feasible options. Neutral and uniform settings restrict the selection to
+sparse cuts above .75 innate thinning. With a nonzero facial profile and
+profiled loss, automatic selection keeps a covered cut whenever length
+allows. A sparse draw uses the independent `covered_style` channel.
+Explicit cuts always win.
 Each reference guide has an independent ID under `face/hair/guides`.
-The cut and cap preview preserve the anatomy and intrinsic hair inputs.
+Loose medium, long and half-up cuts interleave a longer underlayer
+with shorter outer sections around the face. Flattened cross sections
+follow the scalp. Neighboring waves share a phase across the nape.
+At lower detail the envelope follows the longer layer. The same guides
+drive motion and cap routing. The cut and cap preview preserve the anatomy
+and intrinsic hair inputs.
 
 ### Fitting a garment
 
@@ -348,6 +357,14 @@ have separate schedules. Lash color stays tied to the base pigment.
 Children of `face/hair/loss` set independent starts, spans and severity
 for temples, crown and diffuse loss. One draw favors little loss.
 The automatic style uses the original susceptibility before age sampling.
+Automatic loss starts no earlier than 18. The neutral profile keeps
+the three independent clocks. The `distribution` draw blends their
+effects continuously with the human facial profile. The feminine end
+favors thinning across the top and a widening part behind the hairline.
+The masculine end favors temple recession and a localized opening at the
+whorl. Seeds can retain coverage or cross over between patterns. A
+[regional edit](API.md#hair-aging) replaces its own result after mixing.
+A change of cut can move the visible part without changing its severity.
 The common edge field controls the foundation at all four distances.
 Tapering reduces diameter, length and the surviving fraction of the
 same candidate pool. Gathered locks, braids and bindings share the

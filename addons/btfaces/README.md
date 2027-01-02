@@ -106,7 +106,8 @@ func _ready() -> void:
 Set `controls.facial_profile` anywhere from −1 (masculine) through 0
 (original shape) to +1 (feminine). Omit it for the original shape.
 The profile changes only human heads. It fades in from age 13 to 18.
-Each face keeps its own features, age, hair style and beard selection.
+Each face keeps its own features, age, explicit cut and beard selection.
+Profiled automatic cuts leave sparse areas to the hair aging controls.
 Store the value with the other controls and resolve once to share it
 between a portrait and a body.
 
@@ -331,7 +332,13 @@ Set `density_age` independently or leave either age null to follow the
 person. The choices for `gray_pattern` are `temples`, `scattered`,
 `streak` and `patches`. Explicit `scalp_gray`, `beard_gray`,
 `mustache_gray` and `brow_gray` override the common `gray_amount`.
-Use `temple_loss`, `crown_loss` and `diffuse_loss` to override individual
+Natural loss follows the facial profile and the person's seed. The
+feminine end favors a widening part and thinner coverage on top. The
+masculine end favors the temples and crown. Either can retain coverage.
+If your game supplies a severity, set `edits.loss_pattern = "profile"`
+alongside `edits.thinning`. Setting thinning alone gives uniform loss.
+Choose `"uniform"` explicitly to average the natural clocks.
+Use `temple_loss`, `crown_loss`, `part_loss` and `diffuse_loss` to override individual
 loss fractions. These fractions range from 0 to 1. Complete loss can
 show a bare scalp while retaining the style. Check
 `head.get_head_fit().hair.limitation` and refit headwear on the new head.

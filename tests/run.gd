@@ -191,7 +191,9 @@ func _test_traits(faces: BTFaces, person: Seedpath.Seed) -> void:
 			var expected := traits.duplicate()
 			expected[key] = clampf(value, bounds[0], bounds[1])
 			var actual := faces.get_traits(person, edits)
-			if key in ["hair_length", "thinning"]:
+			if key == "thinning":
+				expected.loss_pattern = "uniform"
+			if key in ["hair_length", "thinning", "facial_profile"]:
 				expected.hair_style = BTFaces.Hairstyles.choose(person.child("face", "hair"), expected)
 				check(BTFaces.Hairstyles.LENGTH[actual.hair_style] <= actual.hair_length, "Feasible automatic style")
 			if key == "gray_amount":
@@ -207,6 +209,9 @@ func _test_traits(faces: BTFaces, person: Seedpath.Seed) -> void:
 			# Keep strict equality here for every unrelated trait.
 			if key in ["age_years","pigment_age"]:
 				for field in BTFaces.HairAge.COLOR + ["gray_amount"]:
+					expected[field] = actual[field]
+			if key == "facial_profile":
+				for field in BTFaces.HairAge.LOSS + ["part_loss"]:
 					expected[field] = actual[field]
 			if key in ["age_years","density_age"]:
 				for field in BTFaces.HairAge.LOSS + ["brow_density"]:

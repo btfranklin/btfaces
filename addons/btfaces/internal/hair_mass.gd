@@ -12,7 +12,10 @@ static func draw(batch, groom, far: bool) -> void:
 	for lock in groom.locks:
 		var key: String = lock.id
 		if key.begins_with("fall/"):
-			fall.append(lock)
+			# Bridge the long underlayer at a distance. Interpolating to the
+			# shorter face-framing tips would give the hem a sawtooth edge.
+			if not lock.get("outer", false):
+				fall.append(lock)
 		elif key.begins_with("lift/"):
 			lift.append(lock)
 		elif "/tail/" in key or "/roll/" in key or lock.kind == "plait":

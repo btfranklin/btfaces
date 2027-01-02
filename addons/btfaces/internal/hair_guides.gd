@@ -161,7 +161,8 @@ func _add(key: String, region: String, root: Dictionary, path: PackedVector3Arra
 			local -= .65*maxf(crown*traits.crown_loss,temple*traits.temple_loss)
 		radius *= mass*local
 		tint = Pigment.sample(traits,bytes[1]/256.,gray,bytes[2]/256.)
-		tint = tint.lerp(Pigment.sample(traits,.34,gray),.72).darkened(.025 + .13 * bytes[0]/255.)
+		var blend := .87 if key.begins_with("fall/") else .72
+		tint = tint.lerp(Pigment.sample(traits,.34,gray),blend).darkened(.025 + .13 * bytes[0]/255.)
 	if kind == "tie":
 		tint = Color("3b2420")
 	if kind == "pin":
@@ -181,6 +182,7 @@ static func _region(angle: float) -> String:
 
 func _curtain(lower_only := false) -> void:
 	var textured := family == "textured"
+	var loose := not textured
 	var count := 40 if textured else 58
 	var flow: float = traits.comb * .18
 	var fullness: float = .008 + traits.fullness * .012
@@ -194,7 +196,14 @@ func _curtain(lower_only := false) -> void:
 		var side := signf(angle)
 		var back := -cos(angle)
 		var outward := Vector3(sin(angle), 0., back)
-		var root := _root(key, Vector3(part * 10. + side * b[1] * .00035,
+		# Interleave full-length underlayers with lighter, shorter outer
+		# sections. Keep the same four wind groups and nine crown samples.
+		var outer := loose and i % 2 == 1
+		var framing := 1. - smoothstep(-.46, .28, back)
+		var offset := b[1] * .00035
+		if loose:
+			offset += .02 if outer else .32
+		var root := _root(key, Vector3(part * 10. + side * offset,
 				1. if not lower_only else .36, back * (2.14 if back < 0. and not lower_only else 1.16)))
 		var path := PackedVector3Array([root.point])
 		var start: Vector3 = ((root.point - origin) / size).normalized()
@@ -205,21 +214,37 @@ func _curtain(lower_only := false) -> void:
 			"bob": drop = .105 + .042 * traits.hair_drop
 			"shag": drop = .06 + .092 * traits.hair_drop + .055 * b[1] / 255.
 			"center_part": drop = .02 + .084 * traits.hair_drop
-			"layered": drop *= .50 + .50 * b[2] / 255.
-			"wavy": wave = .012 + .01 * traits.curl
+			"wavy": wave = .011 + .009 * traits.curl
 			"coils": drop = .042 + .078 * traits.hair_drop
 		drop *= .95 + .05 * b[3] / 255.
-		if style != "bob":
+		if family == "long" or lower_only:
+			# The outer line rises towards the cheek. The inner lengths
+			# still reach the nape and form a shallow U across the back.
+			drop *= .84 + .16 * back
+			if outer:
+				drop *= (.70 if style == "layered" else .92) - .28 * framing
+			drop *= .96 + .075 * b[2] / 255.
+		elif family == "medium":
+			drop *= .92 + .08 * back
+			if outer:
+				drop *= .90 if style == "bob" else .78
+		else:
 			drop *= .83 + .17 * smoothstep(-.5, .15, back)
 		var phi := b[5] / 255. * TAU
 		var loft: float = fullness * (.68 + b[6] / 360.)
-		var rim := _rim(angle) + outward * (width + loft * .55)
+		var depth := width
+		if loose:
+			depth *= .95 if outer else .38
+			loft *= 1.06 if outer else .52
+		var rim := _rim(angle) + outward * (depth + loft * .55)
 		rim.y += sin(3. * angle) * .009 + .009 * sin(phi)
 		for j in range(1, 10):
 			var t := j / 9.
 			var direction := start.slerp(outward, t)
-			var point := origin + direction * (size + Vector3.ONE * ((loft + .003) * (1. - pow(1. - t, 6.)) + width * t * t))
+			var point := origin + direction * (size + Vector3.ONE * ((loft + .003) * (1. - pow(1. - t, 6.)) + depth * t * t))
 			point += Vector3(flow * .035, .012 * traits.hair_rise, 0.) * sin(PI * t)
+			# Keep the same scalp binding while the part opens.
+			point.x += side * .021 * traits.part_loss * sin(PI * sqrt(t)) * (1. - t)
 			point = point.lerp(rim, pow(t, 6.))
 			path.append(point)
 		var steps := maxi(8, ceili(drop / (.005 if textured else .011)))
@@ -227,14 +252,32 @@ func _curtain(lower_only := false) -> void:
 			var t := float(j) / steps
 			var y := drop * t
 			var sway := .006 * sin(phi + 7. * t) + wave * sin(y * 40. + 1.7 * angle)
+			if loose:
+				# Waves travel across adjacent sections. Use the continuous
+				# angle at the nape so the two halves never split there.
+				var phase := wrapf(angle, 0., TAU) - PI
+				var bend := y * (39. + 4. * sin(phase * 4.)) + phase * 2. + flow
+				sway = wave * sin(bend + (.65 if outer else 0.)) + .004 * sin(phi + y * 24.)
 			var point := rim - UP * y + outward * (sway - t * .007) * smoothstep(0., .04, y)
-			if family != "medium" and style != "coils":
+			if style == "layered" and outer:
+				var feather := smoothstep(.52, 1., t)
+				point += outward * (.011 * sin(t * PI) + .016 * feather)
+				point.z += .014 * feather * sin(2. * angle)
+			if family == "long" or lower_only:
+				var shoulders := smoothstep(.055, .205, y)
+				point.z += (.013 + .107 * (1. - smoothstep(-.4, .92, back))) * shoulders
+				point.x += outward.x * (.009 * sin(PI * t) - .017 * t * t)
+				# Short face-framing locks turn in below the cheek.
+				if outer:
+					point.z -= framing * (.037 + .013 * sin(phi)) * smoothstep(.014, .12, y)
+					point.x -= side * framing * .011 * smoothstep(.04, .14, y)
+			elif family != "medium" and style != "coils":
 				point.z += (.019 + .105 * (1. - smoothstep(-.34, .86, back))) * smoothstep(.035, .234, y)
 				point.x += side * .019 * smoothstep(.04, .15, y) * (1. - smoothstep(.17, .3, y))
 			else:
-				point.z += .014 * sin(phi) * t
-				point.x -= side * .013 * t * t
-			point.x += (.015 * sin(phi) + flow * .10) * t
+				point.z += .008 * sin(phi) * t
+				point.x -= outward.x * .012 * t * t
+			point.x += ((.007 if loose else .015) * sin(phi) + flow * .10) * t
 			if style in ["ringlets", "coils"]:
 				var pitch := .89 + .22 * b[7] / 255.
 				var a := phi + y * pitch * (135. if style == "ringlets" else 248.)
@@ -242,10 +285,16 @@ func _curtain(lower_only := false) -> void:
 			path.append(point)
 		_blend(path, 1, 12 if textured else path.size() - 1)
 		var radius := (.009 if textured else .012) * (.85 + b[4] / 710.)
-		if style == "twists":
+		if loose:
+			var taper := .91 if outer else .75
+			if family == "medium":
+				taper = .42 if style == "bob" else .62
+			_add(key, _region(angle), root, path, radius * (.80 if outer else 1.), "hair", taper)
+			locks.back().outer = outer
+		elif style == "twists":
 			_twist(key, _region(angle), root, path, radius)
 		else:
-			_add(key, _region(angle), root, path, radius, "hair", .26 if style in ["bob", "locs"] else .85)
+			_add(key, _region(angle), root, path, radius, "hair", .26 if style == "locs" else .85)
 
 
 func _twist(key: String, region: String, root: Dictionary, path: PackedVector3Array, radius: float) -> void:

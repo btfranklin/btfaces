@@ -49,7 +49,7 @@ The feminine end brings the upper forehead forward relative to the brow,
 softens the cheek transition and tapers the jaw. The masculine end
 emphasizes the brow ridge, chin projection and jaw breadth. Both adjust
 the eyelid opening, nasal shape, lips, brow hairs and hairline. Neither
-selects a haircut, adds a beard or assigns a gender. Through age 13 the
+assigns a gender or adds a beard. [Hair aging](#hair-aging) uses the same profile. Through age 13 the
 profile has no visible effect. It reaches full strength at 18.
 
 The settings are art direction. The patterns in [3D adult facial
@@ -199,7 +199,7 @@ identity's default. Read the resolved strings with `get_traits`.
   the same pigment input. `gray_amount` overrides the age-derived share
   of gray scalp and facial hair.
 - `hairline` increases recession at the temples. `thinning` opens the crown
-  and removes scalp hair at 1. `curl` changes the bend in the locks.
+  and removes scalp hair at 1 with uniform loss. `curl` changes the bend in the locks.
 - `beard_density` controls coverage. Zero removes facial hair.
   `beard_length` adjusts growth in the chosen region.
 
@@ -341,7 +341,9 @@ scalp and hair aging settings. Reset an individual field with its readout.
 | Graying | Choose temples, scattered, streak or patches. The location follows this person between cuts. |
 | Gray | Set a common gray fraction for scalp, beard, mustache and brows. |
 | Scalp, beard, mustache and brow gray | Override a region independently from 0 to 1. A regional value wins over Gray. |
-| Thinning | Set all three loss fractions. At 1 the scalp is bare. |
+| Hair loss | Profile favors a widening part at the feminine end and temples and crown at the masculine end. Uniform spreads loss evenly. |
+| Thinning | Set current severity. Choose Profile to keep the individual pattern. With Generated or Uniform, 1 makes the scalp bare. |
+| Part width | Widen the exposed strip behind the front edge, following the combed part. |
 | Temples, crown loss and diffuse loss | Override one fraction from 0 to 1. The temples retreat, the crown opens around the whorl and diffuse loss reduces density across the head. |
 
 The age clocks control natural progression. Explicit fractions stay in

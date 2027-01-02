@@ -120,6 +120,11 @@ func sample(input: Dictionary, turn: Transform3D, covered: bool, distant: bool, 
 		var drag := wind.limit_length(18.) * (.048 * spring * minf(1., group.length * 4.))
 		var base := (gravity * .102 + UP) * .72 + lag.limit_length(14.) * (.09 if plait else .068)
 		var stride := 2 if distant and not contacts and depth == 0. else 1
+		# Loose sides can hang beside the neck. Only route a section over
+		# the back when it actually reaches the collar. Short bobs still
+		# respond to gravity, wind and the individual contact spheres.
+		var loose: bool = group.kind == "loose"
+		var clearance := smoothstep(.05, -.06, (support * rest[STEPS]).y) if loose else 1.
 		for j in range(stride, STEPS+1, stride):
 			var f := float(j)/STEPS
 			var p := points[j-stride]
@@ -132,13 +137,15 @@ func sample(input: Dictionary, turn: Transform3D, covered: bool, distant: bool, 
 			# Keep exposed hair behind the sightline in a headwind.
 			bend.z = maxf(bend.z, -.24)
 			var aim := (v.normalized() + bend).normalized()
-			if depth > 0.:
+			if depth > 0. and clearance > 0.:
 				# Aim over the shoulder before the first link reaches the collar.
 				# A purely radial collision can trap a lock inside a backpack.
 				var a := support * p
 				var extra := float(input.get("extra_depth", 0.)) * smoothstep(.22, .135, absf(a.x))
 				var gap: float = depth + extra + group.radius - a.z
 				var slope := clampf(gap / maxf(.044, a.y-.038), 0., 2.6)
+				if loose:
+					slope *= clearance * smoothstep(.21, .035, a.y)
 				var local := support.basis * aim
 				if gap > 0. and local.z < -local.y * slope:
 					var reach := Vector2(local.y,local.z).length()

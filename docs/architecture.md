@@ -320,6 +320,11 @@ to the tie. The remaining arc length includes every winding. A braid
 uses three phase offsets with alternating depth at each crossing.
 The [lock builder](../addons/btfaces/internal/locks.gd) transports a
 cross section along each path and submits it with the scalp in one surface.
+Loose cuts use flattened sections. The longer underlayer carries the
+silhouette at a distance. Shorter sections frame the cheeks. When a
+body supplies a chest frame, the loose sections bend over the shoulder
+according to how far their tips reach. Short cuts respond to wind and
+contact without being pushed back over the collar.
 The scalp combines a fitted foundation with tapered locks guided by the
 part, crown and skull surface. A filtered shader shades the fibers.
 Facial hair uses a close layer of stubble under longer strands. Both

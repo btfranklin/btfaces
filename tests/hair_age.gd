@@ -29,6 +29,8 @@ func _initialize():
 			ranges[3] = ranges[3] or (age == 85 and Age.volume(t) < .55)
 			previous = t
 	assert(patterns.size() == Age.PATTERNS.size() and not false in ranges)
+	check_profiles()
+	check_layers()
 	check_fields()
 	check_replay()
 	print("Hair aging passed for 125 identities, four patterns and four detail levels")
@@ -126,3 +128,84 @@ func check_replay():
 	var status: Dictionary = sparse.get_head_fit().hair
 	assert(status.worn_style == "bare" and status.style == "high_tail" and status.limitation != "")
 	sparse.free()
+
+
+func check_profiles():
+	var edits := BTFaces.Controls.new()
+	edits.hair_length = .7
+	var totals := {}
+	for profile in [-1., 1.]:
+		edits.facial_profile = profile
+		var total := Vector4.ZERO
+		var retained := 0
+		for i in 64:
+			var seed := people.child("check/%03d" % i)
+			var prior := {}
+			for age in [12., 18., 35., 50., 65., 85.]:
+				edits.age_years = age
+				var t := api.get_traits(seed, edits)
+				for key in Age.LOSS + ["part_loss"]:
+					assert(t[key] >= prior.get(key, 0.) and t[key] <= 1.)
+					if age <= 18.:
+						assert(t[key] == 0.)
+				assert(t.hair_style == prior.get("hair_style", t.hair_style))
+				prior = t
+			total += Vector4(prior.temple_loss, prior.crown_loss, prior.diffuse_loss, prior.part_loss)
+			if Age.volume(prior) > .93:
+				retained += 1
+		assert(retained > 0)
+		totals[profile] = total
+	assert(totals[-1.].x > totals[1.].x and totals[-1.].y > totals[1.].y)
+	assert(totals[1.].z > totals[-1.].z and totals[1.].w > totals[-1.].w)
+	var seed := people.child("port/07")
+	edits.thinning = .72
+	edits.loss_pattern = "profile"
+	edits.hair_style = "crop"
+	var short := api.get_traits(seed, edits)
+	assert(short.part_loss > short.temple_loss)
+	edits.hair_style = "braid"
+	edits.crown_loss = .45
+	var tied := api.get_traits(seed, edits)
+	assert(tied.crown_loss == .45 and tied.part_loss == short.part_loss and tied.temple_loss == short.temple_loss)
+	edits.loss_pattern = "uniform"
+	var uniform := api.get_traits(seed, edits)
+	assert(uniform.crown_loss == .45 and uniform.diffuse_loss == .72 and uniform.temple_loss == .72)
+
+
+func check_layers():
+	var edits := BTFaces.Controls.new()
+	edits.hair_length = .64
+	edits.hair_drop = .55
+	edits.facial_profile = 1.
+	edits.age_years = 65.
+	for cut in ["straight", "layered", "wavy"]:
+		edits.hair_style = cut
+		var head := api.generate_portrait(people.child("port/07"), edits, 0)
+		var guides := head.get_hair_guides()
+		var ends := [[], []]
+		for lock in guides:
+			ends[int(lock.outer)].append(lock.path[-1].y)
+		for layer in ends:
+			assert(layer.size() > 0)
+			layer.sort()
+		assert(ends[0][ends[0].size()/2] < ends[1][ends[1].size()/2])
+		assert(head.get_head_fit().hair.used_length <= edits.hair_length + .00001)
+		var cap := head.headwear_block("cap", {"stretch":.005})
+		assert(head.fit_headwear([cap],true).decision != "incompatible")
+		assert(head.fit_headwear([]).decision == "fits")
+		for level in [1,2,3,0]:
+			assert(head.set_detail(level) and head.get_hair_guides() == guides)
+			assert(head.get_node("scalp").mesh.get_aabb().end.y > .08)
+		head.free()
+	# A short cut ends above the collar. In still air its free sections
+	# should hang beside the jaw even on a body with a deep chest.
+	edits.hair_style = "center_part"
+	edits.hair_drop = .25
+	var short := api.generate_portrait(people.child("port/07"), edits, 1)
+	assert(short.fit_back(Transform3D(Basis.IDENTITY, Vector3(0, -.20, .11)), .15))
+	assert(short.sample_hair_motion({"wind": Vector3.ZERO}))
+	var groups := short.get_hair_motion()
+	assert(groups.size() == 4)
+	for group in groups:
+		assert(group.points[-1].distance_to(group.rest[-1]) < .001)
+	short.free()

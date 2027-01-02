@@ -32,6 +32,12 @@ void vertex() {
 			float pack = pack_depth * (1. - smoothstep(.132, .205, abs(offset.x)));
 			back = back_depth + .012 + pack;
 			weight = smoothstep(0., .35, UV2.y) * (1. - smoothstep(.02, .12, offset.y));
+			if (UV2.x < 4.5) {
+				// Loose sections follow the rounded shoulder before the back
+				// reaches its full depth. Leave cheek-length tips alone.
+				weight = smoothstep(0., .42, UV2.y) * (1. - smoothstep(-.058, .091, offset.y));
+				back -= .038 * smoothstep(-.085, .055, offset.y);
+			}
 		}
 		float push = max(0., back - offset.z);
 		VERTEX += chest[2].xyz * weight * push;

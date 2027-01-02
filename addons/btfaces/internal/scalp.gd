@@ -75,7 +75,17 @@ static func _edge(p: Vector3, hairline: float, temples: float, crown: float, dif
 
 
 static func _coverage(p: Vector3, t: Dictionary, profile: float) -> float:
-	return _edge(p,t.hairline,t.temple_loss,t.crown_loss,t.diffuse_loss,t.whorl,profile)
+	# A wider part exposes the top behind the leading edge. Use the same
+	# signed distance for the individual follicles and the distant shell.
+	var diffuse: float = t.diffuse_loss * (1. - .84 * t.part_loss)
+	var edge := _edge(p,t.hairline,t.temple_loss,t.crown_loss,diffuse,t.whorl,profile)
+	if t.part_loss <= 0. or p.y < 45.:
+		return edge
+	var split: float = t.hair_part * (4. if t.hair_style == "center_part" else 36.)
+	var mid := split * (1. - smoothstep(58.,135.,p.z)) + 1.6 * sin(.105*p.z + t.whorl)
+	var band := smoothstep(4.,41.,p.z) * (1. - smoothstep(78.,139.,p.z)) * smoothstep(45.,78.,p.y)
+	var width: float = t.part_loss * band
+	return minf(edge, absf(p.x - mid) + 36. * pow(1. - width, 4.) - 14. * width)
 
 
 class Batch:
@@ -260,6 +270,7 @@ func _lock(batch: Batch, root: Vector3, normal: Vector3, guide: Vector3, height:
 func _shell(batch: Batch, points: PackedVector3Array, traits: Dictionary, style: Style, level: int) -> void:
 	var distances := PackedFloat32Array()
 	var profile := preload("facial_profile.gd").strength(traits)
+	var skin := preload("surfaces.gd").skin_color(traits)
 	for i in scalp.size():
 		var p := rest[i]
 		var d := style.boundary(p, _coverage(p, traits, profile))
@@ -270,6 +281,9 @@ func _shell(batch: Batch, points: PackedVector3Array, traits: Dictionary, style:
 		var height := style.height(p, d)
 		var root := points[scalp[i]] * 1000.0
 		var base := Pigment.sample(traits,.34,Age.scalp(traits,p))
+		if traits.part_loss > 0. and p.y > 50.:
+			var veil: float = smoothstep(10., 0., d) * smoothstep(0., 32., p.z) * traits.part_loss
+			base = base.lerp(skin, veil)
 		var shade := .13 - .095 * cos(p.x * .14 + style.wave) * sin(p.z * .13)
 		var lift := .4 + (height + 1.4) * float([0., .25, 1., 1.07][level])
 		if style.foundation and not style.crop:
@@ -303,7 +317,7 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 		if level >= 2:
 			return _finish(batch, groom, level, worn)
 	var skin := preload("surfaces.gd").skin_color(traits)
-	var exposure := maxf(smoothstep(.12,.5,traits.crown_loss),smoothstep(.32,.78,traits.diffuse_loss))
+	var exposure := maxf(traits.part_loss, maxf(smoothstep(.12,.5,traits.crown_loss),smoothstep(.32,.78,traits.diffuse_loss)))
 	var low_part := 1. - smoothstep(.35, .60, traits.hairline) if style.parted and style.foundation else 0.
 	var profile := preload("facial_profile.gd").strength(traits)
 	for i in scalp.size():
@@ -358,7 +372,7 @@ func build(points: PackedVector3Array, person: Seedpath.Seed, traits: Dictionary
 			# Map the same follicle to its retreat threshold on every cut.
 			var interior := smoothstep(38.,77.,rest[a].y)
 			var fringe := -2.8 + r[9]/58. - exposure * interior * (r[9]/255.*13.)
-			var recession := maxf(traits.temple_loss,traits.crown_loss)*interior*(1.-.44*exposure)
+			var recession := maxf(traits.part_loss,maxf(traits.temple_loss,traits.crown_loss))*interior*(1.-.44*exposure)
 			fringe += recession * (r[15] / 255. * 22. - 16.)
 			vigor *= smoothstep(fringe,fringe+3.5+12.*recession,distance)
 			vigor *= lerpf(1.,.23+.77*smoothstep(-6.,24.,distance),recession)

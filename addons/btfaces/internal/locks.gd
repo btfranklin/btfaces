@@ -79,6 +79,11 @@ static func _sweep(batch, lock: Dictionary, sides: int, segments: int, width: fl
 			radius *= (.33 + .67 * smoothstep(0., minf(.16, 4./last), t)) * (1. + .072 * sin(t * 17. + lock.seed))
 		if j == segments and lock.taper > 0.:
 			radius *= .04
+		# Flatten loose locks against the head. Transform the surface
+		# normal by the inverse scale to avoid cylindrical highlights.
+		var radial := Vector3.ZERO
+		if lock.has("outer"):
+			radial = (center - Vector3(0., .019, .074)).slide(axis).normalized()
 		var start: int = batch.positions.size()
 		for k in stride:
 			var arc := float(k) / sides
@@ -88,7 +93,14 @@ static func _sweep(batch, lock: Dictionary, sides: int, segments: int, width: fl
 			if hair:
 				profile += .085 * cos(a*3. + lock.seed) - .11 * sin(a) * sin(a)
 			var color: Color = lock.color.darkened(.036 * (1. + cos(4. * a + lock.seed)))
-			batch.vertex((center + n * radius * profile) * 1000., n, color, Vector2(lock.seed + 4. * arc, 2. + t))
+			var section := n
+			if radial != Vector3.ZERO:
+				var depth := radial * n.dot(radial)
+				section = 1.21 * (n - depth) + .54 * depth
+				# Comb the normals across adjacent locks at grazing angles.
+				n = (n + 1.24 * depth).normalized()
+				n = (n + .55 * radial).normalized()
+			batch.vertex((center + section * radius * profile) * 1000., n, color, Vector2(lock.seed + 4. * arc, 2. + t))
 			if j and k:
 				var index := start + k
 				batch.indices.append_array(PackedInt32Array([index-stride-1, index-1, index,
